@@ -142,6 +142,10 @@
         </tbody>
       </table>
       <span v-else>{{ T.problemHealthNoFindings }}</span>
+
+      <omegaup-admin-recommendation-model-runs
+        :model-runs="recommendationModelRuns"
+      ></omegaup-admin-recommendation-model-runs>
     </div>
   </div>
 </template>
@@ -154,6 +158,7 @@ import * as time from '../../time';
 import * as ui from '../../ui';
 import type { types } from '../../api_types';
 import * as problemHealth from '../../admin/problem_health';
+import admin_RecommendationModelRuns from './RecommendationModelRuns.vue';
 
 const CRON_FIELD_COUNT = 5;
 
@@ -250,6 +255,9 @@ export function describeSchedule(schedule?: string | null): string | null {
 
 export default defineComponent({
   name: 'AdminCrons',
+  components: {
+    'omegaup-admin-recommendation-model-runs': admin_RecommendationModelRuns,
+  },
   props: {
     jobs: {
       type: Array as PropType<types.CronJob[]>,
@@ -257,6 +265,10 @@ export default defineComponent({
     },
     runs: {
       type: Array as PropType<types.CronRun[]>,
+      default: () => [],
+    },
+    recommendationModelRuns: {
+      type: Array as PropType<types.RecommendationModelRun[]>,
       default: () => [],
     },
     problemHealthFindings: {
