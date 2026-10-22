@@ -61,34 +61,45 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import uniqueId from 'lodash/uniqueId';
 import T from '../../lang';
 import omegaup_PasswordInput from '../common/PasswordInput.vue';
 
-@Component({
+export default defineComponent({
+  name: 'PasswordReset',
   components: {
     'omegaup-password-input': omegaup_PasswordInput,
   },
-})
-export default class PasswordRecover extends Vue {
-  @Prop() email?: string;
-  @Prop() resetToken?: string;
-
-  T = T;
-  readonly passwordId = uniqueId('new-password-');
-  readonly confirmationId = uniqueId('password-confirmation-');
-  readonly feedbackId = uniqueId('password-confirmation-feedback-');
-  password = '';
-  passwordConfirmation = '';
-
-  get confirmationClass(): string {
-    if (!this.passwordConfirmation) return '';
-    return this.password === this.passwordConfirmation
-      ? 'is-valid'
-      : 'is-invalid';
-  }
-}
+  props: {
+    email: {
+      type: String,
+      required: true,
+    },
+    resetToken: {
+      type: String,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      passwordId: uniqueId('new-password-'),
+      confirmationId: uniqueId('password-confirmation-'),
+      feedbackId: uniqueId('password-confirmation-feedback-'),
+      password: '',
+      passwordConfirmation: '',
+    };
+  },
+  computed: {
+    confirmationClass(): string {
+      if (!this.passwordConfirmation) return '';
+      return this.password === this.passwordConfirmation
+        ? 'is-valid'
+        : 'is-invalid';
+    },
+  },
+});
 </script>
 
 <style lang="scss">
