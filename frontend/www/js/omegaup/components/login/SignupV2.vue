@@ -9,10 +9,12 @@
 
         <div class="left-pane-top">
           <div class="brand-header">
-            <h1 class="brand-title">
-              <span class="brand-omega">omega</span
-              ><span class="brand-up">Up</span>
-            </h1>
+            <img
+              class="brand-logo"
+              src="/media/logo-main-white.svg"
+              alt="omegaUp"
+              height="32"
+            />
           </div>
         </div>
 
@@ -41,6 +43,7 @@
           </p>
         </div>
 
+        <!-- id-lint off -->
         <div
           class="auth-tabs"
           role="tablist"
@@ -81,6 +84,7 @@
           role="tabpanel"
           aria-labelledby="signup-tab-signup"
         >
+          <!-- id-lint on -->
           <form
             class="signup-form introjs-signup-form"
             @submit.prevent="
@@ -101,6 +105,7 @@
                   {{ T.loginAccountName }}
                 </label>
                 <div class="input-wrapper">
+                  <!-- id-lint off -->
                   <input
                     id="signup-username"
                     v-model="username"
@@ -113,6 +118,7 @@
                     autocomplete="username"
                     required
                   />
+                  <!-- id-lint on -->
                 </div>
               </div>
 
@@ -121,6 +127,7 @@
                   {{ T.loginEmail }}
                 </label>
                 <div class="input-wrapper">
+                  <!-- id-lint off -->
                   <input
                     id="signup-email"
                     v-model="email"
@@ -133,6 +140,7 @@
                     autocomplete="email"
                     required
                   />
+                  <!-- id-lint on -->
                 </div>
               </div>
 
@@ -141,6 +149,7 @@
                   {{ T.loginPasswordCreate }}
                 </label>
                 <div class="input-wrapper">
+                  <!-- id-lint off -->
                   <omegaup-password-input
                     id="signup-password"
                     v-model="password"
@@ -152,6 +161,7 @@
                     autocomplete="new-password"
                     required
                   />
+                  <!-- id-lint on -->
                 </div>
               </div>
 
@@ -160,6 +170,7 @@
                   {{ T.loginRepeatPassword }}
                 </label>
                 <div class="input-wrapper">
+                  <!-- id-lint off -->
                   <omegaup-password-input
                     id="signup-repeat-password"
                     v-model="passwordConfirmation"
@@ -172,6 +183,7 @@
                     autocomplete="new-password"
                     required
                   />
+                  <!-- id-lint on -->
                 </div>
               </div>
             </div>
@@ -190,7 +202,10 @@
                     class="form-checkbox"
                     required
                   />
-                  <label for="signup-v2-accept-privacy-policy" class="checkbox-text-label">
+                  <label
+                    for="signup-v2-accept-privacy-policy"
+                    class="checkbox-text-label"
+                  >
                     <omegaup-markdown
                       :markdown="formattedAcceptPolicyMarkdown"
                     ></omegaup-markdown>
@@ -206,7 +221,10 @@
                     class="form-checkbox"
                     required
                   />
-                  <label for="signup-v2-accept-code-of-conduct" class="checkbox-text-label">
+                  <label
+                    for="signup-v2-accept-code-of-conduct"
+                    class="checkbox-text-label"
+                  >
                     <omegaup-markdown
                       :markdown="formattedAcceptConductMarkdown"
                     ></omegaup-markdown>
@@ -231,7 +249,9 @@
           </div>
 
           <div class="social-login-section">
-            <div class="social-login-heading">{{ T.signupV2SocialHeading }}</div>
+            <div class="social-login-heading">
+              {{ T.signupV2SocialHeading }}
+            </div>
             <div class="social-buttons-grid">
               <div class="google-login-container introjs-google">
                 <!-- id-lint off -->
@@ -318,17 +338,20 @@
               href="/login/"
               class="signin-link"
               @click.prevent="$emit('change-tab', 'login')"
-            >{{ T.signupV2SignIn }}</a>
+              >{{ T.signupV2SignIn }}</a
+            >
           </p>
         </div>
 
         <!-- Login Tab Panel (empty — shown in LoginV2 context) -->
+        <!-- id-lint off -->
         <div
           id="signup-tabpanel-login"
           role="tabpanel"
           aria-labelledby="signup-tab-login"
           :hidden="activeTab !== 'login'"
         ></div>
+        <!-- id-lint on -->
       </main>
     </div>
   </div>
@@ -577,7 +600,7 @@ export default class SignupV2 extends Vue {
   border: 1px solid var(--signup-v2-card-border-color);
   border-radius: 28px;
   box-shadow: 0 20px 45px -10px var(--signup-v2-card-box-shadow),
-    0 8px 16px -6px rgba(0, 0, 0, 0.04);
+    0 8px 16px -6px var(--signup-v2-card-secondary-box-shadow);
   overflow: hidden;
   min-height: 640px;
 
@@ -658,20 +681,10 @@ export default class SignupV2 extends Vue {
     display: inline-flex;
     align-items: center;
 
-    .brand-title {
-      font-size: 30px;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      line-height: 1;
-      margin: 0;
-
-      .brand-omega {
-        color: var(--signup-v2-brand-omega-color);
-      }
-
-      .brand-up {
-        color: var(--signup-v2-brand-up-color);
-      }
+    .brand-logo {
+      height: 32px;
+      width: auto;
+      display: block;
     }
   }
 
@@ -841,6 +854,7 @@ export default class SignupV2 extends Vue {
             }
           }
 
+          /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
           ::v-deep .password-input-wrapper {
             width: 100%;
 
@@ -927,6 +941,7 @@ export default class SignupV2 extends Vue {
             cursor: pointer;
             margin-bottom: 0;
 
+            /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
             ::v-deep a {
               color: var(--signup-v2-link-color);
               text-decoration: none;
@@ -937,6 +952,7 @@ export default class SignupV2 extends Vue {
               }
             }
 
+            /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
             ::v-deep p {
               margin: 0;
               display: inline;
@@ -1034,6 +1050,7 @@ export default class SignupV2 extends Vue {
         width: 100%;
       }
 
+      /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
       ::v-deep iframe {
         border-radius: 10px !important;
       }

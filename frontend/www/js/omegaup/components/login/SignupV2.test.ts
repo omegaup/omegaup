@@ -95,8 +95,7 @@ describe('SignupV2.vue', () => {
     const tabs = wrapper.findAll('button.auth-tab');
     await tabs.at(0).trigger('click');
 
-    expect(wrapper.emitted('change-tab')).toBeTruthy();
-    expect(wrapper.emitted('change-tab')![0]).toEqual(['login']);
+    expect(wrapper.emitted('change-tab')).toEqual([['login']]);
   });
 
   it('emits change-tab with signup when signup tab is clicked', async () => {
@@ -104,8 +103,7 @@ describe('SignupV2.vue', () => {
     const tabs = wrapper.findAll('button.auth-tab');
     await tabs.at(1).trigger('click');
 
-    expect(wrapper.emitted('change-tab')).toBeTruthy();
-    expect(wrapper.emitted('change-tab')![0]).toEqual(['signup']);
+    expect(wrapper.emitted('change-tab')).toEqual([['signup']]);
   });
 
   it('emits register-and-login with correct payload on form submit', async () => {
@@ -120,13 +118,18 @@ describe('SignupV2.vue', () => {
 
     await wrapper.find('form.signup-form').trigger('submit');
 
-    expect(wrapper.emitted('register-and-login')).toBeTruthy();
-    const emittedPayload = wrapper.emitted('register-and-login')![0][0] as any;
-    expect(emittedPayload.username).toBe('newuser');
-    expect(emittedPayload.email).toBe('newuser@example.com');
-    expect(emittedPayload.password).toBe('password123');
-    expect(emittedPayload.passwordConfirmation).toBe('password123');
-    expect(emittedPayload.termsAndPolicies).toBe(true);
+    expect(wrapper.emitted('register-and-login')).toEqual([
+      [
+        {
+          username: 'newuser',
+          email: 'newuser@example.com',
+          password: 'password123',
+          passwordConfirmation: 'password123',
+          recaptchaResponse: '',
+          termsAndPolicies: true,
+        },
+      ],
+    ]);
   });
 
   it('emits keyboard left/right to change tabs via keydown on tablist', async () => {
@@ -134,11 +137,10 @@ describe('SignupV2.vue', () => {
     const tablist = wrapper.find('[role="tablist"]');
 
     await tablist.trigger('keydown.left');
-    expect(wrapper.emitted('change-tab')).toBeTruthy();
-    expect(wrapper.emitted('change-tab')![0]).toEqual(['login']);
+    expect(wrapper.emitted('change-tab')).toEqual([['login']]);
 
     await tablist.trigger('keydown.right');
-    expect(wrapper.emitted('change-tab')![1]).toEqual(['signup']);
+    expect(wrapper.emitted('change-tab')).toEqual([['login'], ['signup']]);
   });
 
   // ─── Accessibility ───────────────────────────────────────────────────
