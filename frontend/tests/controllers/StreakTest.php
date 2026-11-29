@@ -17,15 +17,6 @@ class StreakTest extends \OmegaUp\Test\ControllerTestCase {
 
         $userStreak = \OmegaUp\Controllers\User::getCurrentStreak($identity);
         $this->assertSame(0, $userStreak);
-
-        $login = self::login($identity);
-        \OmegaUp\Controllers\Session::invalidateCache();
-        $commonPayload = \OmegaUp\UITools::getCommonPayload(
-            false,
-            '',
-            new \OmegaUp\Request(['auth_token' => $login->auth_token])
-        );
-        $this->assertSame(0, $commonPayload['currentStreak']);
     }
 
     /**
@@ -60,15 +51,44 @@ class StreakTest extends \OmegaUp\Test\ControllerTestCase {
                 $identity
             );
             $this->assertSame(3, $userStreak);
+        } finally {
+            \OmegaUp\Time::setTimeForTesting($originalTime);
+        }
+    }
 
-            $login = self::login($identity);
-            \OmegaUp\Controllers\Session::invalidateCache();
-            $commonPayload = \OmegaUp\UITools::getCommonPayload(
-                false,
-                '',
-                new \OmegaUp\Request(['auth_token' => $login->auth_token])
+    /**
+     * Test cached streak expires at the next day boundary so that an expired
+     * streak does not remain visible when no new submission is created.
+     */
+    public function testCachedStreakExpiresAtDayBoundary(): void {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        $baseTime = strtotime('2026-05-15 12:00:00');
+        $originalTime = \OmegaUp\Time::get();
+        try {
+            // Day 1 (May 15): User submits and gets AC
+            \OmegaUp\Time::setTimeForTesting($baseTime);
+            $run = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
             );
-            $this->assertSame(3, $commonPayload['currentStreak']);
+            \OmegaUp\Test\Factories\Run::gradeRun($run);
+
+            // Streak is 1 and gets cached with TTL until May 16 00:00:00
+            $streak = \OmegaUp\Controllers\User::getCurrentStreak($identity);
+            $this->assertSame(1, $streak);
+
+            // Day 2 (May 16 10:00:00): No submission today, but yesterday keeps streak alive (streak is still 1)
+            \OmegaUp\Time::setTimeForTesting(strtotime('2026-05-16 10:00:00'));
+            $streak = \OmegaUp\Controllers\User::getCurrentStreak($identity);
+            $this->assertSame(1, $streak);
+
+            // Day 3 (May 17 00:00:01): Day 2 ended without submissions, so the May 16 cache must have expired
+            // at the midnight boundary. Streak is now broken (0).
+            \OmegaUp\Time::setTimeForTesting(strtotime('2026-05-17 00:00:01'));
+            $streak = \OmegaUp\Controllers\User::getCurrentStreak($identity);
+            $this->assertSame(0, $streak);
         } finally {
             \OmegaUp\Time::setTimeForTesting($originalTime);
         }

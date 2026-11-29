@@ -1572,13 +1572,19 @@ class User extends \OmegaUp\Controllers\Controller {
     public static function getCurrentStreak(
         \OmegaUp\DAO\VO\Identities $identity
     ): int {
+        $now = \OmegaUp\Time::get();
+        $tomorrowMidnight = strtotime('tomorrow 00:00:00', $now);
+        $ttl = ($tomorrowMidnight !== false && $tomorrowMidnight > $now)
+            ? max(1, $tomorrowMidnight - $now)
+            : max(1, 86400 - ($now % 86400));
+
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::USER_CURRENT_STREAK,
             strval($identity->identity_id),
             fn () => \OmegaUp\DAO\Submissions::getCurrentStreak(
                 intval($identity->identity_id)
             ),
-            APC_USER_CACHE_USER_RANK_TIMEOUT
+            $ttl
         );
     }
 

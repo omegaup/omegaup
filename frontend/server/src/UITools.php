@@ -169,10 +169,9 @@ class UITools {
     /**
      * @return CommonPayload
      */
-    public static function getCommonPayload(
+    private static function getCommonPayload(
         bool $inContest = false,
-        string $navbarSection = '',
-        ?\OmegaUp\Request $r = null
+        string $navbarSection = ''
     ) {
         [
             'email' => $email,
@@ -185,7 +184,7 @@ class UITools {
             'api_tokens' => $apiTokens,
             'is_under_13_user' => $isUnder13User,
             'user_verification_deadline' => $userVerificationDeadline,
-        ] = \OmegaUp\Controllers\Session::getCurrentSession($r);
+        ] = \OmegaUp\Controllers\Session::getCurrentSession();
         $currentStreak = 0;
         if (!is_null($user) && !is_null($identity)) {
             $currentStreak = \OmegaUp\Controllers\User::getCurrentStreak(

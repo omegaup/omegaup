@@ -569,6 +569,8 @@ class Run extends \OmegaUp\Controllers\Controller {
             \OmegaUp\DAO\Submissions::update($submission);
         });
 
+        // TODO: Move this cache invalidation to the grader callback once
+        // #10322 is implemented.
         \OmegaUp\Cache::deleteFromCache(
             \OmegaUp\Cache::USER_CURRENT_STREAK,
             strval($r->identity->identity_id)
