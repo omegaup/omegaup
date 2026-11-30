@@ -48,7 +48,11 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="role in filteredRoles" :key="role.role_id" data-role-row>
+              <tr
+                v-for="role in filteredRoles"
+                :key="role.role_id"
+                data-role-row
+              >
                 <td>
                   <strong>{{ role.name }}</strong>
                   <div class="small text-muted">{{ role.description }}</div>
