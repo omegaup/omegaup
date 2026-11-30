@@ -23,6 +23,14 @@ export interface LinkableResource {
   getLogo(): Logo | null;
 }
 
+// Optional metadata supplied by the server practice-link API.
+export interface PracticeBookmarkProblem extends types.BookmarkProblem {
+  contest_alias?: string;
+  contest_title?: string;
+  is_private?: boolean;
+  practice_url?: string;
+}
+
 export class BookmarkedProblem implements LinkableResource {
   alias: string = '';
   title: string = '';
@@ -33,7 +41,7 @@ export class BookmarkedProblem implements LinkableResource {
   practiceUrl?: null | string = null;
   isPrivate: boolean = false;
 
-  constructor(problem: types.BookmarkProblem) {
+  constructor(problem: PracticeBookmarkProblem) {
     this.alias = problem.alias;
     this.title = problem.title;
     this.solved = problem.solved;
