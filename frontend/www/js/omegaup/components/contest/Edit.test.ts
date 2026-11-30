@@ -1,4 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 import { types } from '../../api_types';
@@ -69,33 +71,33 @@ describe('Edit.vue', () => {
     certificatesDetails,
   };
   it('Should handle a normal contest', () => {
-    const wrapper = shallowMount(contest_Edit, {
+    const wrapper = shallowMount(contest_Edit as ComponentOptions<Vue>, {
       propsData,
     });
 
     expect(wrapper.text()).toContain(T.contestDetailsGoToContest);
 
-    expect(wrapper.vm.showTab).toBe('clone');
+    expect((wrapper.vm as any).showTab).toBe('clone');
   });
 
   it('Should handle a virtual contest', () => {
     propsData.details.rerun_id = 2;
     propsData.initialTab = '';
-    const wrapper = shallowMount(contest_Edit, {
+    const wrapper = shallowMount(contest_Edit as ComponentOptions<Vue>, {
       propsData,
     });
 
-    expect(wrapper.vm.showTab).toBe('contestants');
+    expect((wrapper.vm as any).showTab).toBe('contestants');
   });
 
   it('Should handle a virtual contest from an original private contest', () => {
     propsData.details.rerun_id = 2;
     propsData.initialTab = '';
     propsData.originalContestAdmissionMode = 'private';
-    const wrapper = shallowMount(contest_Edit, {
+    const wrapper = shallowMount(contest_Edit as ComponentOptions<Vue>, {
       propsData,
     });
 
-    expect(wrapper.vm.showTab).toBe('links');
+    expect((wrapper.vm as any).showTab).toBe('links');
   });
 });

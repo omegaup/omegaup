@@ -64,15 +64,24 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 
-@Component
-export default class Certificates extends Vue {
-  @Prop() certificatesDetails!: types.ContestCertificatesAdminDetails;
-
-  T = T;
-  certificateCutoff = this.certificatesDetails.certificateCutoff;
-}
+export default defineComponent({
+  name: 'Certificates',
+  props: {
+    certificatesDetails: {
+      type: Object as PropType<types.ContestCertificatesAdminDetails>,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      certificateCutoff: this.certificatesDetails.certificateCutoff,
+    };
+  },
+});
 </script>

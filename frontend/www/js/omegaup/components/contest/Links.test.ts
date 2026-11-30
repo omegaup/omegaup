@@ -1,4 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 
@@ -6,7 +8,7 @@ import contest_Links from './Links.vue';
 
 describe('Links.vue', () => {
   it('Should display the links', async () => {
-    const wrapper = shallowMount(contest_Links, {
+    const wrapper = shallowMount(contest_Links as ComponentOptions<Vue>, {
       propsData: {
         data: {
           admission_mode: 'registration',

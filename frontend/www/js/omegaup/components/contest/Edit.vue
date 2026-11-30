@@ -308,7 +308,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
@@ -327,7 +328,27 @@ import contest_NewForm from './Form.vue';
 import common_Publish from '../common/Publish.vue';
 import contest_Certificates from './Certificates.vue';
 
-@Component({
+// Shared by data() and the selectedTab() method: data() runs before methods
+// are reachable through `this` in TypeScript, so the logic lives here.
+function initialSelectedTab(
+  initialTab: string,
+  details: types.ContestAdminDetails,
+  originalContestAdmissionMode: null | string,
+): string {
+  if (initialTab != '') {
+    return initialTab;
+  }
+  if (!ui.isVirtual(details)) {
+    return 'new_form';
+  }
+  if (originalContestAdmissionMode != 'private') {
+    return 'contestants';
+  }
+  return 'links';
+}
+
+export default defineComponent({
+  name: 'Edit',
   components: {
     'omegaup-contest-add-problem': contest_AddProblem,
     'omegaup-common-admins': common_Admins,
@@ -343,100 +364,153 @@ import contest_Certificates from './Certificates.vue';
     'omegaup-common-publish': common_Publish,
     'omegaup-contest-certificates': contest_Certificates,
   },
-})
-export default class Edit extends Vue {
-  @Prop() admins!: types.ContestAdmin[];
-  @Prop() details!: types.ContestAdminDetails;
-  @Prop() initialTab!: string;
-  @Prop() groups!: types.ContestGroup[];
-  @Prop() groupAdmins!: types.ContestGroupAdmin[];
-  @Prop() problems!: types.ProblemsetProblemWithVersions[];
-  @Prop() requests!: types.ContestRequest[];
-  @Prop() users!: types.ContestUser[];
-  @Prop() searchResultProblems!: types.ListItem[];
-  @Prop() searchResultUsers!: types.ListItem[];
-  @Prop() teamsGroup!: types.ContestGroup | null;
-  @Prop() searchResultTeamsGroups!: types.ListItem[];
-  @Prop() searchResultGroups!: types.ListItem[];
-  @Prop({ default: null }) originalContestAdmissionMode!: null | string;
-  @Prop() certificatesDetails!: types.ContestCertificatesAdminDetails;
-  @Prop({ default: null }) invalidParameterName!: null | string;
+  props: {
+    admins: {
+      type: Array as PropType<types.ContestAdmin[]>,
+      default: () => [],
+    },
+    details: {
+      type: Object as PropType<types.ContestAdminDetails>,
+      required: true,
+    },
+    initialTab: {
+      type: String,
+      default: '',
+    },
+    groups: {
+      type: Array as PropType<types.ContestGroup[]>,
+      default: () => [],
+    },
+    groupAdmins: {
+      type: Array as PropType<types.ContestGroupAdmin[]>,
+      default: () => [],
+    },
+    problems: {
+      type: Array as PropType<types.ProblemsetProblemWithVersions[]>,
+      default: () => [],
+    },
+    requests: {
+      type: Array as PropType<types.ContestRequest[]>,
+      default: () => [],
+    },
+    users: {
+      type: Array as PropType<types.ContestUser[]>,
+      default: () => [],
+    },
+    searchResultProblems: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    searchResultUsers: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    teamsGroup: {
+      type: Object as PropType<types.ContestGroup | null>,
+      default: null,
+    },
+    searchResultTeamsGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    searchResultGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    originalContestAdmissionMode: {
+      type: String as PropType<null | string>,
+      default: null,
+    },
+    certificatesDetails: {
+      type: Object as PropType<types.ContestCertificatesAdminDetails>,
+      default: null,
+    },
+    invalidParameterName: {
+      type: String as PropType<null | string>,
+      default: null,
+    },
+  },
+  emits: ['archive-contest'],
+  data() {
+    return {
+      T,
+      ui,
+      virtual: ui.isVirtual(this.details),
+      showTab: initialSelectedTab(
+        this.initialTab,
+        this.details,
+        this.originalContestAdmissionMode,
+      ),
+      alreadyArchived: this.details.archived,
+    };
+  },
+  computed: {
+    activeTab(): string {
+      switch (this.showTab) {
+        case 'new_form':
+          return T.contestEdit;
+        case 'problems':
+          return T.contestEditAddProblems;
+        case 'publish':
+          return T.contestNewFormAdmissionMode;
+        case 'contestants':
+          return T.contestAdduserAddContestant;
+        case 'groups':
+          return T.contestAddgroupAddGroup;
+        case 'admins':
+          return T.omegaupTitleContestAddAdmin;
+        case 'links':
+          return T.showLinks;
+        case 'clone':
+          return T.courseEditClone;
+        case 'archive':
+          return T.contestEditArchive;
+        case 'certificates':
+          return T.contestEditCertificates;
+        default:
+          return T.contestEdit;
+      }
+    },
 
-  T = T;
-  ui = ui;
-  virtual = ui.isVirtual(this.details);
-  showTab = this.selectedTab();
+    archiveButtonDescription(): string {
+      if (this.alreadyArchived) {
+        return T.contestEditUnarchiveContest;
+      }
+      return T.contestEditArchiveContest;
+    },
 
-  @Watch('initialTab')
-  onInitialTabChanged(newValue: string) {
-    this.showTab = newValue !== '' ? newValue : this.selectedTab();
-  }
-  alreadyArchived = this.details.archived;
+    archiveUnarchiveDescription(): string {
+      if (this.alreadyArchived) {
+        return T.contestEditUnarchiveHelpText;
+      }
+      return T.contestEditArchiveHelpText;
+    },
 
-  selectedTab(): string {
-    if (this.initialTab != '') {
-      return this.initialTab;
-    }
-    if (!ui.isVirtual(this.details)) {
-      return 'new_form';
-    }
-    if (this.originalContestAdmissionMode != 'private') {
-      return 'contestants';
-    }
-    return 'links';
-  }
+    teamsGroupAlias(): null | types.ListItem {
+      if (!this.teamsGroup) {
+        return null;
+      }
+      return { key: this.teamsGroup?.alias, value: this.teamsGroup.name };
+    },
+  },
+  watch: {
+    initialTab(newValue: string) {
+      this.showTab = newValue !== '' ? newValue : this.selectedTab();
+    },
+  },
+  methods: {
+    selectedTab(): string {
+      return initialSelectedTab(
+        this.initialTab,
+        this.details,
+        this.originalContestAdmissionMode,
+      );
+    },
 
-  get activeTab(): string {
-    switch (this.showTab) {
-      case 'new_form':
-        return T.contestEdit;
-      case 'problems':
-        return T.contestEditAddProblems;
-      case 'publish':
-        return T.contestNewFormAdmissionMode;
-      case 'contestants':
-        return T.contestAdduserAddContestant;
-      case 'groups':
-        return T.contestAddgroupAddGroup;
-      case 'admins':
-        return T.omegaupTitleContestAddAdmin;
-      case 'links':
-        return T.showLinks;
-      case 'clone':
-        return T.courseEditClone;
-      case 'archive':
-        return T.contestEditArchive;
-      case 'certificates':
-        return T.contestEditCertificates;
-      default:
-        return T.contestEdit;
-    }
-  }
-
-  get archiveButtonDescription(): string {
-    if (this.alreadyArchived) {
-      return T.contestEditUnarchiveContest;
-    }
-    return T.contestEditArchiveContest;
-  }
-
-  get archiveUnarchiveDescription(): string {
-    if (this.alreadyArchived) {
-      return T.contestEditUnarchiveHelpText;
-    }
-    return T.contestEditArchiveHelpText;
-  }
-
-  get teamsGroupAlias(): null | types.ListItem {
-    if (!this.teamsGroup) {
-      return null;
-    }
-    return { key: this.teamsGroup?.alias, value: this.teamsGroup.name };
-  }
-
-  onArchiveContest(archive: boolean): void {
-    this.$emit('archive-contest', this.details.alias, archive);
-    this.alreadyArchived = archive;
-  }
-}
+    onArchiveContest(archive: boolean): void {
+      this.$emit('archive-contest', this.details.alias, archive);
+      this.alreadyArchived = archive;
+    },
+  },
+});
 </script>

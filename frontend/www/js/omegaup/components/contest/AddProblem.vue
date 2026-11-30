@@ -178,7 +178,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import Vue, { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { ModalPlugin } from 'bootstrap-vue';
 import { types } from '../../api_types';
 import T from '../../lang';
@@ -190,11 +191,7 @@ import omegaup_RadioSwitch from '../RadioSwitch.vue';
 import 'v-tooltip/dist/v-tooltip.css';
 import { VTooltip } from 'v-tooltip';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
@@ -215,172 +212,186 @@ export enum SearchTypes {
   ID = 'problem_id',
 }
 
-@Component({
+export default defineComponent({
+  name: 'AddProblem',
   components: {
     'omegaup-problem-versions': problem_Versions,
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-radio-switch': omegaup_RadioSwitch,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
   directives: {
     tooltip: VTooltip,
   },
-})
-export default class AddProblem extends Vue {
-  @Prop() contestAlias!: string;
-  @Prop() initialPoints!: number;
-  @Prop() initialProblems!: types.ProblemsetProblemWithVersions[];
-  @Prop() searchResultProblems!: types.ListItem[];
-
-  T = T;
-  alias: null | types.ListItem = null;
-  title: null | string = null;
-  points = this.initialPoints;
-  order = this.initialProblems.length + 1;
-  problems = this.initialProblems;
-  versionLog: types.ProblemVersion[] = [];
-  useLatestVersion = true;
-  publishedRevision: null | types.ProblemVersion = null;
-  selectedRevision: null | types.ProblemVersion = null;
-  selectedSearchType: SearchTypes = SearchTypes.ALL;
-  availableSearchTypes: types.ListItem[] = [
-    { key: SearchTypes.ALL, value: T.contestEditAddProblemSearchByAll },
-    { key: SearchTypes.ALIAS, value: T.contestEditAddProblemSearchByAlias },
-    { key: SearchTypes.TITLE, value: T.contestEditAddProblemSearchByTitle },
-    { key: SearchTypes.ID, value: T.contestEditAddProblemSearchById },
-  ];
-  showConfirmationModal = false;
-  selectedProblem: types.ProblemsetProblemWithVersions | null = null;
-
-  get problemMapping(): MappedProblems {
-    let problemMapping: MappedProblems = {};
-    for (const problem of this.problems) {
-      const commitVersions: { [commit: string]: types.ProblemVersion } = {};
-      for (const version of problem.versions.log) {
-        commitVersions[version.commit] = version;
+  props: {
+    contestAlias: {
+      type: String,
+      required: true,
+    },
+    initialPoints: {
+      type: Number,
+      required: true,
+    },
+    initialProblems: {
+      type: Array as PropType<types.ProblemsetProblemWithVersions[]>,
+      required: true,
+    },
+    searchResultProblems: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: ['add-problem', 'remove-problem', 'runs-diff', 'get-versions'],
+  data() {
+    return {
+      T,
+      alias: null as null | types.ListItem,
+      title: null as null | string,
+      points: this.initialPoints,
+      order: this.initialProblems.length + 1,
+      problems: this.initialProblems,
+      versionLog: [] as types.ProblemVersion[],
+      useLatestVersion: true,
+      publishedRevision: null as null | types.ProblemVersion,
+      selectedRevision: null as null | types.ProblemVersion,
+      selectedSearchType: SearchTypes.ALL as SearchTypes,
+      availableSearchTypes: [
+        { key: SearchTypes.ALL, value: T.contestEditAddProblemSearchByAll },
+        { key: SearchTypes.ALIAS, value: T.contestEditAddProblemSearchByAlias },
+        { key: SearchTypes.TITLE, value: T.contestEditAddProblemSearchByTitle },
+        { key: SearchTypes.ID, value: T.contestEditAddProblemSearchById },
+      ] as types.ListItem[],
+      showConfirmationModal: false,
+      selectedProblem: null as types.ProblemsetProblemWithVersions | null,
+    };
+  },
+  computed: {
+    problemMapping(): MappedProblems {
+      let problemMapping: MappedProblems = {};
+      for (const problem of this.problems) {
+        const commitVersions: { [commit: string]: types.ProblemVersion } = {};
+        for (const version of problem.versions.log) {
+          commitVersions[version.commit] = version;
+        }
+        problemMapping[problem.alias] = {
+          problem,
+          commitVersions,
+        };
       }
-      problemMapping[problem.alias] = {
-        problem,
-        commitVersions,
-      };
-    }
-    return problemMapping;
-  }
+      return problemMapping;
+    },
 
-  onGetVersions(problemAlias: string): void {
-    const problemMapping = this.problemMapping[problemAlias];
-    this.versionLog = problemMapping.problem.versions.log;
-    const published = problemMapping.problem.commit;
-    const revision = problemMapping.commitVersions[published];
-    this.selectedRevision = this.publishedRevision = revision;
-    this.useLatestVersion = false;
-  }
+    confirmRemoveMessage(): string {
+      if (!this.selectedProblem) return '';
+      return ui.formatString(T.contestAddproblemProblemConfirmRemove, {
+        problem: this.selectedProblem.title || this.selectedProblem.alias,
+      });
+    },
 
-  onSubmit(): void {
-    if (!this.alias) return;
-    this.onAddProblem();
-  }
+    isUpdate(): boolean {
+      if (!this.alias) return false;
+      return !!this.problemMapping[this.alias.key];
+    },
 
-  onAddProblem(): void {
-    this.$emit('add-problem', {
-      problem: {
-        order: this.order,
-        alias: this.alias?.key,
-        points: this.points,
-        commit: !this.useLatestVersion
-          ? this.selectedRevision?.commit
-          : undefined,
-      },
-      isUpdate: this.isUpdate,
-    });
-    this.alias = null;
-    this.title = null;
-  }
-
-  onEdit(problem: types.ProblemsetProblemWithVersions): void {
-    this.title = problem.title;
-    this.alias = { key: problem.alias, value: problem.title };
-    this.points = problem.points;
-    this.order = problem.order;
-  }
-
-  onRemove(problem: types.ProblemsetProblemWithVersions): void {
-    this.selectedProblem = problem;
-    this.showConfirmationModal = true;
-  }
-
-  onConfirmRemove(): void {
-    if (!this.selectedProblem) return;
-    this.$emit('remove-problem', this.selectedProblem.alias);
-    this.selectedProblem = null;
-  }
-
-  get confirmRemoveMessage(): string {
-    if (!this.selectedProblem) return '';
-    return ui.formatString(T.contestAddproblemProblemConfirmRemove, {
-      problem: this.selectedProblem.title || this.selectedProblem.alias,
-    });
-  }
-
-  onRunsDiff(
-    versions: types.ProblemVersion[],
-    selectedCommit: types.ProblemVersion,
-  ): void {
-    let found = false;
-    for (const problem of this.problems) {
-      if (this.alias?.key === problem.alias) {
-        found = true;
-        break;
+    addProblemButtonLabel(): string {
+      if (this.isUpdate) {
+        return T.wordsUpdateProblem;
       }
-    }
-    if (!found) {
-      return;
-    }
-    this.$emit('runs-diff', this.alias?.key, versions, selectedCommit);
-  }
+      return T.wordsAddProblem;
+    },
 
-  get isUpdate(): boolean {
-    if (!this.alias) return false;
-    return !!this.problemMapping[this.alias.key];
-  }
+    addProblemButtonDisabled(): boolean {
+      if (this.useLatestVersion) return this.alias === null;
+      return !this.selectedRevision;
+    },
+  },
+  watch: {
+    initialProblems(newValue: types.ProblemsetProblemWithVersions[]): void {
+      this.problems = newValue;
+      this.order = newValue.length + 1;
+    },
 
-  get addProblemButtonLabel(): string {
-    if (this.isUpdate) {
-      return T.wordsUpdateProblem;
-    }
-    return T.wordsAddProblem;
-  }
+    alias(newProblemAlias: null | types.ListItem) {
+      if (!newProblemAlias) {
+        this.versionLog = [];
+        this.selectedRevision = this.publishedRevision = null;
+        return;
+      }
+      if (this.isUpdate) {
+        this.onGetVersions(newProblemAlias.key);
+        return;
+      }
+      this.$emit('get-versions', {
+        target: this,
+        request: { problemAlias: this.alias?.key },
+      });
+    },
+  },
+  methods: {
+    onGetVersions(problemAlias: string): void {
+      const problemMapping = this.problemMapping[problemAlias];
+      this.versionLog = problemMapping.problem.versions.log;
+      const published = problemMapping.problem.commit;
+      const revision = problemMapping.commitVersions[published];
+      this.selectedRevision = this.publishedRevision = revision;
+      this.useLatestVersion = false;
+    },
 
-  get addProblemButtonDisabled(): boolean {
-    if (this.useLatestVersion) return this.alias === null;
-    return !this.selectedRevision;
-  }
+    onSubmit(): void {
+      if (!this.alias) return;
+      this.onAddProblem();
+    },
 
-  @Watch('initialProblems')
-  onInitialProblemsChange(
-    newValue: types.ProblemsetProblemWithVersions[],
-  ): void {
-    this.problems = newValue;
-    this.order = newValue.length + 1;
-  }
+    onAddProblem(): void {
+      this.$emit('add-problem', {
+        problem: {
+          order: this.order,
+          alias: this.alias?.key,
+          points: this.points,
+          commit: !this.useLatestVersion
+            ? this.selectedRevision?.commit
+            : undefined,
+        },
+        isUpdate: this.isUpdate,
+      });
+      this.alias = null;
+      this.title = null;
+    },
 
-  @Watch('alias')
-  onAliasChange(newProblemAlias: null | types.ListItem) {
-    if (!newProblemAlias) {
-      this.versionLog = [];
-      this.selectedRevision = this.publishedRevision = null;
-      return;
-    }
-    if (this.isUpdate) {
-      this.onGetVersions(newProblemAlias.key);
-      return;
-    }
-    this.$emit('get-versions', {
-      target: this,
-      request: { problemAlias: this.alias?.key },
-    });
-  }
-}
+    onEdit(problem: types.ProblemsetProblemWithVersions): void {
+      this.title = problem.title;
+      this.alias = { key: problem.alias, value: problem.title };
+      this.points = problem.points;
+      this.order = problem.order;
+    },
+
+    onRemove(problem: types.ProblemsetProblemWithVersions): void {
+      this.selectedProblem = problem;
+      this.showConfirmationModal = true;
+    },
+
+    onConfirmRemove(): void {
+      if (!this.selectedProblem) return;
+      this.$emit('remove-problem', this.selectedProblem.alias);
+      this.selectedProblem = null;
+    },
+
+    onRunsDiff(
+      versions: types.ProblemVersion[],
+      selectedCommit: types.ProblemVersion,
+    ): void {
+      let found = false;
+      for (const problem of this.problems) {
+        if (this.alias?.key === problem.alias) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        return;
+      }
+      this.$emit('runs-diff', this.alias?.key, versions, selectedCommit);
+    },
+  },
+});
 </script>

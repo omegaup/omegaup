@@ -12,14 +12,23 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import T from '../../lang';
 import { types } from '../../api_types';
 
-@Component
-export default class Upcoming extends Vue {
-  @Prop() contests!: types.ContestAdminDetails[];
-
-  T = T;
-}
+export default defineComponent({
+  name: 'Upcoming',
+  props: {
+    contests: {
+      type: Array as PropType<types.ContestAdminDetails[]>,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+    };
+  },
+});
 </script>

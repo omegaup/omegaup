@@ -51,28 +51,39 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 
-@Component({
+export default defineComponent({
+  name: 'Groups',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
   },
-})
-export default class Groups extends Vue {
-  @Prop() groups!: types.ContestGroup[];
-  @Prop() searchResultGroups!: types.ListItem[];
-
-  T = T;
-  typeaheadGroup: null | types.ListItem = null;
-  selected: types.ContestGroup | null = null;
-
-  @Watch('groups')
-  onGroupsChange(): void {
-    this.typeaheadGroup = null;
-    this.selected = null;
-  }
-}
+  props: {
+    groups: {
+      type: Array as PropType<types.ContestGroup[]>,
+      required: true,
+    },
+    searchResultGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  data() {
+    return {
+      T,
+      typeaheadGroup: null as null | types.ListItem,
+      selected: null as types.ContestGroup | null,
+    };
+  },
+  watch: {
+    groups(): void {
+      this.typeaheadGroup = null;
+      this.selected = null;
+    },
+  },
+});
 </script>

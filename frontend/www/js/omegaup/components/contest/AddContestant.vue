@@ -96,7 +96,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 
 import { types } from '../../api_types';
 import T from '../../lang';
@@ -106,69 +107,79 @@ import user_Username from '../user/Username.vue';
 import common_MultiTypeahead from '../common/MultiTypeahead.vue';
 import MultiUserAddArea from '../common/MultiUserAddArea.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'AddContestant',
   components: {
     'omegaup-datetimepicker': DateTimePicker,
     'omegaup-user-username': user_Username,
     'omegaup-common-multi-typeahead': common_MultiTypeahead,
     'omegaup-multi-user-add-area': MultiUserAddArea,
-    'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class AddContestant extends Vue {
-  @Prop() users!: types.ContestUser[];
-  @Prop() contest!: types.ContestAdminDetails;
-  @Prop() searchResultUsers!: types.ListItem[];
+  props: {
+    users: {
+      type: Array as PropType<types.ContestUser[]>,
+      required: true,
+    },
+    contest: {
+      type: Object as PropType<types.ContestAdminDetails>,
+      required: true,
+    },
+    searchResultUsers: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: ['add-user'],
+  data() {
+    return {
+      T,
+      time,
+      bulkContestants: '',
+      typeaheadContestants: [] as types.ListItem[],
+      currentUsers: this.users,
+    };
+  },
+  watch: {
+    users(newUsers: types.ContestUser[]): void {
+      this.currentUsers = newUsers;
+      this.typeaheadContestants = [];
+      this.bulkContestants = '';
+    },
+  },
+  methods: {
+    onSubmit(): void {
+      let users: string[] = [];
+      // Add each token as a new username chip component
+      if (this.bulkContestants !== '') {
+        users = this.bulkContestants.split(',');
+      }
 
-  T = T;
-  time = time;
-  bulkContestants = '';
-  typeaheadContestants: types.ListItem[] = [];
-  currentUsers = this.users;
+      if (this.typeaheadContestants) {
+        users = [
+          ...users,
+          ...this.typeaheadContestants.map((user) => user.key),
+        ];
+      }
 
-  onSubmit(): void {
-    let users: string[] = [];
-    // Add each token as a new username chip component
-    if (this.bulkContestants !== '') {
-      users = this.bulkContestants.split(',');
-    }
+      // If no users were added, do nothing
+      if (users.length === 0) {
+        return;
+      }
 
-    if (this.typeaheadContestants) {
-      users = [...users, ...this.typeaheadContestants.map((user) => user.key)];
-    }
+      this.$emit(
+        'add-user',
+        users.map((user) => user.trim()),
+      );
+    },
 
-    // If no users were added, do nothing
-    if (users.length === 0) {
-      return;
-    }
-
-    this.$emit(
-      'add-user',
-      users.map((user) => user.trim()),
-    );
-  }
-
-  // receives a list of users from the MultiUserAddArea component
-  updateUsersList(users: string[]): void {
-    this.bulkContestants = users.join(',');
-  }
-
-  @Watch('users')
-  onUsersChange(newUsers: types.ContestUser[]): void {
-    this.currentUsers = newUsers;
-    this.typeaheadContestants = [];
-    this.bulkContestants = '';
-  }
-}
+    // receives a list of users from the MultiUserAddArea component
+    updateUsersList(users: string[]): void {
+      this.bulkContestants = users.join(',');
+    },
+  },
+});
 </script>

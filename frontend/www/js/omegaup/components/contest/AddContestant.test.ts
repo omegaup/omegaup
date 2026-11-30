@@ -1,4 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 import { types } from '../../api_types';
 
 import T from '../../lang';
@@ -20,32 +22,38 @@ describe('AddContestant.vue', () => {
   });
 
   it('Should handle empty user list', async () => {
-    const wrapper = shallowMount(contest_AddContestant, {
-      propsData: {
-        contest: {
-          admission_mode: 'public',
-          alias: 'Test contest',
-          window_length: 20,
+    const wrapper = shallowMount(
+      contest_AddContestant as ComponentOptions<Vue>,
+      {
+        propsData: {
+          contest: {
+            admission_mode: 'public',
+            alias: 'Test contest',
+            window_length: 20,
+          },
+          users: [],
         },
-        users: [],
       },
-    });
+    );
 
     expect(wrapper.text()).toContain(T.addUsersMultipleOrSingleUser);
   });
 
   it('Should handle user list in bulk and in typeahead', async () => {
-    const wrapper = shallowMount(contest_AddContestant, {
-      attachTo: '#root',
-      propsData: {
-        contest: {
-          admission_mode: 'public',
-          alias: 'Test contest',
-          window_length: 20,
+    const wrapper = shallowMount(
+      contest_AddContestant as ComponentOptions<Vue>,
+      {
+        attachTo: '#root',
+        propsData: {
+          contest: {
+            admission_mode: 'public',
+            alias: 'Test contest',
+            window_length: 20,
+          },
+          users: [],
         },
-        users: [],
       },
-    });
+    );
 
     await wrapper.setData({
       bulkContestants: 'user, test_user_1',

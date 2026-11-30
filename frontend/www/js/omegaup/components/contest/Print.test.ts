@@ -1,4 +1,6 @@
 import { mount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 import type { types } from '../../api_types';
 
 import T from '../../lang';
@@ -98,7 +100,7 @@ Here we can add code.
 
   it('Should handle details for a contest in print mode', () => {
     const contestTitle = 'hello contest';
-    const wrapper = mount(contest_Print, {
+    const wrapper = mount(contest_Print as ComponentOptions<Vue>, {
       propsData: { contestTitle, problems },
     });
 

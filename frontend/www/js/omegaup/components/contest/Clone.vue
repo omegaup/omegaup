@@ -57,32 +57,29 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import T from '../../lang';
 import DateTime from '../DateTimePicker.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'Clone',
   components: {
     'omegaup-datetime': DateTime,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class Clone extends Vue {
-  T = T;
-  title = '';
-  alias = '';
-  description = '';
-  startTime = new Date();
-}
+  data() {
+    return {
+      T,
+      title: '',
+      alias: '',
+      description: '',
+      startTime: new Date(),
+    };
+  },
+});
 </script>

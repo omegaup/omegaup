@@ -918,7 +918,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Ref, Watch } from 'vue-property-decorator';
+import Vue, { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import DateTimePicker from '../DateTimePicker.vue';
@@ -933,11 +934,7 @@ import { VTooltip } from 'v-tooltip';
 import { ModalPlugin } from 'bootstrap-vue';
 Vue.use(ModalPlugin);
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { isValidAlias } from '../../validators';
@@ -1102,103 +1099,282 @@ const DANGER_THRESHOLD_PERCENTAGE = 0.8;
 
 const markdownConverter = new markdownModule.Converter({ preview: true });
 
-@Component({
+export default defineComponent({
+  name: 'Form',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-datetimepicker': DateTimePicker,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
     'omegaup-markdown': omegaup_Markdown,
     Multiselect,
   },
   directives: {
     tooltip: VTooltip,
   },
-})
-export default class Form extends Vue {
-  @Ref() readonly descriptionButtonBar!: HTMLDivElement;
-  @Ref() readonly descriptionInput!: HTMLTextAreaElement;
-  markdownEditor: Markdown.Editor | null = null;
-  T = T;
-  ScoreMode = ScoreMode;
-  PresetType = PresetType;
-  FieldName = FieldName;
-  SectionName = SectionName;
-  MAX_LENGTH = MAX_LENGTH;
+  props: {
+    update: {
+      type: Boolean,
+      required: true,
+    },
+    // Callers pass either a list or a map of languages, so this prop keeps the
+    // decorator's behavior of not validating the runtime type.
+    allLanguages: {
+      type: (null as unknown) as PropType<string[]>,
+      required: true,
+    },
+    admissionMode: {
+      type: String,
+      default: 'private',
+    },
+    defaultShowAllContestantsInScoreboard: {
+      type: Boolean,
+      default: false,
+    },
+    initialAlias: {
+      type: String,
+      default: '',
+    },
+    initialDescription: {
+      type: String,
+      default: '',
+    },
+    initialFeedback: {
+      type: String,
+      default: 'none',
+    },
+    initialLanguages: {
+      type: Array as PropType<string[]>,
+      required: true,
+    },
+    initialFinishTime: {
+      type: Date,
+      required: true,
+    },
+    initialNeedsBasicInformation: {
+      type: Boolean,
+      default: false,
+    },
+    initialPenalty: {
+      type: Number,
+      default: 0,
+    },
+    initialPenaltyType: {
+      type: String,
+      default: 'none',
+    },
+    initialPointsDecayFactor: {
+      type: Number,
+      default: 0.0,
+    },
+    initialRequestsUserInformation: {
+      type: String,
+      default: 'no',
+    },
+    initialScoreboard: {
+      type: Number,
+      default: 100,
+    },
+    initialShowScoreboardAfter: {
+      type: Boolean,
+      default: true,
+    },
+    scoreMode: {
+      type: String as PropType<ScoreMode>,
+      default: ScoreMode.Partial,
+    },
+    hasSubmissions: {
+      type: Boolean,
+      default: false,
+    },
+    initialStartTime: {
+      type: Date,
+      required: true,
+    },
+    initialSubmissionsGap: {
+      type: Number,
+      required: true,
+    },
+    initialTitle: {
+      type: String,
+      default: '',
+    },
+    initialWindowLength: {
+      type: Number as PropType<null | number>,
+      default: null,
+    },
+    invalidParameterName: {
+      type: String as PropType<null | string>,
+      default: null,
+    },
+    teamsGroupAlias: {
+      type: Object as PropType<null | types.ListItem>,
+      default: null,
+    },
+    searchResultTeamsGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    contestForTeams: {
+      type: Boolean,
+      default: false,
+    },
+    problems: {
+      type: Array as PropType<types.ProblemsetProblemWithVersions[]>,
+      default: null,
+    },
+    hasVisitedSection: {
+      type: Boolean,
+      default: true,
+    },
+    canSetRecommended: {
+      type: Boolean,
+      default: false,
+    },
+    initialRecommended: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  emits: [
+    'create-contest',
+    'update-contest',
+    'language-remove-blocked',
+    'update-search-result-teams-groups',
+  ],
+  data() {
+    return {
+      markdownEditor: null as Markdown.Editor | null,
+      T,
+      ScoreMode,
+      PresetType,
+      FieldName,
+      SectionName,
+      MAX_LENGTH,
+      alias: this.initialAlias,
+      description: this.initialDescription,
+      feedback: this.initialFeedback,
+      finishTime: this.initialFinishTime,
+      languages: this.initialLanguages,
+      needsBasicInformation: this.initialNeedsBasicInformation,
+      penalty: this.initialPenalty,
+      penaltyType: this.initialPenaltyType,
+      pointsDecayFactor: this.initialPointsDecayFactor,
+      requestsUserInformation: this.initialRequestsUserInformation,
+      scoreboard: this.initialScoreboard,
+      showScoreboardAfter: this.initialShowScoreboardAfter,
+      currentScoreMode: this.scoreMode,
+      startTime: this.initialStartTime,
+      submissionsGap: this.initialSubmissionsGap
+        ? this.initialSubmissionsGap / 60
+        : 1,
+      title: this.initialTitle,
+      windowLength: this.initialWindowLength as null | number,
+      windowLengthEnabled: this.initialWindowLength !== null,
+      currentContestForTeams: this.contestForTeams,
+      currentTeamsGroupAlias: this.teamsGroupAlias,
+      titlePlaceHolder: '',
+      recommended: this.initialRecommended,
+      isSubmitting: false,
+      localErrors: {} as LocalErrors,
+      hasFormChanged: false,
+      descriptionEditMode: true,
+      showModal: false,
+      changePresetTo: null as PresetType | null,
+      currentPreset: null as PresetType | null,
+    };
+  },
+  computed: {
+    minDateTimeForContest(): null | Date {
+      if (this.update) {
+        return null;
+      }
+      return new Date();
+    },
 
-  @Prop() update!: boolean;
-  @Prop() allLanguages!: string[];
-  @Prop({ default: 'private' }) admissionMode!: string;
-  @Prop({ default: false }) defaultShowAllContestantsInScoreboard!: boolean;
-  @Prop({ default: '' }) initialAlias!: string;
-  @Prop({ default: '' }) initialDescription!: string;
-  @Prop({ default: 'none' }) initialFeedback!: string;
-  @Prop() initialLanguages!: string[];
-  @Prop() initialFinishTime!: Date;
-  @Prop({ default: false }) initialNeedsBasicInformation!: boolean;
-  @Prop({ default: 0 }) initialPenalty!: number;
-  @Prop({ default: 'none' }) initialPenaltyType!: string;
-  @Prop({ default: 0.0 }) initialPointsDecayFactor!: number;
-  @Prop({ default: 'no' }) initialRequestsUserInformation!: string;
-  @Prop({ default: 100 }) initialScoreboard!: number;
-  @Prop({ default: true }) initialShowScoreboardAfter!: boolean;
-  @Prop({ default: ScoreMode.Partial }) scoreMode!: ScoreMode;
-  @Prop({ default: false }) hasSubmissions!: boolean;
-  @Prop() initialStartTime!: Date;
-  @Prop() initialSubmissionsGap!: number;
-  @Prop({ default: '' }) initialTitle!: string;
-  @Prop({ default: null }) initialWindowLength!: null | number;
-  @Prop({ default: null }) invalidParameterName!: null | string;
-  @Prop({ default: null }) teamsGroupAlias!: null | types.ListItem;
-  @Prop() searchResultTeamsGroups!: types.ListItem[];
-  @Prop({ default: false }) contestForTeams!: boolean;
-  @Prop({ default: null }) problems!: types.ProblemsetProblemWithVersions[];
-  @Prop({ default: true }) hasVisitedSection!: boolean;
-  @Prop({ default: false }) canSetRecommended!: boolean;
-  @Prop({ default: false }) initialRecommended!: boolean;
+    teamsGroupName(): null | string {
+      return this.currentTeamsGroupAlias?.value ?? null;
+    },
 
-  alias = this.initialAlias;
-  description = this.initialDescription;
-  feedback = this.initialFeedback;
-  finishTime = this.initialFinishTime;
-  languages = this.initialLanguages;
-  needsBasicInformation = this.initialNeedsBasicInformation;
-  penalty = this.initialPenalty;
-  penaltyType = this.initialPenaltyType;
-  pointsDecayFactor = this.initialPointsDecayFactor;
-  requestsUserInformation = this.initialRequestsUserInformation;
-  scoreboard = this.initialScoreboard;
-  showScoreboardAfter = this.initialShowScoreboardAfter;
-  currentScoreMode = this.scoreMode;
-  startTime = this.initialStartTime;
-  submissionsGap = this.initialSubmissionsGap
-    ? this.initialSubmissionsGap / 60
-    : 1;
-  title = this.initialTitle;
-  windowLength = this.initialWindowLength;
-  windowLengthEnabled = this.initialWindowLength !== null;
-  currentContestForTeams = this.contestForTeams;
-  currentTeamsGroupAlias = this.teamsGroupAlias;
-  titlePlaceHolder = '';
-  recommended = this.initialRecommended;
-  isSubmitting = false;
-  localErrors: LocalErrors = {};
-  hasFormChanged = false;
-  descriptionEditMode = true;
-  showModal: boolean = false;
-  changePresetTo: PresetType | null = null;
-  currentPreset: PresetType | null = null;
+    catLanguageBlocked(): boolean {
+      if (!this.problems) {
+        return false;
+      }
+      for (const problem of this.problems) {
+        if (problem.languages.split(',').includes('cat')) {
+          return true;
+        }
+      }
+      return false;
+    },
 
+    // Computed properties for character limit danger thresholds
+    isExceedingTitle(): boolean {
+      return this.title.length > MAX_LENGTH.title * DANGER_THRESHOLD_PERCENTAGE;
+    },
+
+    isExceedingAlias(): boolean {
+      return this.alias.length > MAX_LENGTH.alias * DANGER_THRESHOLD_PERCENTAGE;
+    },
+
+    isExceedingDescription(): boolean {
+      return (
+        this.description.length >
+        MAX_LENGTH.description * DANGER_THRESHOLD_PERCENTAGE
+      );
+    },
+  },
+  watch: {
+    windowLengthEnabled(newValue: boolean): void {
+      if (!newValue) {
+        this.windowLength = null;
+        this.clearFieldError(FieldName.WindowLength);
+      }
+    },
+
+    descriptionEditMode(newValue: boolean): void {
+      if (newValue) {
+        this.$nextTick(() => {
+          this.markdownEditor = new Markdown.Editor(
+            markdownConverter.converter,
+            '-description',
+            {
+              panels: {
+                buttonBar: this.$refs.descriptionButtonBar as HTMLDivElement,
+                preview: null,
+                input: this.$refs.descriptionInput as HTMLTextAreaElement,
+              },
+            },
+          );
+          this.markdownEditor.run();
+          this.removeImageButton();
+        });
+      }
+    },
+
+    invalidParameterName(newValue: string | null): void {
+      if (!newValue) {
+        return;
+      }
+      this.$nextTick(() => {
+        const invalidElement = document.querySelector('.is-invalid');
+        if (invalidElement) {
+          invalidElement.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+        }
+      });
+    },
+  },
   mounted() {
     this.markdownEditor = new Markdown.Editor(
       markdownConverter.converter,
       '-description',
       {
         panels: {
-          buttonBar: this.descriptionButtonBar,
+          buttonBar: this.$refs.descriptionButtonBar as HTMLDivElement,
           preview: null,
-          input: this.descriptionInput,
+          input: this.$refs.descriptionInput as HTMLTextAreaElement,
         },
       },
     );
@@ -1253,357 +1429,283 @@ export default class Form extends Vue {
         .start();
       this.$cookies.set('has-visited-create-contest', true, -1);
     }
-  }
-
-  @Watch('windowLengthEnabled')
-  onPropertyChange(newValue: boolean): void {
-    if (!newValue) {
-      this.windowLength = null;
-      this.clearFieldError(FieldName.WindowLength);
-    }
-  }
-
-  @Watch('descriptionEditMode')
-  onDescriptionEditModeChange(newValue: boolean): void {
-    if (newValue) {
-      this.$nextTick(() => {
-        this.markdownEditor = new Markdown.Editor(
-          markdownConverter.converter,
-          '-description',
-          {
-            panels: {
-              buttonBar: this.descriptionButtonBar,
-              preview: null,
-              input: this.descriptionInput,
-            },
-          },
-        );
-        this.markdownEditor.run();
-        this.removeImageButton();
-      });
-    }
-  }
-
-  removeImageButton(): void {
-    const imageButton = this.descriptionButtonBar.querySelector(
-      '[id^="wmd-image-button"]',
-    );
-    if (imageButton) {
-      imageButton.remove();
-    }
-    this.descriptionInput.addEventListener(
-      'keydown',
-      (event: KeyboardEvent) => {
-        if (
-          (event.ctrlKey || event.metaKey) &&
-          event.key.toLowerCase() === 'g'
-        ) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        }
-      },
-      true,
-    );
-  }
-
-  @Watch('invalidParameterName')
-  onInvalidParameterChange(newValue: string | null): void {
-    if (!newValue) {
-      return;
-    }
-    this.$nextTick(() => {
-      const invalidElement = document.querySelector('.is-invalid');
-      if (invalidElement) {
-        invalidElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
+  methods: {
+    removeImageButton(): void {
+      const descriptionButtonBar = this.$refs
+        .descriptionButtonBar as HTMLDivElement;
+      const imageButton = descriptionButtonBar.querySelector(
+        '[id^="wmd-image-button"]',
+      );
+      if (imageButton) {
+        imageButton.remove();
       }
-    });
-  }
+      (this.$refs.descriptionInput as HTMLTextAreaElement).addEventListener(
+        'keydown',
+        (event: KeyboardEvent) => {
+          if (
+            (event.ctrlKey || event.metaKey) &&
+            event.key.toLowerCase() === 'g'
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true,
+      );
+    },
 
-  hasErrorsInSection(section: SectionName): boolean {
-    const fields = SECTION_FIELDS[section] || [];
-    return fields.some((field) => this.localErrors[field]);
-  }
+    hasErrorsInSection(section: SectionName): boolean {
+      const fields = SECTION_FIELDS[section] || [];
+      return fields.some((field) => this.localErrors[field]);
+    },
 
-  validateField(fieldName: FieldName): boolean {
-    switch (fieldName) {
-      case FieldName.Title:
-        if (!this.title || this.title.trim().length === 0) {
-          this.localErrors[fieldName] = T.contestNewFormTitleRequired;
-          return false;
-        }
-        break;
-      case FieldName.Alias:
-        if (!this.alias || this.alias.trim().length === 0) {
-          this.localErrors[fieldName] = T.contestNewFormShortTitleRequired;
-          return false;
-        }
-        if (!isValidAlias(this.alias)) {
-          this.localErrors[fieldName] = T.contestNewFormAliasInvalid;
-          return false;
-        }
-        break;
-      case FieldName.Description:
-        if (!this.description || this.description.trim().length === 0) {
-          this.localErrors[fieldName] = T.contestNewFormDescriptionRequired;
-          return false;
-        }
-        break;
-      case FieldName.Scoreboard:
-        if (this.scoreboard < 0 || this.scoreboard > 100) {
-          this.localErrors[fieldName] = T.contestNewFormScoreboardInvalid;
-          return false;
-        }
-        break;
-      case FieldName.SubmissionsGap:
-        if (this.submissionsGap < 0) {
-          this.localErrors[fieldName] = T.contestNewFormSubmissionsGapInvalid;
-          return false;
-        }
-        break;
-      case FieldName.Penalty:
-        if (this.penalty < 0) {
-          this.localErrors[fieldName] = T.contestNewFormPenaltyInvalid;
-          return false;
-        }
-        break;
-      case FieldName.PointsDecayFactor:
-        if (this.pointsDecayFactor < 0 || this.pointsDecayFactor > 1) {
-          this.localErrors[fieldName] =
-            T.contestNewFormPointsDecayFactorInvalid;
-          return false;
-        }
-        break;
-      case FieldName.WindowLength:
-        if (
-          this.windowLengthEnabled &&
-          (!this.windowLength || this.windowLength <= 0)
-        ) {
-          this.localErrors[fieldName] = T.contestNewFormWindowLengthInvalid;
-          return false;
-        }
-        break;
-    }
-    return true;
-  }
-
-  validateDates(): void {
-    this.clearFieldError(FieldName.FinishTime);
-    if (
-      this.startTime &&
-      this.finishTime &&
-      this.finishTime <= this.startTime
-    ) {
-      this.localErrors[FieldName.FinishTime] =
-        T.contestNewFormFinishTimeInvalid;
-    }
-  }
-
-  clearFieldError(fieldName: FieldName | string): void {
-    delete this.localErrors[fieldName];
-    if (Object.keys(this.localErrors).length === 0) {
-      ui.dismissNotifications();
-    }
-    this.$forceUpdate();
-  }
-
-  validateForm(): boolean {
-    this.localErrors = {};
-
-    const fields = [
-      FieldName.Title,
-      FieldName.Alias,
-      FieldName.Description,
-      FieldName.Scoreboard,
-      FieldName.SubmissionsGap,
-      FieldName.Penalty,
-      FieldName.PointsDecayFactor,
-    ];
-
-    fields.forEach((field) => this.validateField(field));
-    this.validateDates();
-
-    if (this.languages.length === 0) {
-      this.localErrors[FieldName.Languages] = T.contestNewFormLanguagesRequired;
-    }
-
-    if (this.currentContestForTeams && !this.currentTeamsGroupAlias) {
-      this.localErrors[FieldName.TeamsGroup] =
-        T.contestNewFormTeamsGroupRequired;
-    }
-
-    return Object.keys(this.localErrors).length === 0;
-  }
-
-  confirmPresetChange(presetType: PresetType): void {
-    if (this.hasFormChanged && !this.update) {
-      this.changePresetTo = presetType;
-      this.showModal = true;
-      return;
-    }
-    this.applyPreset(presetType);
-    this.hasFormChanged = true;
-  }
-
-  applyPreset(presetType: PresetType): void {
-    const preset = CONTEST_PRESETS[presetType];
-    this.currentPreset = presetType;
-
-    if (preset.languages) {
-      const allLangs = Object.keys(this.allLanguages);
-      this.languages = preset.languageFilter
-        ? allLangs.filter(preset.languageFilter)
-        : allLangs;
-    }
-
-    this.titlePlaceHolder = preset.titlePlaceHolder;
-    this.windowLengthEnabled = preset.windowLengthEnabled;
-    this.windowLength = preset.windowLength;
-    this.scoreboard = preset.scoreboard;
-    this.pointsDecayFactor = preset.pointsDecayFactor;
-    this.submissionsGap = preset.submissionsGap;
-    this.feedback = preset.feedback;
-    this.penalty = preset.penalty;
-    this.penaltyType = preset.penaltyType;
-    this.showScoreboardAfter = preset.showScoreboardAfter;
-    this.currentScoreMode = preset.currentScoreMode;
-    this.localErrors = {};
-  }
-
-  onSubmit() {
-    if (!this.validateForm()) {
-      const errorsList = Object.values(this.localErrors)
-        .filter(Boolean)
-        .map((error) => `<li>${error}</li>`)
-        .join('');
-      ui.error(`**${T.formValidationSummaryTitle}**<ul>${errorsList}</ul>`);
-
-      this.$nextTick(() => {
-        const firstInvalid = document.querySelector('.is-invalid');
-        if (firstInvalid) {
-          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      });
-      return;
-    }
-
-    this.isSubmitting = true;
-
-    const contest: types.ContestAdminDetails = {
-      admin: true,
-      admission_mode: this.update ? this.admissionMode : 'private',
-      alias: this.alias,
-      archived: false,
-      available_languages: {},
-      canSetRecommended: false,
-      director: '',
-      opened: false,
-      penalty_calc_policy: 'sum',
-      problemset_id: 0,
-      show_penalty: true,
-      title: this.title,
-      description: this.description,
-      has_submissions: this.hasSubmissions,
-      start_time: this.startTime,
-      finish_time: this.finishTime,
-      points_decay_factor: this.pointsDecayFactor,
-      submissions_gap: (this.submissionsGap || 1) * 60,
-      languages: this.languages,
-      feedback: this.feedback,
-      penalty: this.penalty,
-      scoreboard: this.scoreboard,
-      penalty_type: this.penaltyType,
-      default_show_all_contestants_in_scoreboard: this
-        .defaultShowAllContestantsInScoreboard,
-      show_scoreboard_after: this.showScoreboardAfter,
-      score_mode: this.currentScoreMode,
-      needs_basic_information: this.needsBasicInformation,
-      requests_user_information: this.requestsUserInformation,
-      contest_for_teams: this.currentContestForTeams,
-    };
-
-    if (this.canSetRecommended) {
-      contest.recommended = this.recommended;
-    }
-
-    if (this.windowLengthEnabled && this.windowLength) {
-      contest.window_length = this.windowLength;
-    }
-
-    const request = {
-      contest,
-      teamsGroupAlias: this.currentTeamsGroupAlias?.key,
-    };
-
-    setTimeout(() => {
-      this.isSubmitting = false;
-    }, 1000);
-
-    if (this.update) {
-      this.$emit('update-contest', request);
-      return;
-    }
-    this.$emit('create-contest', request);
-  }
-
-  get minDateTimeForContest(): null | Date {
-    if (this.update) {
-      return null;
-    }
-    return new Date();
-  }
-
-  get teamsGroupName(): null | string {
-    return this.currentTeamsGroupAlias?.value ?? null;
-  }
-
-  get catLanguageBlocked(): boolean {
-    if (!this.problems) {
-      return false;
-    }
-    for (const problem of this.problems) {
-      if (problem.languages.split(',').includes('cat')) {
-        return true;
+    validateField(fieldName: FieldName): boolean {
+      switch (fieldName) {
+        case FieldName.Title:
+          if (!this.title || this.title.trim().length === 0) {
+            this.localErrors[fieldName] = T.contestNewFormTitleRequired;
+            return false;
+          }
+          break;
+        case FieldName.Alias:
+          if (!this.alias || this.alias.trim().length === 0) {
+            this.localErrors[fieldName] = T.contestNewFormShortTitleRequired;
+            return false;
+          }
+          if (!isValidAlias(this.alias)) {
+            this.localErrors[fieldName] = T.contestNewFormAliasInvalid;
+            return false;
+          }
+          break;
+        case FieldName.Description:
+          if (!this.description || this.description.trim().length === 0) {
+            this.localErrors[fieldName] = T.contestNewFormDescriptionRequired;
+            return false;
+          }
+          break;
+        case FieldName.Scoreboard:
+          if (this.scoreboard < 0 || this.scoreboard > 100) {
+            this.localErrors[fieldName] = T.contestNewFormScoreboardInvalid;
+            return false;
+          }
+          break;
+        case FieldName.SubmissionsGap:
+          if (this.submissionsGap < 0) {
+            this.localErrors[fieldName] = T.contestNewFormSubmissionsGapInvalid;
+            return false;
+          }
+          break;
+        case FieldName.Penalty:
+          if (this.penalty < 0) {
+            this.localErrors[fieldName] = T.contestNewFormPenaltyInvalid;
+            return false;
+          }
+          break;
+        case FieldName.PointsDecayFactor:
+          if (this.pointsDecayFactor < 0 || this.pointsDecayFactor > 1) {
+            this.localErrors[fieldName] =
+              T.contestNewFormPointsDecayFactorInvalid;
+            return false;
+          }
+          break;
+        case FieldName.WindowLength:
+          if (
+            this.windowLengthEnabled &&
+            (!this.windowLength || this.windowLength <= 0)
+          ) {
+            this.localErrors[fieldName] = T.contestNewFormWindowLengthInvalid;
+            return false;
+          }
+          break;
       }
-    }
-    return false;
-  }
+      return true;
+    },
 
-  // Computed properties for character limit danger thresholds
-  get isExceedingTitle(): boolean {
-    return this.title.length > MAX_LENGTH.title * DANGER_THRESHOLD_PERCENTAGE;
-  }
+    validateDates(): void {
+      this.clearFieldError(FieldName.FinishTime);
+      if (
+        this.startTime &&
+        this.finishTime &&
+        this.finishTime <= this.startTime
+      ) {
+        this.localErrors[FieldName.FinishTime] =
+          T.contestNewFormFinishTimeInvalid;
+      }
+    },
 
-  get isExceedingAlias(): boolean {
-    return this.alias.length > MAX_LENGTH.alias * DANGER_THRESHOLD_PERCENTAGE;
-  }
+    clearFieldError(fieldName: FieldName | string): void {
+      delete this.localErrors[fieldName];
+      if (Object.keys(this.localErrors).length === 0) {
+        ui.dismissNotifications();
+      }
+      this.$forceUpdate();
+    },
 
-  get isExceedingDescription(): boolean {
-    return (
-      this.description.length >
-      MAX_LENGTH.description * DANGER_THRESHOLD_PERCENTAGE
-    );
-  }
+    validateForm(): boolean {
+      this.localErrors = {};
 
-  onRemove(language: string) {
-    if (this.catLanguageBlocked && language == 'cat') {
-      this.$emit('language-remove-blocked', language);
-      return;
-    }
-    const index = this.languages.indexOf(language);
-    this.languages.splice(index, 1);
-    this.hasFormChanged = true;
-  }
+      const fields = [
+        FieldName.Title,
+        FieldName.Alias,
+        FieldName.Description,
+        FieldName.Scoreboard,
+        FieldName.SubmissionsGap,
+        FieldName.Penalty,
+        FieldName.PointsDecayFactor,
+      ];
 
-  onSelect(language: string) {
-    this.languages.push(language);
-    this.hasFormChanged = true;
-    this.clearFieldError(FieldName.Languages);
-  }
+      fields.forEach((field) => this.validateField(field));
+      this.validateDates();
 
-  updateTeamsGroups(query: string) {
-    this.$emit('update-search-result-teams-groups', query);
-  }
-}
+      if (this.languages.length === 0) {
+        this.localErrors[FieldName.Languages] =
+          T.contestNewFormLanguagesRequired;
+      }
+
+      if (this.currentContestForTeams && !this.currentTeamsGroupAlias) {
+        this.localErrors[FieldName.TeamsGroup] =
+          T.contestNewFormTeamsGroupRequired;
+      }
+
+      return Object.keys(this.localErrors).length === 0;
+    },
+
+    confirmPresetChange(presetType: PresetType): void {
+      if (this.hasFormChanged && !this.update) {
+        this.changePresetTo = presetType;
+        this.showModal = true;
+        return;
+      }
+      this.applyPreset(presetType);
+      this.hasFormChanged = true;
+    },
+
+    applyPreset(presetType: PresetType): void {
+      const preset = CONTEST_PRESETS[presetType];
+      this.currentPreset = presetType;
+
+      if (preset.languages) {
+        const allLangs = Object.keys(this.allLanguages);
+        this.languages = preset.languageFilter
+          ? allLangs.filter(preset.languageFilter)
+          : allLangs;
+      }
+
+      this.titlePlaceHolder = preset.titlePlaceHolder;
+      this.windowLengthEnabled = preset.windowLengthEnabled;
+      this.windowLength = preset.windowLength;
+      this.scoreboard = preset.scoreboard;
+      this.pointsDecayFactor = preset.pointsDecayFactor;
+      this.submissionsGap = preset.submissionsGap;
+      this.feedback = preset.feedback;
+      this.penalty = preset.penalty;
+      this.penaltyType = preset.penaltyType;
+      this.showScoreboardAfter = preset.showScoreboardAfter;
+      this.currentScoreMode = preset.currentScoreMode;
+      this.localErrors = {};
+    },
+
+    onSubmit() {
+      if (!this.validateForm()) {
+        const errorsList = Object.values(this.localErrors)
+          .filter(Boolean)
+          .map((error) => `<li>${error}</li>`)
+          .join('');
+        ui.error(`**${T.formValidationSummaryTitle}**<ul>${errorsList}</ul>`);
+
+        this.$nextTick(() => {
+          const firstInvalid = document.querySelector('.is-invalid');
+          if (firstInvalid) {
+            firstInvalid.scrollIntoView({
+              behavior: 'smooth',
+              block: 'center',
+            });
+          }
+        });
+        return;
+      }
+
+      this.isSubmitting = true;
+
+      const contest: types.ContestAdminDetails = {
+        admin: true,
+        admission_mode: this.update ? this.admissionMode : 'private',
+        alias: this.alias,
+        archived: false,
+        available_languages: {},
+        canSetRecommended: false,
+        director: '',
+        opened: false,
+        penalty_calc_policy: 'sum',
+        problemset_id: 0,
+        show_penalty: true,
+        title: this.title,
+        description: this.description,
+        has_submissions: this.hasSubmissions,
+        start_time: this.startTime,
+        finish_time: this.finishTime,
+        points_decay_factor: this.pointsDecayFactor,
+        submissions_gap: (this.submissionsGap || 1) * 60,
+        languages: this.languages,
+        feedback: this.feedback,
+        penalty: this.penalty,
+        scoreboard: this.scoreboard,
+        penalty_type: this.penaltyType,
+        default_show_all_contestants_in_scoreboard: this
+          .defaultShowAllContestantsInScoreboard,
+        show_scoreboard_after: this.showScoreboardAfter,
+        score_mode: this.currentScoreMode,
+        needs_basic_information: this.needsBasicInformation,
+        requests_user_information: this.requestsUserInformation,
+        contest_for_teams: this.currentContestForTeams,
+      };
+
+      if (this.canSetRecommended) {
+        contest.recommended = this.recommended;
+      }
+
+      if (this.windowLengthEnabled && this.windowLength) {
+        contest.window_length = this.windowLength;
+      }
+
+      const request = {
+        contest,
+        teamsGroupAlias: this.currentTeamsGroupAlias?.key,
+      };
+
+      setTimeout(() => {
+        this.isSubmitting = false;
+      }, 1000);
+
+      if (this.update) {
+        this.$emit('update-contest', request);
+        return;
+      }
+      this.$emit('create-contest', request);
+    },
+
+    onRemove(language: string) {
+      if (this.catLanguageBlocked && language == 'cat') {
+        this.$emit('language-remove-blocked', language);
+        return;
+      }
+      const index = this.languages.indexOf(language);
+      this.languages.splice(index, 1);
+      this.hasFormChanged = true;
+    },
+
+    onSelect(language: string) {
+      this.languages.push(language);
+      this.hasFormChanged = true;
+      this.clearFieldError(FieldName.Languages);
+    },
+
+    updateTeamsGroups(query: string) {
+      this.$emit('update-search-result-teams-groups', query);
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

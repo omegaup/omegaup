@@ -101,47 +101,66 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import T from '../../lang';
 import * as ui from '../../ui';
 import { types } from '../../api_types';
 import Multiselect from 'vue-multiselect';
 import user_Username from '../user/Username.vue';
 
-@Component({
+export default defineComponent({
+  name: 'ScoreboardMerge',
   components: {
     Multiselect,
     'omegaup-user-username': user_Username,
   },
-})
-export default class ScoreboardMerge extends Vue {
-  @Prop() availableContests!: types.ContestListItem[];
-  @Prop() scoreboard!: types.MergedScoreboardEntry[];
-  @Prop() showPenalty!: boolean;
-  @Prop() aliases!: string[];
+  props: {
+    availableContests: {
+      type: Array as PropType<types.ContestListItem[]>,
+      default: () => [],
+    },
+    scoreboard: {
+      type: Array as PropType<types.MergedScoreboardEntry[]>,
+      default: () => [],
+    },
+    showPenalty: {
+      type: Boolean,
+      default: false,
+    },
+    aliases: {
+      type: Array as PropType<string[]>,
+      default: () => [],
+    },
+  },
+  emits: ['get-scoreboard'],
+  data() {
+    return {
+      T,
+      ui,
+      selectedContests: [] as string[],
+    };
+  },
+  computed: {
+    contestAliases(): string[] {
+      return this.availableContests.map((contest) => contest.alias);
+    },
+  },
+  methods: {
+    onRemove(contest: string) {
+      const index = this.selectedContests.indexOf(contest);
+      this.selectedContests.splice(index, 1);
+    },
 
-  T = T;
-  ui = ui;
-  selectedContests: string[] = [];
+    onSelect(contest: string) {
+      this.selectedContests.push(contest);
+    },
 
-  get contestAliases(): string[] {
-    return this.availableContests.map((contest) => contest.alias);
-  }
-
-  onRemove(contest: string) {
-    const index = this.selectedContests.indexOf(contest);
-    this.selectedContests.splice(index, 1);
-  }
-
-  onSelect(contest: string) {
-    this.selectedContests.push(contest);
-  }
-
-  @Emit('get-scoreboard')
-  onDisplayTable(): string[] {
-    return this.selectedContests;
-  }
-}
+    onDisplayTable(): void {
+      this.$emit('get-scoreboard', this.selectedContests);
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

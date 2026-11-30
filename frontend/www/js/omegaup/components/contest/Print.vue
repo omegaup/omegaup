@@ -22,7 +22,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import problem_SettingsSummary from '../problem/SettingsSummary.vue';
@@ -33,19 +34,29 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { faPrint } from '@fortawesome/free-solid-svg-icons';
 library.add(faPrint);
 
-@Component({
+export default defineComponent({
+  name: 'ProblemPrint',
   components: {
     FontAwesomeIcon,
     'omegaup-markdown': omegaup_Markdown,
     'omegaup-problem-settings-summary': problem_SettingsSummary,
   },
-})
-export default class ProblemPrint extends Vue {
-  @Prop() problems!: types.ProblemDetails[];
-  @Prop() contestTitle!: string;
-
-  T = T;
-}
+  props: {
+    problems: {
+      type: Array as PropType<types.ProblemDetails[]>,
+      required: true,
+    },
+    contestTitle: {
+      type: String,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+    };
+  },
+});
 </script>
 
 <style lang="scss" scoped>

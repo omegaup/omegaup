@@ -1,4 +1,6 @@
 import { mount, shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import { types } from '../../api_types';
 import T from '../../lang';
@@ -69,7 +71,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should handle empty props', () => {
-    const wrapper = shallowMount(contest_AddProblem, {
+    const wrapper = shallowMount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'testContestAlias',
         initialPoints: 100,
@@ -81,7 +83,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should enable the delete button and show confirmation modal when a problem has no submissions', async () => {
-    const wrapper = shallowMount(contest_AddProblem, {
+    const wrapper = shallowMount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'testContestAlias',
         initialPoints: 100,
@@ -111,7 +113,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should disable the delete button when a problem has submissions', () => {
-    const wrapper = shallowMount(contest_AddProblem, {
+    const wrapper = shallowMount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'testContestAlias',
         initialPoints: 100,
@@ -134,7 +136,7 @@ describe('AddProblem.vue', () => {
     initialProblems[0].commit = alternativeCommit;
     initialProblems[0].version = alternativeCommit;
     initialProblems[0].versions.published = alternativeCommit;
-    const wrapper = shallowMount(contest_AddProblem, {
+    const wrapper = shallowMount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'testContestAlias',
         initialPoints: 100,
@@ -190,7 +192,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should update non-latest version for a problem in the list', async () => {
-    const wrapper = mount(contest_AddProblem, {
+    const wrapper = mount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'testContestAlias',
         initialPoints: 100,
@@ -237,7 +239,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should update latest version for a problem in the list', async () => {
-    const wrapper = mount(contest_AddProblem, {
+    const wrapper = mount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         attachTo: '#root',
         contestAlias: 'testContestAlias',
@@ -274,7 +276,7 @@ describe('AddProblem.vue', () => {
   });
 
   it('Should update latest version for a problem in the list when it is explicitly selected', async () => {
-    const wrapper = mount(contest_AddProblem, {
+    const wrapper = mount(contest_AddProblem as ComponentOptions<Vue>, {
       propsData: {
         attachTo: '#root',
         contestAlias: 'testContestAlias',
