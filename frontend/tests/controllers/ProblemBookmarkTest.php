@@ -564,6 +564,8 @@ class ProblemBookmarkTest extends \OmegaUp\Test\ControllerTestCase {
         $finishTime = \OmegaUp\Time::get() + 3600;
         $contestData = \OmegaUp\Test\Factories\Contest::createContest(
             new \OmegaUp\Test\Factories\ContestParams([
+                'contestDirector' => $problemData['author'],
+                'contestDirectorUser' => $problemData['authorUser'],
                 'admissionMode' => 'private',
                 'startTime' => new \OmegaUp\Timestamp($startTime),
                 'finishTime' => new \OmegaUp\Timestamp($finishTime),
@@ -765,7 +767,13 @@ class ProblemBookmarkTest extends \OmegaUp\Test\ControllerTestCase {
         ]));
         unset($adminLogin);
         if ($enrolled) {
-            \OmegaUp\Test\Factories\Contest::addUser($contestData, $identity);
+            // apiAddUser also approves registration; keep the two grants separate.
+            \OmegaUp\DAO\ProblemsetIdentities::create(
+                new \OmegaUp\DAO\VO\ProblemsetIdentities([
+                    'identity_id' => $identity->identity_id,
+                    'problemset_id' => $contestData['contest']->problemset_id,
+                ])
+            );
         }
         if (!is_null($accepted)) {
             \OmegaUp\DAO\ProblemsetIdentityRequest::create(
@@ -828,6 +836,8 @@ class ProblemBookmarkTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $contestData = \OmegaUp\Test\Factories\Contest::createContest(
             new \OmegaUp\Test\Factories\ContestParams([
+                'contestDirector' => $problemData['author'],
+                'contestDirectorUser' => $problemData['authorUser'],
                 'admissionMode' => 'private',
                 'startTime' => new \OmegaUp\Timestamp(
                     \OmegaUp\Time::get() - 7200
