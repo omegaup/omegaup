@@ -1,0 +1,243 @@
+<template>
+  <div>
+    <button
+      type="button"
+      class="btn btn-link p-0 mb-3"
+      data-role-back
+      @click="$emit('back')"
+    >
+      &larr; {{ T.roleCatalogBackToRoles }}
+    </button>
+
+    <div class="card mb-3">
+      <div
+        class="card-body d-flex flex-wrap justify-content-between align-items-center"
+      >
+        <div class="mr-3">
+          <h2 class="h4 mb-1" data-role-name>{{ role.name }}</h2>
+          <p class="text-muted mb-0">{{ role.description }}</p>
+        </div>
+        <div class="d-flex">
+          <div class="text-center px-3">
+            <div class="h4 mb-0" data-stat-permissions>
+              {{ role.permissions_count }}
+            </div>
+            <small class="text-muted">{{ T.roleCatalogColumnPermissions }}</small>
+          </div>
+          <div class="text-center px-3">
+            <div class="h4 mb-0" data-stat-users>{{ role.users_count }}</div>
+            <small class="text-muted">{{ T.roleCatalogColumnUsers }}</small>
+          </div>
+          <div class="text-center px-3">
+            <div class="h4 mb-0" data-stat-groups>{{ role.groups_count }}</div>
+            <small class="text-muted">{{ T.roleCatalogColumnGroups }}</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs">
+      <li class="nav-item">
+        <span class="nav-link active">
+          {{ T.roleCatalogColumnPermissions }}
+          <span class="badge badge-secondary">{{ permissions.length }}</span>
+        </span>
+      </li>
+    </ul>
+
+    <div class="card border-top-0">
+      <div class="card-body">
+        <input
+          v-model="filter"
+          type="search"
+          class="form-control mb-3"
+          data-permission-filter
+          :placeholder="T.roleCatalogFilterPermissions"
+          :aria-label="T.roleCatalogFilterPermissions"
+        />
+
+        <div class="mb-3">
+          <button
+            v-for="option in typeOptions"
+            :key="option.type"
+            type="button"
+            class="btn btn-sm mr-2 mb-1"
+            :class="
+              typeFilter === option.type
+                ? 'btn-primary'
+                : 'btn-outline-secondary'
+            "
+            :data-type-filter="option.type"
+            @click="typeFilter = option.type"
+          >
+            {{ option.label }} &middot; {{ option.count }}
+          </button>
+        </div>
+
+        <p v-if="groups.length === 0" class="text-muted mb-0">
+          {{ T.roleCatalogNoPermissions }}
+        </p>
+        <section
+          v-for="group in groups"
+          :key="group.type"
+          class="mb-4"
+          :data-permission-group="group.type"
+        >
+          <h3 class="h5 mb-0">
+            {{ group.title }}
+            <span class="badge badge-secondary">{{ group.matchingCount }}</span>
+          </h3>
+          <p class="small text-muted">{{ group.description }}</p>
+          <ul class="list-group">
+            <li
+              v-for="permission in group.items"
+              :key="permission.permission_id"
+              class="list-group-item"
+              data-permission-row
+            >
+              <code>{{ permission.name }}</code>
+              <div class="small text-muted">{{ permission.description }}</div>
+            </li>
+          </ul>
+          <button
+            v-if="group.hidden > 0"
+            type="button"
+            class="btn btn-link btn-sm px-0"
+            :data-show-more="group.type"
+            @click="toggle(group.type)"
+          >
+            {{
+              group.expanded
+                ? T.roleCatalogShowLess
+                : ui.formatString(T.roleCatalogShowMore, {
+                    count: group.hidden,
+                  })
+            }}
+          </button>
+        </section>
+      </div>
+    </div>
+
+    <p class="small text-muted mt-3">{{ T.roleCatalogPermissionNamesNote }}</p>
+  </div>
+</template>
+
+<script lang="ts">
+import { Vue, Component, Prop } from 'vue-property-decorator';
+import T from '../../lang';
+import * as ui from '../../ui';
+import { types } from '../../api_types';
+
+const PREVIEW_LIMIT = 6;
+
+type PermissionType = 'entrypoint' | 'endpoint' | 'capability';
+
+interface PermissionGroup {
+  type: PermissionType;
+  title: string;
+  description: string;
+  items: types.RolePermission[];
+  matchingCount: number;
+  hidden: number;
+  expanded: boolean;
+}
+
+@Component
+export default class RoleDetails extends Vue {
+  @Prop({ required: true }) role!: types.RoleSummary;
+  @Prop({ default: () => [] }) permissions!: types.RolePermission[];
+
+  T = T;
+  ui = ui;
+  filter = '';
+  typeFilter: PermissionType | 'all' = 'all';
+  expanded: Record<string, boolean> = {};
+
+  get typeOptions(): {
+    type: PermissionType | 'all';
+    label: string;
+    count: number;
+  }[] {
+    return [
+      {
+        type: 'all',
+        label: T.roleCatalogFilterAll,
+        count: this.permissions.length,
+      },
+      {
+        type: 'entrypoint',
+        label: T.roleCatalogPages,
+        count: this.countByType('entrypoint'),
+      },
+      {
+        type: 'endpoint',
+        label: T.roleCatalogApis,
+        count: this.countByType('endpoint'),
+      },
+      {
+        type: 'capability',
+        label: T.roleCatalogCapabilities,
+        count: this.countByType('capability'),
+      },
+    ];
+  }
+
+  get groups(): PermissionGroup[] {
+    const query = this.filter.trim().toLowerCase();
+    const definitions: {
+      type: PermissionType;
+      title: string;
+      description: string;
+    }[] = [
+      {
+        type: 'entrypoint',
+        title: T.roleCatalogPages,
+        description: T.roleCatalogPagesDescription,
+      },
+      {
+        type: 'endpoint',
+        title: T.roleCatalogApis,
+        description: T.roleCatalogApisDescription,
+      },
+      {
+        type: 'capability',
+        title: T.roleCatalogCapabilities,
+        description: T.roleCatalogCapabilitiesDescription,
+      },
+    ];
+    return definitions
+      .filter(
+        (definition) =>
+          this.typeFilter === 'all' || this.typeFilter === definition.type,
+      )
+      .map((definition) => {
+        const matching = this.permissions.filter(
+          (permission) =>
+            permission.resource_type === definition.type &&
+            (!query ||
+              permission.name.toLowerCase().includes(query) ||
+              permission.description.toLowerCase().includes(query)),
+        );
+        const isExpanded = this.expanded[definition.type] === true;
+        return {
+          ...definition,
+          items: isExpanded ? matching : matching.slice(0, PREVIEW_LIMIT),
+          matchingCount: matching.length,
+          hidden: Math.max(0, matching.length - PREVIEW_LIMIT),
+          expanded: isExpanded,
+        };
+      })
+      .filter((group) => group.matchingCount > 0);
+  }
+
+  countByType(type: PermissionType): number {
+    return this.permissions.filter(
+      (permission) => permission.resource_type === type,
+    ).length;
+  }
+
+  toggle(type: PermissionType): void {
+    this.$set(this.expanded, type, !this.expanded[type]);
+  }
+}
+</script>
