@@ -12,7 +12,10 @@ namespace OmegaUp\DAO;
  */
 class ProblemBookmarks extends \OmegaUp\DAO\Base\ProblemBookmarks {
     /**
-     * Get all bookmarked problems for a specific identity
+     * Get all bookmarked problems for a specific identity.
+     *
+     * Bookmarks currently store no originating contest. Prefer an accessible,
+     * ended contest with participation, then the latest finish time and ID.
      *
      * @return list<BookmarkProblem>
      */
@@ -125,7 +128,7 @@ class ProblemBookmarks extends \OmegaUp\DAO\Base\ProblemBookmarks {
                 AND c.finish_time <= FROM_UNIXTIME(?)
                 AND c.archived = 0
             ORDER BY
-                c.finish_time DESC;';
+                c.finish_time DESC, c.contest_id DESC;';
         $contestQueryParams = array_merge(
             [$userIdentityId, $userIdentityId, $userIdentityId],
             $problemIds,
@@ -137,10 +140,12 @@ class ProblemBookmarks extends \OmegaUp\DAO\Base\ProblemBookmarks {
             $contestQueryParams
         );
 
-        $isSystemAdmin = (
-            !is_null($identity) &&
-            \OmegaUp\Authorization::isSystemAdmin($identity)
-        );
+        // Access checks are shared with the arena and evaluated once per contest,
+        // even when several bookmarked problems belong to the same contest.
+        /** @var array<int, bool> */
+        $contestAccess = [];
+        /** @var array<int, bool> */
+        $contestAdmins = [];
 
         /** @var array<int, array{alias: string, title: string}> */
         $bestPracticeContestsByProblemId = [];
@@ -157,31 +162,30 @@ class ProblemBookmarks extends \OmegaUp\DAO\Base\ProblemBookmarks {
             $isRegistered = boolval($cRow['is_registered']);
             $hasSubmitted = boolval($cRow['has_submitted']);
 
-            $isContestAdmin = false;
-            if (!$isSystemAdmin && !is_null($identity)) {
-                $isContestAdmin = \OmegaUp\Authorization::isAdmin(
-                    $identity,
-                    new \OmegaUp\DAO\VO\Contests([
-                        'contest_id' => $cRow['contest_id'],
-                        'acl_id' => $cRow['acl_id'],
-                    ])
-                );
-            }
-
-            $canAccess = $isSystemAdmin || $isContestAdmin;
-            if (!$canAccess) {
-                if ($cRow['admission_mode'] === 'public') {
-                    $canAccess = true;
-                } elseif ($cRow['admission_mode'] === 'registration') {
-                    $canAccess = $isRegistered || $isEnrolled;
-                } elseif ($cRow['admission_mode'] === 'private') {
-                    $canAccess = $isEnrolled;
-                }
-            }
-
-            if (!$canAccess) {
+            if (is_null($identity)) {
                 continue;
             }
+            $contestId = intval($cRow['contest_id']);
+            if (!isset($contestAccess[$contestId])) {
+                $contest = new \OmegaUp\DAO\VO\Contests([
+                    'contest_id' => $contestId,
+                    'problemset_id' => $cRow['problemset_id'],
+                    'acl_id' => $cRow['acl_id'],
+                    'admission_mode' => $cRow['admission_mode'],
+                ]);
+                $contestAccess[$contestId] = \OmegaUp\Authorization::canAccessContest(
+                    $contest,
+                    $identity
+                );
+                $contestAdmins[$contestId] = \OmegaUp\Authorization::isContestAdmin(
+                    $identity,
+                    $contest
+                );
+            }
+            if (!$contestAccess[$contestId]) {
+                continue;
+            }
+            $isContestAdmin = $contestAdmins[$contestId];
 
             $participated = (
                 $hasSubmitted ||

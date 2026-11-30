@@ -4740,10 +4740,7 @@ class User extends \OmegaUp\Controllers\Controller {
                         'createdProblems' => self::getCreatedProblems(
                             $targetIdentityId
                         ),
-                        'bookmarkedProblems' => \OmegaUp\DAO\ProblemBookmarks::getAllBookmarkedProblems(
-                            $targetIdentityId,
-                            $targetIdentity
-                        ),
+                        'bookmarkedProblems' => [],
                         'createdContests' => \OmegaUp\DAO\Contests::getContestsCreatedByIdentity(
                             $targetIdentityId
                         ),
@@ -4778,9 +4775,13 @@ class User extends \OmegaUp\Controllers\Controller {
             ],
             $cachedExtraProfileDetails
         );
-        if (!$profile['is_own_profile']) {
-            $extraProfileDetails['bookmarkedProblems'] = [];
-        }
+        // Contest completion and permission changes must not leave stale links
+        // in the shared profile cache. Never resolve private bookmarks for visitors.
+        $extraProfileDetails['bookmarkedProblems'] = $profile['is_own_profile']
+            ? \OmegaUp\DAO\ProblemBookmarks::getAllBookmarkedProblems(
+                $targetIdentityId,
+                $targetIdentity
+            ) : [];
         $response['templateProperties']['payload'] = array_merge(
             $response['templateProperties']['payload'],
             [

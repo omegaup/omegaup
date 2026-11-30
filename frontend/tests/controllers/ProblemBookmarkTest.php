@@ -541,8 +541,23 @@ class ProblemBookmarkTest extends \OmegaUp\Test\ControllerTestCase {
         ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
             new \OmegaUp\Test\Factories\ProblemParams([
-                'visibility' => \OmegaUp\ProblemParams::VISIBILITY_PRIVATE,
+                'visibility' => 'private',
             ])
+        );
+
+        $this->assertNotSame(
+            $identity->identity_id,
+            $problemData['author']->identity_id
+        );
+        $this->assertSame(
+            \OmegaUp\ProblemParams::VISIBILITY_PRIVATE,
+            $problemData['problem']->visibility
+        );
+        $this->assertFalse(
+            \OmegaUp\Authorization::canEditProblem(
+                $identity,
+                $problemData['problem']
+            )
         );
 
         $startTime = \OmegaUp\Time::get() - 3600;
@@ -677,5 +692,231 @@ class ProblemBookmarkTest extends \OmegaUp\Test\ControllerTestCase {
             $expectedPracticeUrl,
             $list['problems'][0]['practice_url']
         );
+
+        $enrollment = \OmegaUp\DAO\ProblemsetIdentities::getByPK(
+            $identity->identity_id,
+            $contest2['contest']->problemset_id
+        );
+        $this->assertNotNull($enrollment);
+        \OmegaUp\DAO\ProblemsetIdentities::delete($enrollment);
+        $list = \OmegaUp\Controllers\ProblemBookmark::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+        $this->assertSame(
+            $contest1['contest']->alias,
+            $list['problems'][0]['contest_alias']
+        );
+
+        // Equal finish times still have a stable choice (highest contest ID).
+        $contest2['contest']->finish_time = $contest1['contest']->finish_time;
+        \OmegaUp\DAO\Contests::update($contest2['contest']);
+        $list = \OmegaUp\Controllers\ProblemBookmark::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+        $this->assertSame(
+            $contest2['contest']->alias,
+            $list['problems'][0]['contest_alias']
+        );
+
+        // A newer candidate must never override the access checks.
+        $contest2['contest']->admission_mode = 'private';
+        \OmegaUp\DAO\Contests::update($contest2['contest']);
+        $list = \OmegaUp\Controllers\ProblemBookmark::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+        $this->assertSame(
+            $contest1['contest']->alias,
+            $list['problems'][0]['contest_alias']
+        );
+    }
+
+    /**
+     * Enrollment must not bypass registration approval.
+     *
+     * @dataProvider registrationPracticeAccessProvider
+     */
+    public function testRegistrationPracticeAccess(
+        bool $enrolled,
+        ?bool $accepted,
+        bool $expectedAccess
+    ) {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'admissionMode' => 'registration',
+                'startTime' => new \OmegaUp\Timestamp(
+                    \OmegaUp\Time::get() - 7200
+                ),
+                'finishTime' => new \OmegaUp\Timestamp(
+                    \OmegaUp\Time::get() - 3600
+                ),
+            ])
+        );
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
+        $adminLogin = self::login($contestData['director']);
+        \OmegaUp\Controllers\Contest::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $adminLogin->auth_token,
+            'contest_alias' => $contestData['contest']->alias,
+            'admission_mode' => 'registration',
+        ]));
+        unset($adminLogin);
+        if ($enrolled) {
+            \OmegaUp\Test\Factories\Contest::addUser($contestData, $identity);
+        }
+        if (!is_null($accepted)) {
+            \OmegaUp\DAO\ProblemsetIdentityRequest::create(
+                new \OmegaUp\DAO\VO\ProblemsetIdentityRequest([
+                    'identity_id' => $identity->identity_id,
+                    'problemset_id' => $contestData['contest']->problemset_id,
+                    'accepted' => $accepted,
+                ])
+            );
+        }
+        $login = self::login($identity);
+        \OmegaUp\Controllers\ProblemBookmark::apiToggle(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'problem_alias' => $problemData['problem']->alias,
+        ]));
+        $list = \OmegaUp\Controllers\ProblemBookmark::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+        $this->assertSame(
+            $expectedAccess,
+            !is_null(
+                $list['problems'][0]['practice_url']
+            )
+        );
+        if (!$expectedAccess) {
+            $this->expectException(
+                \OmegaUp\Exceptions\ForbiddenAccessException::class
+            );
+            $this->expectExceptionMessage('contestNotRegistered');
+        }
+        \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['contest']->alias,
+            ])
+        );
+    }
+
+    /** @return list<array{bool, null|bool, bool}> */
+    public function registrationPracticeAccessProvider(): array {
+        return [
+            [false, null, false],
+            [true, null, false],
+            [false, false, false],
+            [true, false, false],
+            [false, true, true],
+            [true, true, true],
+        ];
+    }
+
+    /**
+     * Group contestants can practice without a Problemset_Identities entry.
+     */
+    public function testPrivatePracticeAccessThroughGroup() {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
+            new \OmegaUp\Test\Factories\ProblemParams(
+                ['visibility' => 'private']
+            )
+        );
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'admissionMode' => 'private',
+                'startTime' => new \OmegaUp\Timestamp(
+                    \OmegaUp\Time::get() - 7200
+                ),
+                'finishTime' => new \OmegaUp\Timestamp(
+                    \OmegaUp\Time::get() - 3600
+                ),
+            ])
+        );
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
+        $adminLogin = self::login($contestData['director']);
+        $groupData = \OmegaUp\Test\Factories\Groups::createGroup(
+            login: $adminLogin
+        );
+        \OmegaUp\Test\Factories\Groups::addUserToGroup(
+            $groupData,
+            $identity,
+            $adminLogin
+        );
+        \OmegaUp\Controllers\Contest::apiAddGroup(new \OmegaUp\Request([
+            'auth_token' => $adminLogin->auth_token,
+            'contest_alias' => $contestData['contest']->alias,
+            'group' => $groupData['group']->alias,
+        ]));
+        unset($adminLogin);
+        \OmegaUp\DAO\ProblemBookmarks::create(new \OmegaUp\DAO\VO\ProblemBookmarks([
+            'identity_id' => $identity->identity_id,
+            'problem_id' => $problemData['problem']->problem_id,
+        ]));
+        $this->assertFalse(\OmegaUp\DAO\ProblemsetIdentities::existsByPK(
+            $identity->identity_id,
+            $contestData['contest']->problemset_id
+        ));
+        $login = self::login($identity);
+        $profile = \OmegaUp\Controllers\User::getProfileDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $identity->username,
+            ])
+        )['templateProperties']['payload']['extraProfileDetails'];
+        $this->assertNotNull($profile);
+        $this->assertCount(1, $profile['bookmarkedProblems']);
+        $this->assertSame(
+            $contestData['contest']->alias,
+            $profile['bookmarkedProblems'][0]['contest_alias']
+        );
+        \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['contest']->alias,
+            ])
+        );
+        unset($login);
+        ['identity' => $visitor] = \OmegaUp\Test\Factories\User::createUser();
+        $visitorLogin = self::login($visitor);
+        $visitorProfile = \OmegaUp\Controllers\User::getProfileDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $visitorLogin->auth_token,
+                'username' => $identity->username,
+            ])
+        )['templateProperties']['payload']['extraProfileDetails'];
+        $this->assertNotNull($visitorProfile);
+        $this->assertCount(0, $visitorProfile['bookmarkedProblems']);
+        unset($visitorLogin);
+        $login = self::login($identity);
+        // Losing the group permission must also invalidate the visible bookmark,
+        // even if the rest of the profile is already cached.
+        \OmegaUp\DAO\GroupsIdentities::delete(new \OmegaUp\DAO\VO\GroupsIdentities([
+            'group_id' => $groupData['group']->group_id,
+            'identity_id' => $identity->identity_id,
+        ]));
+        // Practice details can enroll the identity; remove that grant as well.
+        $enrollment = \OmegaUp\DAO\ProblemsetIdentities::getByPK(
+            $identity->identity_id,
+            $contestData['contest']->problemset_id
+        );
+        if (!is_null($enrollment)) {
+            \OmegaUp\DAO\ProblemsetIdentities::delete($enrollment);
+        }
+        $profile = \OmegaUp\Controllers\User::getProfileDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $identity->username,
+            ])
+        )['templateProperties']['payload']['extraProfileDetails'];
+        $this->assertNotNull($profile);
+        $this->assertCount(0, $profile['bookmarkedProblems']);
     }
 }
