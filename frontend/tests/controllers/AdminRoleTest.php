@@ -345,4 +345,25 @@ class AdminRoleTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame(0, $response['total_rows']);
         $this->assertSame([], $response['assignments']);
     }
+
+    public function testRolesCatalogPageIsOnlyForAdminsAndSupport(): void {
+        ['identity' => $support] = \OmegaUp\Test\Factories\User::createSupportUser();
+        ['identity' => $user] = \OmegaUp\Test\Factories\User::createUser();
+
+        $response = \OmegaUp\Controllers\Admin::getRolesCatalogForTypeScript(
+            self::request($support)
+        );
+        $this->assertSame('admin_role_catalog', $response['entrypoint']);
+        $this->assertSame(
+            'support',
+            $response['templateProperties']['payload']['accessLevel']
+        );
+
+        $this->expectException(
+            \OmegaUp\Exceptions\ForbiddenAccessException::class
+        );
+        \OmegaUp\Controllers\Admin::getRolesCatalogForTypeScript(
+            self::request($user)
+        );
+    }
 }

@@ -1,0 +1,90 @@
+import { mount } from '@vue/test-utils';
+
+import type { types } from '../../api_types';
+import admin_RoleCatalog from './RoleCatalog.vue';
+import { AccessLevel } from '../../admin/operations_modules';
+
+describe('RoleCatalog.vue', () => {
+  beforeEach(() => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+  });
+
+  const roles: types.RoleSummary[] = [
+    {
+      role_id: 1,
+      name: 'Admin',
+      description: 'Platform administration',
+      users_count: 8,
+      groups_count: 1,
+      permissions_count: 32,
+    },
+    {
+      role_id: 2,
+      name: 'Support',
+      description: 'Support team',
+      users_count: 3,
+      groups_count: 0,
+      permissions_count: 29,
+    },
+    {
+      role_id: 3,
+      name: 'Contestant',
+      description: 'Contest participant',
+      users_count: 0,
+      groups_count: 0,
+      permissions_count: 0,
+    },
+  ];
+
+  const mountCatalog = (loading = false) =>
+    mount(admin_RoleCatalog, {
+      propsData: { accessLevel: AccessLevel.Admin, roles, loading },
+    });
+
+  it('Should list every role with its counts', () => {
+    const wrapper = mountCatalog();
+
+    const rows = wrapper.findAll('[data-role-row]');
+    expect(rows.length).toBe(3);
+    expect(rows.at(0).text()).toContain('Admin');
+    expect(rows.at(0).text()).toContain('32');
+    expect(wrapper.find('[data-roles-count]').text()).toContain('3');
+  });
+
+  it('Should filter roles by name or description', async () => {
+    const wrapper = mountCatalog();
+    const input = wrapper.find('[data-role-filter]');
+
+    await input.setValue('support');
+    expect(wrapper.findAll('[data-role-row]').length).toBe(1);
+    expect(wrapper.find('[data-role-row]').text()).toContain('Support');
+
+    await input.setValue('participant');
+    expect(wrapper.findAll('[data-role-row]').length).toBe(1);
+    expect(wrapper.find('[data-role-row]').text()).toContain('Contestant');
+  });
+
+  it('Should show an empty state when no role matches', async () => {
+    const wrapper = mountCatalog();
+
+    await wrapper.find('[data-role-filter]').setValue('does-not-exist');
+
+    expect(wrapper.findAll('[data-role-row]').length).toBe(0);
+    expect(wrapper.text()).toContain('0');
+  });
+
+  it('Should emit select-role with the name of the role', async () => {
+    const wrapper = mountCatalog();
+
+    await wrapper.findAll('[data-role-details]').at(1).trigger('click');
+
+    expect(wrapper.emitted('select-role')).toEqual([['Support']]);
+  });
+
+  it('Should show the loading state instead of the table', () => {
+    const wrapper = mountCatalog(true);
+
+    expect(wrapper.find('[data-roles-loading]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-role-row]').length).toBe(0);
+  });
+});

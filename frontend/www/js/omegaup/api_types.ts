@@ -2209,6 +2209,14 @@ export namespace types {
       );
     }
 
+    export function RolesCatalogPayload(
+      elementId: string = 'payload',
+    ): types.RolesCatalogPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
     export function SchoolOfTheMonthPayload(
       elementId: string = 'payload',
     ): types.SchoolOfTheMonthPayload {
@@ -4837,6 +4845,10 @@ export namespace types {
     permissions_count: number;
     role_id: number;
     users_count: number;
+  }
+
+  export interface RolesCatalogPayload {
+    accessLevel: string;
   }
 
   export interface Run {
