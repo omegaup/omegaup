@@ -22,7 +22,9 @@
             <div class="h4 mb-0" data-stat-permissions>
               {{ role.permissions_count }}
             </div>
-            <small class="text-muted">{{ T.roleCatalogColumnPermissions }}</small>
+            <small class="text-muted">{{
+              T.roleCatalogColumnPermissions
+            }}</small>
           </div>
           <div class="text-center px-3">
             <div class="h4 mb-0" data-stat-users>{{ role.users_count }}</div>

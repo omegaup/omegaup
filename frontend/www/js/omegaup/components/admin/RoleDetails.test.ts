@@ -99,9 +99,9 @@ describe('RoleDetails.vue', () => {
     await wrapper.find('[data-type-filter="entrypoint"]').trigger('click');
 
     expect(wrapper.findAll('[data-permission-group]').length).toBe(1);
-    expect(
-      wrapper.find('[data-permission-group="entrypoint"]').exists(),
-    ).toBe(true);
+    expect(wrapper.find('[data-permission-group="entrypoint"]').exists()).toBe(
+      true,
+    );
   });
 
   it('Should emit back', async () => {
