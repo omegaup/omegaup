@@ -1050,4 +1050,82 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
             \OmegaUp\Controllers\Course::ADMISSION_MODE_REGISTRATION
         );
     }
+
+    public function testUpdateCourseClosesTransaction(): void {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourse();
+        $adminLogin = self::login($courseData['admin']);
+        $updatedName = \OmegaUp\Test\Utils::createRandomString();
+        $updatedDescription = \OmegaUp\Test\Utils::createRandomString();
+
+        \OmegaUp\Controllers\Course::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $adminLogin->auth_token,
+            'course_alias' => $courseData['course_alias'],
+            'alias' => $courseData['course_alias'],
+            'name' => $updatedName,
+            'description' => $updatedDescription,
+        ]));
+
+        $course = \OmegaUp\DAO\Courses::getByAlias($courseData['course_alias']);
+        $this->assertNotNull($course);
+        $this->assertSame($updatedName, $course->name);
+        $this->assertSame($updatedDescription, $course->description);
+
+        // ControllerTestCase::setUp() opens 1 outer test transaction.
+        // Course::apiUpdate() must have closed its own transaction via transEnd(),
+        // so closing once ends the outer test transaction and a second call fails.
+        \OmegaUp\DAO\DAO::transEnd();
+        try {
+            \OmegaUp\DAO\DAO::transEnd();
+            $this->fail(
+                'Expected DatabaseOperationException because all transactions should be closed'
+            );
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertStringContainsString(
+                'outside of a transaction',
+                $e->getMessage()
+            );
+        } finally {
+            // Re-open the outer test transaction so tearDown() cleans up cleanly.
+            \OmegaUp\DAO\DAO::transBegin();
+        }
+    }
+
+    public function testUpdateCourseRollsBackTransactionOnFailure(): void {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourse();
+        $adminLogin = self::login($courseData['admin']);
+        $originalCourse = \OmegaUp\DAO\Courses::getByAlias(
+            $courseData['course_alias']
+        );
+        $this->assertNotNull($originalCourse);
+
+        try {
+            \OmegaUp\Controllers\Course::apiUpdate(new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'course_alias' => $courseData['course_alias'],
+                'alias' => $courseData['course_alias'],
+                'name' => str_repeat('a', 101),
+                'description' => $originalCourse->description,
+            ]));
+            $this->fail('Expected DatabaseOperationException was not thrown');
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertNotEmpty($e->getMessage());
+        }
+
+        // Verify the failed transaction was closed cleanly, leaving only the
+        // outer test transaction active.
+        \OmegaUp\DAO\DAO::transEnd();
+        try {
+            \OmegaUp\DAO\DAO::transEnd();
+            $this->fail(
+                'Expected DatabaseOperationException because all transactions should be closed'
+            );
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertStringContainsString(
+                'outside of a transaction',
+                $e->getMessage()
+            );
+        } finally {
+            \OmegaUp\DAO\DAO::transBegin();
+        }
+    }
 }
