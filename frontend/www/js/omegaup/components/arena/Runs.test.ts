@@ -484,7 +484,7 @@ describe('Runs.vue', () => {
       },
       ...runs,
     ];
-    const wrapper = mount(arena_Runs, {
+    const wrapper = mount(arena_Runs as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'admin',
         runs: runsWithLoading,

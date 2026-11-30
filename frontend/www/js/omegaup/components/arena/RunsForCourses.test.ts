@@ -543,7 +543,7 @@ describe('RunsForCourses.vue', () => {
       },
       ...runs,
     ];
-    const wrapper = mount(arena_RunsForCourses, {
+    const wrapper = mount(arena_RunsForCourses as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'admin',
         runs: runsWithLoading,
@@ -570,7 +570,7 @@ describe('RunsForCourses.vue', () => {
       execution: 'EXECUTION_FINISHED',
       output: 'OUTPUT_CORRECT',
     };
-    const wrapper = mount(arena_RunsForCourses, {
+    const wrapper = mount(arena_RunsForCourses as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'admin',
         runs: [evaluatedRunAC],
@@ -578,17 +578,20 @@ describe('RunsForCourses.vue', () => {
       },
     });
 
+    const runsTable = (wrapper.vm as unknown) as InstanceType<
+      typeof arena_RunsForCourses
+    >;
     const row = wrapper.find('tbody tr');
     expect(row.classes()).not.toContain('run-loading');
     expect(row.classes()).toContain('selected');
     expect(row.find('svg.fa-spinner').exists()).toBe(false);
 
-    expect(wrapper.vm.execution(evaluatedRunAC)).toBe(T.runDetailsFinished);
-    expect(wrapper.vm.output(evaluatedRunAC)).toBe(T.runDetailsCorrect);
-    expect(wrapper.vm.outputIconColorStatus(evaluatedRunAC)).toBe(
+    expect(runsTable.execution(evaluatedRunAC)).toBe(T.runDetailsFinished);
+    expect(runsTable.output(evaluatedRunAC)).toBe(T.runDetailsCorrect);
+    expect(runsTable.outputIconColorStatus(evaluatedRunAC)).toBe(
       NumericOutputStatus.Correct,
     );
-    expect(wrapper.vm.percentage(evaluatedRunAC)).toBe('100.00%');
+    expect(runsTable.percentage(evaluatedRunAC)).toBe('100.00%');
     expect(row.find('svg.fa-check-circle').exists()).toBe(true);
 
     const evaluatedRunWA: types.Run = {
@@ -601,9 +604,9 @@ describe('RunsForCourses.vue', () => {
       execution: 'EXECUTION_FINISHED',
       output: 'OUTPUT_INCORRECT',
     };
-    expect(wrapper.vm.execution(evaluatedRunWA)).toBe(T.runDetailsFinished);
-    expect(wrapper.vm.output(evaluatedRunWA)).toBe(T.runDetailsIncorrect);
-    expect(wrapper.vm.outputIconColorStatus(evaluatedRunWA)).toBe(
+    expect(runsTable.execution(evaluatedRunWA)).toBe(T.runDetailsFinished);
+    expect(runsTable.output(evaluatedRunWA)).toBe(T.runDetailsIncorrect);
+    expect(runsTable.outputIconColorStatus(evaluatedRunWA)).toBe(
       NumericOutputStatus.Incorrect,
     );
 
@@ -617,11 +620,11 @@ describe('RunsForCourses.vue', () => {
       execution: 'EXECUTION_COMPILATION_ERROR',
       output: 'OUTPUT_INTERRUPTED',
     };
-    expect(wrapper.vm.execution(evaluatedRunCE)).toBe(
+    expect(runsTable.execution(evaluatedRunCE)).toBe(
       T.runDetailsCompilationError,
     );
-    expect(wrapper.vm.output(evaluatedRunCE)).toBe(T.runDetailsInterrupted);
-    expect(wrapper.vm.outputIconColorStatus(evaluatedRunCE)).toBe(
+    expect(runsTable.output(evaluatedRunCE)).toBe(T.runDetailsInterrupted);
+    expect(runsTable.outputIconColorStatus(evaluatedRunCE)).toBe(
       NumericOutputStatus.Interrupted,
     );
 
@@ -635,9 +638,9 @@ describe('RunsForCourses.vue', () => {
       execution: 'EXECUTION_INTERRUPTED',
       output: 'OUTPUT_INTERRUPTED',
     };
-    expect(wrapper.vm.execution(evaluatedRunTLE)).toBe(T.runDetailsInterrupted);
-    expect(wrapper.vm.output(evaluatedRunTLE)).toBe(T.runDetailsInterrupted);
-    expect(wrapper.vm.outputIconColorStatus(evaluatedRunTLE)).toBe(
+    expect(runsTable.execution(evaluatedRunTLE)).toBe(T.runDetailsInterrupted);
+    expect(runsTable.output(evaluatedRunTLE)).toBe(T.runDetailsInterrupted);
+    expect(runsTable.outputIconColorStatus(evaluatedRunTLE)).toBe(
       NumericOutputStatus.Interrupted,
     );
   });
