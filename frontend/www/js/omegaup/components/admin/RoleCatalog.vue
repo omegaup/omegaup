@@ -35,13 +35,13 @@
             <thead>
               <tr>
                 <th scope="col">{{ T.roleCatalogColumnRole }}</th>
-                <th scope="col" class="text-right">
+                <th scope="col" class="text-center">
                   {{ T.roleCatalogColumnUsers }}
                 </th>
-                <th scope="col" class="text-right">
+                <th scope="col" class="text-center">
                   {{ T.roleCatalogColumnGroups }}
                 </th>
-                <th scope="col" class="text-right">
+                <th scope="col" class="text-center">
                   {{ T.roleCatalogColumnPermissions }}
                 </th>
                 <th scope="col"></th>
@@ -57,9 +57,11 @@
                   <strong>{{ role.name }}</strong>
                   <div class="small text-muted">{{ role.description }}</div>
                 </td>
-                <td class="text-right align-middle">{{ role.users_count }}</td>
-                <td class="text-right align-middle">{{ role.groups_count }}</td>
-                <td class="text-right align-middle">
+                <td class="text-center align-middle">{{ role.users_count }}</td>
+                <td class="text-center align-middle">
+                  {{ role.groups_count }}
+                </td>
+                <td class="text-center align-middle">
                   {{ role.permissions_count }}
                 </td>
                 <td class="text-right align-middle">
