@@ -381,6 +381,7 @@ CREATE TABLE `Courses` (
   KEY `school_id` (`school_id`),
   KEY `idx_admission_mode_recommended_archived` (`archived`,`admission_mode`,`recommended`),
   KEY `idx_courses_name` (`name`),
+  KEY `idx_courses_start_time` (`start_time`),
   CONSTRAINT `fk_ca_acl_id` FOREIGN KEY (`acl_id`) REFERENCES `ACLs` (`acl_id`),
   CONSTRAINT `fk_cg_student_group_id` FOREIGN KEY (`group_id`) REFERENCES `Groups_` (`group_id`),
   CONSTRAINT `fk_school_id` FOREIGN KEY (`school_id`) REFERENCES `Schools` (`school_id`)
@@ -720,6 +721,7 @@ CREATE TABLE `Notifications` (
 CREATE TABLE `Permissions` (
   `permission_id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(50) NOT NULL COMMENT 'El nombre corto del permiso.',
+  `resource_type` enum('entrypoint','endpoint','capability') NOT NULL COMMENT 'Tipo de recurso que protege el permiso: página, API o capacidad.',
   `description` varchar(100) NOT NULL COMMENT 'La descripción humana del permiso.',
   PRIMARY KEY (`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Establece los permisos que se pueden dar a los roles.';
