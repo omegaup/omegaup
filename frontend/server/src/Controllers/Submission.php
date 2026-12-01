@@ -512,6 +512,7 @@ class Submission extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param string $assignment_alias
      * @omegaup-request-param string $course_alias
+     * @omegaup-request-param null|string $feedback
      * @omegaup-request-param string $feedback_list
      * @omegaup-request-param string $guid
      *
@@ -566,17 +567,88 @@ class Submission extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
 
-        $feedbackString = $r->ensureString('feedback_list');
-        /** @var list<array{lineNumber: int, feedback: string}> */
-        $feedbackList = json_decode($feedbackString, associative: true);
+        // Optional review summary. Stored on the general feedback row
+        // (range_bytes_start IS NULL), which is also where a student's
+        // feedback request is saved, so this replaces that placeholder.
+        // Trim before the length check; a whitespace-only summary is
+        // treated as absent below.
+        $generalFeedback = $r->ensureOptionalString(
+            'feedback',
+            required: false,
+            validator: fn (string $feedback) => \OmegaUp\Validators::stringOfLengthInRange(
+                trim($feedback),
+                0,
+                1000
+            )
+        );
+        if (!is_null($generalFeedback)) {
+            $generalFeedback = trim($generalFeedback);
+            if ($generalFeedback === '') {
+                $generalFeedback = null;
+            }
+        }
 
-        foreach ($feedbackList as $feedback) {
-            self::createOrUpdateFeedback(
-                $r->identity,
-                $submission,
-                $feedback['feedback'],
-                $feedback['lineNumber']
+        $feedbackString = $r->ensureString('feedback_list');
+        $decodedFeedbackList = json_decode($feedbackString, associative: true);
+        if (!is_array($decodedFeedbackList)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'invalidParameters',
+                'feedback_list'
             );
+        }
+
+        /** @var list<array{lineNumber: int, feedback: string}> */
+        $feedbackList = [];
+        foreach ($decodedFeedbackList as $feedbackEntry) {
+            if (!is_array($feedbackEntry)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'invalidParameters',
+                    'feedback_list'
+                );
+            }
+            $lineNumber = $feedbackEntry['lineNumber'] ?? null;
+            $feedbackText = $feedbackEntry['feedback'] ?? null;
+            if (!is_int($lineNumber) || !is_string($feedbackText)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'invalidParameters',
+                    'feedback_list'
+                );
+            }
+            $feedbackList[] = [
+                'lineNumber' => $lineNumber,
+                'feedback' => $feedbackText,
+            ];
+        }
+
+        if ($feedbackList === [] && is_null($generalFeedback)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'invalidParameters',
+                'feedback_list'
+            );
+        }
+
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
+            foreach ($feedbackList as $feedback) {
+                self::createOrUpdateFeedback(
+                    $r->identity,
+                    $submission,
+                    $feedback['feedback'],
+                    $feedback['lineNumber']
+                );
+            }
+
+            if (!is_null($generalFeedback)) {
+                self::createOrUpdateFeedback(
+                    $r->identity,
+                    $submission,
+                    $generalFeedback
+                );
+            }
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
         }
 
         if (!is_null($courseSubmissionInfo['author_id'])) {
