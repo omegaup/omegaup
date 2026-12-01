@@ -49,6 +49,7 @@ GET_ALL_SCORES_AND_SUGGESTIONS = """SELECT qn.`contents`, ur.`score`
                                           SELECT MAX(qualitynomination_id)
                                           FROM `QualityNominations`
                                           WHERE
+                                            `nomination` = 'suggestion' AND
                                             `user_id` = qn.`user_id` AND
                                             `problem_id` = qn.`problem_id`
                                       );"""
@@ -64,6 +65,7 @@ GET_PROBLEM_SCORES_AND_SUGGESTIONS = """SELECT qn.`contents`, ur.`score`
                                           SELECT MAX(qualitynomination_id)
                                           FROM `QualityNominations`
                                           WHERE
+                                            `nomination` = 'suggestion' AND
                                             `user_id` = qn.`user_id` AND
                                             `problem_id` = qn.`problem_id`
                                         );"""
