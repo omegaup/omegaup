@@ -156,6 +156,18 @@ export const Admin = {
     messages.AdminGetMaintenanceModeRequest,
     messages.AdminGetMaintenanceModeResponse
   >('/api/admin/getMaintenanceMode/'),
+  getRoleAssignments: apiCall<
+    messages.AdminGetRoleAssignmentsRequest,
+    messages.AdminGetRoleAssignmentsResponse
+  >('/api/admin/getRoleAssignments/'),
+  getRoleDetails: apiCall<
+    messages.AdminGetRoleDetailsRequest,
+    messages.AdminGetRoleDetailsResponse
+  >('/api/admin/getRoleDetails/'),
+  getRoles: apiCall<
+    messages.AdminGetRolesRequest,
+    messages.AdminGetRolesResponse
+  >('/api/admin/getRoles/'),
   getSystemSettings: apiCall<
     messages.AdminGetSystemSettingsRequest,
     messages.AdminGetSystemSettingsResponse
@@ -168,6 +180,10 @@ export const Admin = {
     messages.AdminRerunCronRequest,
     messages.AdminRerunCronResponse
   >('/api/admin/rerunCron/'),
+  setCronJobEnabled: apiCall<
+    messages.AdminSetCronJobEnabledRequest,
+    messages.AdminSetCronJobEnabledResponse
+  >('/api/admin/setCronJobEnabled/'),
   setMaintenanceMode: apiCall<
     messages.AdminSetMaintenanceModeRequest,
     messages.AdminSetMaintenanceModeResponse
