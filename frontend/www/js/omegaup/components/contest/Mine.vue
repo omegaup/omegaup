@@ -17,50 +17,7 @@
     </div>
     <h3 class="text-center mb-4">{{ T.wordsMyContests }}</h3>
     <div class="card">
-      <div class="card-header">
-        <div class="row align-items-center justify-content-around">
-          <div class="form-check col-md-5">
-            <label class="form-check-label">
-              <input
-                v-model="shouldShowAllContests"
-                class="form-check-input"
-                type="checkbox"
-                @change.prevent="
-                  $emit('change-show-all-contests', shouldShowAllContests)
-                "
-              />
-              <span>{{ T.contestListShowAdminContests }}</span>
-            </label>
-          </div>
-          <div class="form-check col-md-3">
-            <label class="form-check-label">
-              <input
-                v-model="shouldShowArchivedContests"
-                class="form-check-input"
-                type="checkbox"
-                @change.prevent="
-                  $emit(
-                    'change-show-archived-contests',
-                    shouldShowArchivedContests,
-                  )
-                "
-              />
-              <span>{{ T.contestListArchivedContests }}</span>
-            </label>
-          </div>
-          <select
-            v-model="allContestsVisibilityOption"
-            class="custom-select col-md-3"
-            @change="onChangeAdmissionMode"
-          >
-            <option selected value="none">{{ T.forSelectedItems }}</option>
-            <option value="public">{{ T.makePublic }}</option>
-            <option value="private">{{ T.makePrivate }}</option>
-            <option value="registration">{{ T.makeRegistration }}</option>
-          </select>
-        </div>
-      </div>
-      <div v-if="contests.length === 0" class="card-body border-top">
+      <div v-if="contests.length === 0" class="card-body">
         <omegaup-common-empty-state
           icon="clipboard-list"
           :title="T.contestListEmptyTitle"
@@ -70,6 +27,49 @@
         ></omegaup-common-empty-state>
       </div>
       <template v-else>
+        <div class="card-header">
+          <div class="row align-items-center justify-content-around">
+            <div class="form-check col-md-5">
+              <label class="form-check-label">
+                <input
+                  v-model="shouldShowAllContests"
+                  class="form-check-input"
+                  type="checkbox"
+                  @change.prevent="
+                    $emit('change-show-all-contests', shouldShowAllContests)
+                  "
+                />
+                <span>{{ T.contestListShowAdminContests }}</span>
+              </label>
+            </div>
+            <div class="form-check col-md-3">
+              <label class="form-check-label">
+                <input
+                  v-model="shouldShowArchivedContests"
+                  class="form-check-input"
+                  type="checkbox"
+                  @change.prevent="
+                    $emit(
+                      'change-show-archived-contests',
+                      shouldShowArchivedContests,
+                    )
+                  "
+                />
+                <span>{{ T.contestListArchivedContests }}</span>
+              </label>
+            </div>
+            <select
+              v-model="allContestsVisibilityOption"
+              class="custom-select col-md-3"
+              @change="onChangeAdmissionMode"
+            >
+              <option selected value="none">{{ T.forSelectedItems }}</option>
+              <option value="public">{{ T.makePublic }}</option>
+              <option value="private">{{ T.makePrivate }}</option>
+              <option value="registration">{{ T.makeRegistration }}</option>
+            </select>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table mb-0">
             <thead>
