@@ -14,7 +14,7 @@
         <b-card class="card-group-menu">
           <b-container>
             <b-row class="justify-content-between" align-v="center">
-              <b-col class="col-12 col-md-5 mb-2 mb-md-0 p-0">
+              <b-col class="col-12 col-lg-5 mb-2 mb-lg-0 p-0">
                 <form @submit.prevent="onSearchQuery">
                   <div class="input-group">
                     <input
@@ -47,7 +47,7 @@
                   </div>
                 </form>
               </b-col>
-              <b-col class="col-12 col-md-6 d-flex btns-group p-0">
+              <b-col class="col-12 col-lg-6 d-flex btns-group p-0">
                 <b-dropdown
                   ref="dropdownOrderBy"
                   no-caret
