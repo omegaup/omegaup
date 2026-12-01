@@ -293,16 +293,20 @@ import 'bootstrap-vue/dist/bootstrap-vue.css';
 import { ModalPlugin } from 'bootstrap-vue';
 Vue.use(ModalPlugin);
 
-const availableTabs = [
-  'edit',
-  'markdown',
-  'version',
-  'solution',
-  'admins',
-  'tags',
-  'download',
-  'delete',
-];
+export enum ProblemTab {
+  Edit = 'edit',
+  Markdown = 'markdown',
+  Version = 'version',
+  Solution = 'solution',
+  Admins = 'admins',
+  Tags = 'tags',
+  Download = 'download',
+  Delete = 'delete',
+}
+
+function isProblemTab(value: string): value is ProblemTab {
+  return Object.values<string>(ProblemTab).includes(value);
+}
 
 @Component({
   components: {
@@ -327,7 +331,9 @@ export default class ProblemEdit extends Vue {
 
   T = T;
   alias = this.data.alias;
-  showTab = availableTabs.includes(this.initialTab) ? this.initialTab : 'edit';
+  showTab: string = isProblemTab(this.initialTab)
+    ? this.initialTab
+    : ProblemTab.Edit;
   currentStatement: types.ProblemStatement = this.statement;
   currentSolution: types.ProblemStatement =
     this.solution ||
@@ -389,8 +395,8 @@ export default class ProblemEdit extends Vue {
 
   @Watch('initialTab')
   onInitialTabChanged(newValue: string): void {
-    if (!availableTabs.includes(newValue)) {
-      this.showTab = 'edit';
+    if (!isProblemTab(newValue)) {
+      this.showTab = ProblemTab.Edit;
       return;
     }
     this.showTab = newValue;
