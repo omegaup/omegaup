@@ -118,6 +118,26 @@ export const Admin = {
     messages._AdminGetCronsServerResponse,
     messages.AdminGetCronsResponse
   >('/api/admin/getCrons/', (x) => {
+    x.problemHealthFindings = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.first_detected_at = ((x: number) => new Date(x * 1000))(
+          x.first_detected_at,
+        );
+        return x;
+      });
+    })(x.problemHealthFindings);
+    x.recommendationModelRuns = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.created_at = ((x: number) => new Date(x * 1000))(x.created_at);
+        return x;
+      });
+    })(x.recommendationModelRuns);
     x.runs = ((x) => {
       if (!Array.isArray(x)) {
         return x;
@@ -136,6 +156,18 @@ export const Admin = {
     messages.AdminGetMaintenanceModeRequest,
     messages.AdminGetMaintenanceModeResponse
   >('/api/admin/getMaintenanceMode/'),
+  getRoleAssignments: apiCall<
+    messages.AdminGetRoleAssignmentsRequest,
+    messages.AdminGetRoleAssignmentsResponse
+  >('/api/admin/getRoleAssignments/'),
+  getRoleDetails: apiCall<
+    messages.AdminGetRoleDetailsRequest,
+    messages.AdminGetRoleDetailsResponse
+  >('/api/admin/getRoleDetails/'),
+  getRoles: apiCall<
+    messages.AdminGetRolesRequest,
+    messages.AdminGetRolesResponse
+  >('/api/admin/getRoles/'),
   getSystemSettings: apiCall<
     messages.AdminGetSystemSettingsRequest,
     messages.AdminGetSystemSettingsResponse
@@ -144,6 +176,14 @@ export const Admin = {
     messages.AdminPlatformReportStatsRequest,
     messages.AdminPlatformReportStatsResponse
   >('/api/admin/platformReportStats/'),
+  rerunCron: apiCall<
+    messages.AdminRerunCronRequest,
+    messages.AdminRerunCronResponse
+  >('/api/admin/rerunCron/'),
+  setCronJobEnabled: apiCall<
+    messages.AdminSetCronJobEnabledRequest,
+    messages.AdminSetCronJobEnabledResponse
+  >('/api/admin/setCronJobEnabled/'),
   setMaintenanceMode: apiCall<
     messages.AdminSetMaintenanceModeRequest,
     messages.AdminSetMaintenanceModeResponse
@@ -301,28 +341,6 @@ export const CarouselItems = {
     messages._CarouselItemsListServerResponse,
     messages.CarouselItemsListResponse
   >('/api/carouselItems/list/', (x) => {
-    x.carouselItems = ((x) => {
-      if (!Array.isArray(x)) {
-        return x;
-      }
-      return x.map((x) => {
-        if (
-          typeof x.expiration_date !== 'undefined' &&
-          x.expiration_date !== null
-        )
-          x.expiration_date = ((x: number) => new Date(x * 1000))(
-            x.expiration_date,
-          );
-        return x;
-      });
-    })(x.carouselItems);
-    return x;
-  }),
-  listActive: apiCall<
-    messages.CarouselItemsListActiveRequest,
-    messages._CarouselItemsListActiveServerResponse,
-    messages.CarouselItemsListActiveResponse
-  >('/api/carouselItems/listActive/', (x) => {
     x.carouselItems = ((x) => {
       if (!Array.isArray(x)) {
         return x;
@@ -2283,6 +2301,21 @@ export const User = {
       x.last_login = ((x: number) => new Date(x * 1000))(x.last_login);
     return x;
   }),
+  follow: apiCall<messages.UserFollowRequest, messages.UserFollowResponse>(
+    '/api/user/follow/',
+  ),
+  followStatus: apiCall<
+    messages.UserFollowStatusRequest,
+    messages.UserFollowStatusResponse
+  >('/api/user/followStatus/'),
+  followers: apiCall<
+    messages.UserFollowersRequest,
+    messages.UserFollowersResponse
+  >('/api/user/followers/'),
+  following: apiCall<
+    messages.UserFollowingRequest,
+    messages.UserFollowingResponse
+  >('/api/user/following/'),
   generateGitToken: apiCall<
     messages.UserGenerateGitTokenRequest,
     messages.UserGenerateGitTokenResponse
@@ -2394,6 +2427,10 @@ export const User = {
     messages.UserStatusVerifiedRequest,
     messages.UserStatusVerifiedResponse
   >('/api/user/statusVerified/'),
+  unfollow: apiCall<
+    messages.UserUnfollowRequest,
+    messages.UserUnfollowResponse
+  >('/api/user/unfollow/'),
   update: apiCall<messages.UserUpdateRequest, messages.UserUpdateResponse>(
     '/api/user/update/',
   ),
