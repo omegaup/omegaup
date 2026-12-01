@@ -1072,8 +1072,9 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
 
         // ControllerTestCase::setUp() opens 1 outer test transaction.
         // Course::apiUpdate() must have closed its own transaction via transEnd(),
-        // so closing once ends the outer test transaction and a second call fails.
-        \OmegaUp\DAO\DAO::transEnd();
+        // so rolling back once closes the outer test transaction without
+        // committing test data, and a second call fails.
+        \OmegaUp\DAO\DAO::transRollback();
         try {
             \OmegaUp\DAO\DAO::transEnd();
             $this->fail(
@@ -1113,7 +1114,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
 
         // Verify the failed transaction was closed cleanly, leaving only the
         // outer test transaction active.
-        \OmegaUp\DAO\DAO::transEnd();
+        \OmegaUp\DAO\DAO::transRollback();
         try {
             \OmegaUp\DAO\DAO::transEnd();
             $this->fail(
