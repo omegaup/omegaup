@@ -250,16 +250,18 @@
         </div>
         <div class="row">
           <div class="form-group container-fluid col-md-6">
-            <div class="font-weight-bold w-100 introjs-objective">
-              <span
-                class="field-required"
-                :class="{ 'is-complete': isObjectiveComplete }"
-                >{{ T.courseNewFormObjective }}</span
-              >
-              <font-awesome-icon
-                :title="T.courseNewFormObjectiveDesc"
-                icon="info-circle"
-              />
+            <div class="introjs-objective">
+              <label class="font-weight-bold w-100" for="wmd-input-objective">
+                <span
+                  class="field-required"
+                  :class="{ 'is-complete': isObjectiveComplete }"
+                  >{{ T.courseNewFormObjective }}</span
+                >
+                <font-awesome-icon
+                  :title="T.courseNewFormObjectiveDesc"
+                  icon="info-circle"
+                />
+              </label>
               <omegaup-markdown-editor
                 v-model="objective"
                 id-postfix="-objective"
@@ -277,12 +279,14 @@
             >
           </div>
           <div class="form-group container-fluid col-md-6">
-            <div class="font-weight-bold w-100 introjs-description">
-              <span
-                class="field-required"
-                :class="{ 'is-complete': isDescriptionComplete }"
-                >{{ T.courseNewFormDescription }}</span
-              >
+            <div class="introjs-description">
+              <label class="font-weight-bold w-100" for="wmd-input-description">
+                <span
+                  class="field-required"
+                  :class="{ 'is-complete': isDescriptionComplete }"
+                  >{{ T.courseNewFormDescription }}</span
+                >
+              </label>
               <omegaup-markdown-editor
                 v-model="description"
                 id-postfix="-description"

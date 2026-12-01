@@ -25,16 +25,17 @@ describe('MarkdownEditor.vue', () => {
     wrapper.destroy();
   });
 
-  it('emits input after a toolbar action', async () => {
+  it('wraps the selected text in bold markers with the toolbar', async () => {
     const wrapper = mount(MarkdownEditor, {
-      propsData: { value: 'text', idPostfix: '-test' },
+      propsData: { value: 'hello', idPostfix: '-test' },
       attachTo: document.body,
     });
     const textarea = wrapper.find('textarea').element as HTMLTextAreaElement;
-    textarea.value = 'text **bold**';
-    await wrapper.find('.wmd-button-bar').trigger('click');
+    textarea.focus();
+    textarea.setSelectionRange(0, 5);
+    await wrapper.find('[id^="wmd-bold-button"]').trigger('click');
     await wrapper.vm.$nextTick();
-    expect(wrapper.emitted('input')).toBeTruthy();
+    expect(wrapper.emitted('input')?.pop()).toEqual(['**hello**']);
     wrapper.destroy();
   });
 

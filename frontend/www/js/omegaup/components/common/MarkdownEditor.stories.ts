@@ -10,11 +10,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const renderInteractive = (args: Story['args']) => {
+  const { value: initial, ...props } = args ?? {};
+  return {
+    components: { MarkdownEditor },
+    data() {
+      return { props, content: initial ?? '' };
+    },
+    template: '<MarkdownEditor v-bind="props" v-model="content" />',
+  };
+};
+
 export const Default: Story = {
   args: {
     value: '',
     idPostfix: '-default',
   },
+  render: renderInteractive,
 };
 Default.storyName = 'Empty editor';
 
@@ -23,6 +35,7 @@ export const WithContent: Story = {
     value: '# Title\n\nSome **bold** and *italic* text.\n\n- First\n- Second',
     idPostfix: '-with-content',
   },
+  render: renderInteractive,
 };
 WithContent.storyName = 'With Markdown content';
 
@@ -32,6 +45,7 @@ export const ReadOnly: Story = {
     idPostfix: '-read-only',
     readOnly: true,
   },
+  render: renderInteractive,
 };
 ReadOnly.storyName = 'Read only';
 
@@ -42,6 +56,7 @@ export const Invalid: Story = {
     invalid: true,
     required: true,
   },
+  render: renderInteractive,
 };
 Invalid.storyName = 'Invalid state';
 
@@ -51,6 +66,7 @@ export const WithMaxLength: Story = {
     idPostfix: '-max-length',
     maxlength: 50,
   },
+  render: renderInteractive,
 };
 WithMaxLength.storyName = 'With maxlength';
 

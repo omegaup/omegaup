@@ -25,6 +25,7 @@
     <div v-show="editMode">
       <div v-show="!readOnly" ref="buttonBar" class="wmd-button-bar"></div>
       <textarea
+        :id="`wmd-input${idPostfix}`"
         ref="input"
         class="form-control wmd-input"
         :class="{ 'is-invalid': invalid }"
