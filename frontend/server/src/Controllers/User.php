@@ -5469,6 +5469,19 @@ class User extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * @return array{entrypoint: string, templateProperties: array{payload: array<never, never>, title: \OmegaUp\TranslationString}}
+     */
+    public static function getHelpForTypeScript(\OmegaUp\Request $r): array {
+        return [
+            'templateProperties' => [
+                'payload' => [],
+                'title' => new \OmegaUp\TranslationString('omegaupTitleHelp'),
+            ],
+            'entrypoint' => 'common_help',
+        ];
+    }
+
+    /**
      * Get compare page details for TypeScript frontend
      *
      * @return array{entrypoint: string, templateProperties: array{payload: UserComparePayload, title: \OmegaUp\TranslationString}}
