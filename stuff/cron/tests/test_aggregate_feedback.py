@@ -1,7 +1,7 @@
 '''Unit tests for `aggregate_feedback.py`.'''
 import sqlite3
 import unittest
-from typing import Any, cast
+from typing import Any, List, Tuple, cast
 
 from cron import aggregate_feedback
 from cron.tests.fixtures import mock_cursor
@@ -295,6 +295,45 @@ class LatestSuggestionQueriesTest(unittest.TestCase):
         self.assertEqual(
             self._run(aggregate_feedback.GET_PROBLEM_SCORES_AND_SUGGESTIONS,
                       (0, 7)), expected)
+
+
+class UpdateProblemOfTheWeekTest(unittest.TestCase):
+    '''Tests for `aggregate_feedback.update_problem_of_the_week`.'''
+
+    @staticmethod
+    def _chosen_problem(rows: List[Tuple[int, int, str]]) -> Any:
+        '''Run the selection over `rows` and return the inserted problem.'''
+        cur = mock_cursor.MockCursor([
+            ('SELECT COUNT(*) FROM `Problem_Of_The_Week`', [(0,)]),
+            ('FROM `QualityNominations` AS qn', rows),
+        ])
+        dbconn = mock_cursor.MockConnection(cur)
+        aggregate_feedback.update_problem_of_the_week(
+            cast(Any, dbconn), 'easy')
+        inserts = [params for sql, params in cur.calls
+                   if 'INSERT INTO `Problem_Of_The_Week`' in sql]
+        assert len(inserts) == 1
+        return inserts[0][0]
+
+    def test_counts_each_user_once_per_problem(self) -> None:
+        '''A user who rates a problem before and after solving it counts
+        once, so two users rating another problem outweigh them.'''
+        rows = [
+            (1, 10, '{"quality": 4, "before_ac": true}'),
+            (2, 20, '{"quality": 3}'),
+            (1, 10, '{"quality": 4}'),
+            (2, 30, '{"quality": 3}'),
+        ]
+        self.assertEqual(self._chosen_problem(rows), 2)
+
+    def test_uses_latest_suggestion_of_each_user(self) -> None:
+        '''A newer suggestion from the same user replaces the older one.'''
+        rows = [
+            (1, 10, '{"quality": 4}'),
+            (2, 20, '{"quality": 2}'),
+            (1, 10, '{"quality": 1}'),
+        ]
+        self.assertEqual(self._chosen_problem(rows), 2)
 
 
 if __name__ == '__main__':

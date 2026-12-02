@@ -674,7 +674,7 @@ const translations: { [key: string]: string; } = {
   courseHomepageStudentsSectionAlt: "Students section",
   courseHomepageStudentsSectionContent: "**Students**\n\n- Get instant feedback on their solutions.\n- Learn professional skills.\n- Access public online courses 24/7.\n",
   courseHomepageTeachersSectionAlt: "Teachers section",
-  courseHomepageTeachersSectionContent: "**Professors**\n\n- Choose from more than 2000 problems for their assignments and exams in their courses.\n- Follow the student's progress in real-time.\n- Identify areas where students are struggling.\n",
+  courseHomepageTeachersSectionContent: "**Professors**\n\n- Choose from more than 2000 problems for their assignments and exams in their courses.\n- Follow their students' progress.\n- Identify areas where students are struggling.\n",
   courseHomepageTitle: "Discovering and preparing the talent of Latin America",
   courseIntroImpartedBy: "Organized by",
   courseIntroLevel: "Level: %(level)",
