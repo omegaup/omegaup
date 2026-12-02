@@ -8,7 +8,7 @@
   >
     <slot name="title">
       <div class="card-header">
-        <h1 class="text-center">{{ T.wordsGlobalSubmissions }}</h1>
+        <h1 class="text-center">{{ T.latestSubmissionsTitle }}</h1>
       </div>
     </slot>
     <div
@@ -111,6 +111,7 @@
                 <option value="js">JavaScript (Node.js 16)</option>
                 <option value="kp">Karel (Pascal)</option>
                 <option value="kj">Karel (Java)</option>
+                <option value="rk">ReKarel</option>
                 <option value="cat">{{ T.wordsJustOutput }}</option>
               </select>
             </label>
@@ -219,7 +220,22 @@
             </tr>
           </tfoot>
           <tbody>
-            <tr v-for="run in filteredRuns" :key="run.guid">
+            <tr v-if="filteredRuns.length === 0">
+              <td colspan="12">
+                <omegaup-common-empty-state
+                  icon="clipboard-list"
+                  :title="T.runsListEmptyTitle"
+                  :description="T.runsListEmptyDescription"
+                ></omegaup-common-empty-state>
+              </td>
+            </tr>
+            <tr
+              v-for="run in filteredRuns"
+              :key="run.guid"
+              :class="{
+                'run-loading': run.status !== 'ready',
+              }"
+            >
               <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
               <td>
                 <acronym :title="run.guid" data-run-guid>
@@ -234,7 +250,7 @@
                 <omegaup-user-username
                   :classname="run.classname"
                   :username="run.username"
-                  :country="run.country_id"
+                  :country="run.country"
                   :linkify="true"
                   :href="'#runs'"
                   :emit-click-event="true"
@@ -283,6 +299,12 @@
                 data-run-status
                 class="text-center opacity-4 font-weight-bold"
               >
+                <font-awesome-icon
+                  v-if="run.status !== 'ready'"
+                  :icon="['fas', 'spinner']"
+                  spin
+                  class="mr-1"
+                />
                 <span class="mr-1">{{ status(run) }}</span>
                 <button
                   v-if="!!statusHelp(run)"
@@ -450,6 +472,7 @@ import user_Username from '../user/Username.vue';
 import common_Typeahead from '../common/Typeahead.vue';
 import arena_RunDetailsPopup from './RunDetailsPopup.vue';
 import omegaup_Overlay from '../Overlay.vue';
+import common_EmptyState from '../common/EmptyState.vue';
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -460,6 +483,7 @@ import {
   faSearchPlus,
   faExternalLinkAlt,
   faTimes,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 library.add(faQuestionCircle);
 library.add(faRedoAlt);
@@ -467,6 +491,7 @@ library.add(faBan);
 library.add(faSearchPlus);
 library.add(faExternalLinkAlt);
 library.add(faTimes);
+library.add(faSpinner);
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -501,6 +526,7 @@ export enum PopupDisplayed {
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
+    'omegaup-common-empty-state': common_EmptyState,
   },
   directives: {
     infiniteScroll,
@@ -741,7 +767,7 @@ export default class Runs extends Vue {
       return '';
     }
 
-    if (run.language == 'kj' || run.language == 'kp') {
+    if (run.language == 'kj' || run.language == 'kp' || run.language == 'rk') {
       if (run.verdict == 'RTE' || run.verdict == 'RE') {
         return T.verdictHelpKarelRTE;
       } else if (run.verdict == 'TLE' || run.verdict == 'TO') {
@@ -1017,6 +1043,27 @@ export default class Runs extends Vue {
   }
   100% {
     background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+tr.run-loading td {
+  animation: run-loading-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes run-loading-pulse {
+  0% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background-color: var(
       --arena-submissions-list-skeletonloader-initial-background-color
     );
   }

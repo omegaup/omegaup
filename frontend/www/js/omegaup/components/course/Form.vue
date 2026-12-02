@@ -236,6 +236,7 @@
             >
               <vue-multiselect
                 v-model="selectedLanguages"
+                class="omegaup-multiselect"
                 :disabled="readOnly"
                 :options="Object.keys(allLanguages)"
                 :multiple="true"
@@ -249,8 +250,12 @@
         </div>
         <div class="row">
           <div class="form-group container-fluid col-md-6">
-            <label class="font-weight-bold w-100 introjs-objective"
-              >{{ T.courseNewFormObjective }}
+            <label class="font-weight-bold w-100 introjs-objective">
+              <span
+                class="field-required"
+                :class="{ 'is-complete': isObjectiveComplete }"
+                >{{ T.courseNewFormObjective }}</span
+              >
               <font-awesome-icon
                 :title="T.courseNewFormObjectiveDesc"
                 icon="info-circle"
@@ -265,6 +270,7 @@
                 }"
                 cols="30"
                 rows="5"
+                required="required"
                 :maxlength="MAX_LENGTH.objective"
               ></textarea>
             </label>
@@ -425,6 +431,10 @@ export default class CourseDetails extends Vue {
 
   get isDescriptionComplete(): boolean {
     return this.description !== null && this.description.trim().length > 0;
+  }
+
+  get isObjectiveComplete(): boolean {
+    return (this.objective ?? '').trim().length > 0;
   }
 
   // Computed properties for character limit danger thresholds
@@ -617,17 +627,13 @@ export default class CourseDetails extends Vue {
 @import '../../../../sass/main.scss';
 @import '../../../../../../node_modules/vue-multiselect/dist/vue-multiselect.min.css';
 
-.multiselect__tag {
-  background: var(--multiselect-tag-background-color);
-}
-
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
 .is-invalid-wrapper ::v-deep .multiselect__tags {
   border-color: var(--form-input-error-color);
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-.is-invalid-school ::v-deep .tags-input-wrapper-default {
+.is-invalid-school ::v-deep .omegaup-typeahead .multiselect__tags {
   border-color: var(--form-input-error-color);
 }
 
@@ -642,4 +648,9 @@ export default class CourseDetails extends Vue {
 .invalid-date-feedback {
   display: block;
 }
+</style>
+
+<style lang="scss">
+@import '../../../../sass/main.scss';
+@import '../common/omegaup-multiselect';
 </style>
