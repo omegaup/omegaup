@@ -36,9 +36,9 @@ describe('RoleCatalog.vue', () => {
     },
   ];
 
-  const mountCatalog = (loading = false) =>
+  const mountCatalog = () =>
     mount(admin_RoleCatalog, {
-      propsData: { accessLevel: AccessLevel.Admin, roles, loading },
+      propsData: { accessLevel: AccessLevel.Admin, roles },
     });
 
   it('Should list every role with its counts', () => {
@@ -71,20 +71,5 @@ describe('RoleCatalog.vue', () => {
 
     expect(wrapper.findAll('[data-role-row]').length).toBe(0);
     expect(wrapper.text()).toContain('0');
-  });
-
-  it('Should emit select-role with the name of the role', async () => {
-    const wrapper = mountCatalog();
-
-    await wrapper.findAll('[data-role-details]').at(1).trigger('click');
-
-    expect(wrapper.emitted('select-role')).toEqual([['Support']]);
-  });
-
-  it('Should show the loading state instead of the table', () => {
-    const wrapper = mountCatalog(true);
-
-    expect(wrapper.find('[data-roles-loading]').exists()).toBe(true);
-    expect(wrapper.findAll('[data-role-row]').length).toBe(0);
   });
 });

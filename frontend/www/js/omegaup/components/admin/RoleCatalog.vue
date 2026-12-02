@@ -24,10 +24,7 @@
           }}</span>
         </div>
 
-        <p v-if="loading" class="text-muted mb-0" data-roles-loading>
-          {{ T.roleCatalogLoading }}
-        </p>
-        <p v-else-if="filteredRoles.length === 0" class="text-muted mb-0">
+        <p v-if="filteredRoles.length === 0" class="text-muted mb-0">
           {{ T.roleCatalogNoRoles }}
         </p>
         <div v-else class="table-responsive">
@@ -44,7 +41,6 @@
                 <th scope="col" class="text-center">
                   {{ T.roleCatalogColumnPermissions }}
                 </th>
-                <th scope="col"></th>
               </tr>
             </thead>
             <tbody>
@@ -63,16 +59,6 @@
                 </td>
                 <td class="text-center align-middle">
                   {{ role.permissions_count }}
-                </td>
-                <td class="text-right align-middle">
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary"
-                    data-role-details
-                    @click="$emit('select-role', role.name)"
-                  >
-                    {{ T.roleCatalogViewDetails }}
-                  </button>
                 </td>
               </tr>
             </tbody>
@@ -101,7 +87,6 @@ import { AccessLevel } from '../../admin/operations_modules';
 export default class RoleCatalog extends Vue {
   @Prop({ default: AccessLevel.Support }) accessLevel!: AccessLevel;
   @Prop({ default: () => [] }) roles!: types.RoleSummary[];
-  @Prop({ default: false }) loading!: boolean;
 
   T = T;
   filter = '';
