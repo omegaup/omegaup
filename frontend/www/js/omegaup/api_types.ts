@@ -4849,6 +4849,7 @@ export namespace types {
 
   export interface RolesCatalogPayload {
     accessLevel: string;
+    roles: types.RoleSummary[];
   }
 
   export interface Run {

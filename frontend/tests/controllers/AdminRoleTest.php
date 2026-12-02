@@ -358,6 +358,12 @@ class AdminRoleTest extends \OmegaUp\Test\ControllerTestCase {
             'support',
             $response['templateProperties']['payload']['accessLevel']
         );
+        $this->assertSame(
+            \OmegaUp\Controllers\Admin::apiGetRoles(
+                self::request($support)
+            )['roles'],
+            $response['templateProperties']['payload']['roles']
+        );
 
         $this->expectException(
             \OmegaUp\Exceptions\ForbiddenAccessException::class
