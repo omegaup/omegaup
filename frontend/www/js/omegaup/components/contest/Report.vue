@@ -114,29 +114,42 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
 
-@Component
-export default class Report extends Vue {
-  @Prop() contestReport!: types.ContestReport[];
-  @Prop() contestAlias!: string;
+export default defineComponent({
+  name: 'Report',
+  props: {
+    contestReport: {
+      type: Array as PropType<types.ContestReport[]>,
+      default: () => [],
+    },
+    contestAlias: {
+      type: String,
+      default: '',
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+    };
+  },
+  methods: {
+    getTotalPoints(points: null | number): number {
+      return points ?? 0;
+    },
 
-  T = T;
-  ui = ui;
-
-  getTotalPoints(points: null | number): number {
-    return points ?? 0;
-  }
-
-  getGroups(
-    problem: types.ScoreboardRankingProblem,
-  ): types.ScoreboardRankingProblemDetailsGroup[] {
-    return problem.run_details?.details?.groups ?? [];
-  }
-}
+    getGroups(
+      problem: types.ScoreboardRankingProblem,
+    ): types.ScoreboardRankingProblemDetailsGroup[] {
+      return problem.run_details?.details?.groups ?? [];
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

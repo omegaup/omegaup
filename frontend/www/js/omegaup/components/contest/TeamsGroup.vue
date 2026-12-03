@@ -45,39 +45,55 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import omegaup_Markdown from '../Markdown.vue';
 
-@Component({
+export default defineComponent({
+  name: 'TeamsGroup',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-markdown': omegaup_Markdown,
   },
-})
-export default class TeamsGroup extends Vue {
-  @Prop() teamsGroup!: types.ContestGroup;
-  @Prop() searchResultTeamsGroups!: types.ListItem[];
-  @Prop({ default: false }) hasSubmissions!: boolean;
-
-  T = T;
-  typeaheadGroup: null | types.ListItem = null;
-
-  onSubmit(): void {
-    const name = this.searchResultTeamsGroups.find(
-      (teamsGroup) => teamsGroup.key === this.typeaheadGroup?.key,
-    )?.value;
-    this.$emit('replace-teams-group', {
-      alias: this.typeaheadGroup?.key,
-      name,
-    });
-  }
-
-  @Watch('teamsGroup')
-  onTeamsGroupChange(): void {
-    this.typeaheadGroup = null;
-  }
-}
+  props: {
+    teamsGroup: {
+      type: Object as PropType<types.ContestGroup>,
+      default: null,
+    },
+    searchResultTeamsGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    hasSubmissions: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  emits: ['replace-teams-group'],
+  data() {
+    return {
+      T,
+      typeaheadGroup: null as null | types.ListItem,
+    };
+  },
+  watch: {
+    teamsGroup(): void {
+      this.typeaheadGroup = null;
+    },
+  },
+  methods: {
+    onSubmit(): void {
+      const name = this.searchResultTeamsGroups.find(
+        (teamsGroup) => teamsGroup.key === this.typeaheadGroup?.key,
+      )?.value;
+      this.$emit('replace-teams-group', {
+        alias: this.typeaheadGroup?.key,
+        name,
+      });
+    },
+  },
+});
 </script>

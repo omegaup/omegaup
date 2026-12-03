@@ -1,4 +1,6 @@
 import { mount, shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import { types } from '../../api_types';
 import T from '../../lang';
@@ -12,11 +14,14 @@ describe('Certificates.vue', () => {
       certificatesStatus: 'generated',
       isCertificateGenerator: true,
     };
-    const wrapper = shallowMount(contest_Certificates, {
-      propsData: {
-        certificatesDetails,
+    const wrapper = shallowMount(
+      contest_Certificates as ComponentOptions<Vue>,
+      {
+        propsData: {
+          certificatesDetails,
+        },
       },
-    });
+    );
 
     expect(wrapper.text()).toContain(T.contestCertificatesGenerate);
     expect(wrapper.text()).toContain(T.contestCertificatesCutoff);
@@ -33,7 +38,7 @@ describe('Certificates.vue', () => {
       certificatesStatus: 'uninitiated',
       isCertificateGenerator: true,
     };
-    const wrapper = mount(contest_Certificates, {
+    const wrapper = mount(contest_Certificates as ComponentOptions<Vue>, {
       propsData: {
         certificatesDetails,
       },

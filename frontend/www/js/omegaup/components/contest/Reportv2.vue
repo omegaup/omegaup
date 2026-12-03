@@ -78,7 +78,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import Vue, { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
@@ -110,58 +111,69 @@ interface GroupDetails {
   diff?: string;
 }
 
-@Component({
+export default defineComponent({
+  name: 'Report',
   components: {
     BIconCaretDownSquare,
     BIconCaretUpSquare,
     BIconPrinter,
   },
-})
-export default class Report extends Vue {
-  @Prop() contestReport!: types.ContestReport[];
-  @Prop() contestAlias!: string;
+  props: {
+    contestReport: {
+      type: Array as PropType<types.ContestReport[]>,
+      default: () => [],
+    },
+    contestAlias: {
+      type: String,
+      default: '',
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      groupColumns: [
+        { key: 'group', label: T.wordsGroup, isRowHeader: true },
+        { key: 'rank_score', label: T.rankScore },
+        { key: 'details', label: T.wordsDetails },
+      ],
 
-  T = T;
-  ui = ui;
-  groupColumns = [
-    { key: 'group', label: T.wordsGroup, isRowHeader: true },
-    { key: 'rank_score', label: T.rankScore },
-    { key: 'details', label: T.wordsDetails },
-  ];
+      casesColumns: [
+        { key: 'name', label: T.wordsCase, isRowHeader: true },
+        { key: 'time', label: T.wordsTimeInSeconds },
+        { key: 'wall_time', label: T.wordsWallTimeInSeconds },
+        { key: 'memory', label: T.wordsMemoryInMebibytes },
+        { key: 'verdict', label: T.wordsStatus },
+        { key: 'score', label: T.rankScore },
+        { key: 'diff', label: T.wordsDifference },
+      ],
+    };
+  },
+  methods: {
+    totalPoints(contestantData: types.ContestReport): string {
+      const points = contestantData.total.points ?? 0;
+      return ui.formatString(T.contestReportProblemWithPoints, { points });
+    },
 
-  casesColumns = [
-    { key: 'name', label: T.wordsCase, isRowHeader: true },
-    { key: 'time', label: T.wordsTimeInSeconds },
-    { key: 'wall_time', label: T.wordsWallTimeInSeconds },
-    { key: 'memory', label: T.wordsMemoryInMebibytes },
-    { key: 'verdict', label: T.wordsStatus },
-    { key: 'score', label: T.rankScore },
-    { key: 'diff', label: T.wordsDifference },
-  ];
-
-  totalPoints(contestantData: types.ContestReport): string {
-    const points = contestantData.total.points ?? 0;
-    return ui.formatString(T.contestReportProblemWithPoints, { points });
-  }
-
-  getGroupsByProblemAndUser(
-    groups: types.RunDetailsGroup[],
-  ): { group: string; rankScore: number; details: GroupDetails[] }[] {
-    return groups.map((item) => ({
-      group: item.group,
-      rankScore: item.score,
-      details: item.cases.map((row) => ({
-        name: row.name,
-        time: row.meta.time.toFixed(3),
-        wallTime: row.meta.wall_time.toFixed(3),
-        memory: row.meta.memory.toFixed(2),
-        verdict: row.verdict,
-        score: row.score,
-        diff: row.out_diff,
-      })),
-    }));
-  }
-}
+    getGroupsByProblemAndUser(
+      groups: types.RunDetailsGroup[],
+    ): { group: string; rankScore: number; details: GroupDetails[] }[] {
+      return groups.map((item) => ({
+        group: item.group,
+        rankScore: item.score,
+        details: item.cases.map((row) => ({
+          name: row.name,
+          time: row.meta.time.toFixed(3),
+          wallTime: row.meta.wall_time.toFixed(3),
+          memory: row.meta.memory.toFixed(2),
+          verdict: row.verdict,
+          score: row.score,
+          diff: row.out_diff,
+        })),
+      }));
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

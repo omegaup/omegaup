@@ -90,76 +90,102 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import T from '../../lang';
 import * as ui from '../../ui';
 import * as time from '../../time';
 import { types } from '../../api_types';
 import { getExternalUrl } from '../../urlHelper';
 
-@Component
-export default class FilteredList extends Vue {
-  @Prop() contests!: types.ContestAdminDetails[];
-  @Prop() showTimes!: boolean;
-  @Prop() showPractice!: boolean;
-  @Prop() showVirtual!: boolean;
-  @Prop() showPublicUpdated!: boolean;
-  @Prop() recommended!: boolean;
+export default defineComponent({
+  name: 'FilteredList',
+  props: {
+    contests: {
+      type: Array as PropType<types.ContestAdminDetails[]>,
+      default: () => [],
+    },
+    showTimes: {
+      type: Boolean,
+      default: false,
+    },
+    showPractice: {
+      type: Boolean,
+      default: false,
+    },
+    showVirtual: {
+      type: Boolean,
+      default: false,
+    },
+    showPublicUpdated: {
+      type: Boolean,
+      default: false,
+    },
+    recommended: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      time,
+      pageNumber: 1,
+      pageSize: 10,
+    };
+  },
+  computed: {
+    totalPages(): number {
+      return Math.ceil(this.contests.length / this.pageSize);
+    },
 
-  T = T;
-  ui = ui;
-  time = time;
-  pageNumber = 1;
-  pageSize = 10;
+    page(): types.ContestAdminDetails[] {
+      let first = (this.pageNumber - 1) * this.pageSize;
+      return this.contests.slice(first, first + this.pageSize);
+    },
 
-  get totalPages(): number {
-    return Math.ceil(this.contests.length / this.pageSize);
-  }
+    hasPrevious(): boolean {
+      return this.pageNumber > 1;
+    },
 
-  get page(): types.ContestAdminDetails[] {
-    let first = (this.pageNumber - 1) * this.pageSize;
-    return this.contests.slice(first, first + this.pageSize);
-  }
+    hasNext(): boolean {
+      return this.pageNumber < this.totalPages;
+    },
 
-  get hasPrevious(): boolean {
-    return this.pageNumber > 1;
-  }
+    pagerColumns(): number {
+      let cols = 2;
+      if (this.showPractice) cols += 1;
+      if (this.showVirtual) cols += 1;
+      if (this.showTimes) cols += 3;
+      if (this.showPublicUpdated) cols += 1;
+      return cols;
+    },
+  },
+  methods: {
+    next() {
+      // TODO: Update history so the back button works correctly.
+      if (this.pageNumber >= this.totalPages) {
+        return;
+      }
+      this.pageNumber++;
+      document.querySelectorAll('li.nav-item.active')[0].scrollIntoView();
+    },
 
-  get hasNext(): boolean {
-    return this.pageNumber < this.totalPages;
-  }
+    previous() {
+      // TODO: Update history so the back button works correctly.
+      if (this.pageNumber === 0) {
+        return;
+      }
+      this.pageNumber--;
+      document.querySelectorAll('li.nav-item.active')[0].scrollIntoView();
+    },
 
-  get pagerColumns(): number {
-    let cols = 2;
-    if (this.showPractice) cols += 1;
-    if (this.showVirtual) cols += 1;
-    if (this.showTimes) cols += 3;
-    if (this.showPublicUpdated) cols += 1;
-    return cols;
-  }
-
-  next() {
-    // TODO: Update history so the back button works correctly.
-    if (this.pageNumber >= this.totalPages) {
-      return;
-    }
-    this.pageNumber++;
-    document.querySelectorAll('li.nav-item.active')[0].scrollIntoView();
-  }
-
-  previous() {
-    // TODO: Update history so the back button works correctly.
-    if (this.pageNumber === 0) {
-      return;
-    }
-    this.pageNumber--;
-    document.querySelectorAll('li.nav-item.active')[0].scrollIntoView();
-  }
-
-  getTimeLink(time: string): string {
-    return `${getExternalUrl('TimeAndDateBaseURL')}?iso=${time}`;
-  }
-}
+    getTimeLink(time: string): string {
+      return `${getExternalUrl('TimeAndDateBaseURL')}?iso=${time}`;
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

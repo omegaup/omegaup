@@ -181,7 +181,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
@@ -208,62 +209,72 @@ library.add(
   faFileDownload,
 );
 
-@Component({
+export default defineComponent({
+  name: 'List',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class List extends Vue {
-  @Prop() contests!: types.ContestListItem[];
-  @Prop() privateContestsAlert!: boolean;
+  props: {
+    contests: {
+      type: Array as PropType<types.ContestListItem[]>,
+      default: () => [],
+    },
+    privateContestsAlert: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  emits: ['change-admission-mode', 'toggle-show-admin', 'download-csv-users'],
+  data() {
+    return {
+      T,
+      ui,
+      time,
+      shouldShowAllContests: false,
+      shouldShowArchivedContests: false,
+      allContestsVisibilityOption: 'none',
+      selectedContests: [] as string[],
+    };
+  },
+  methods: {
+    getAdmissionModeText(admissionMode: string): string {
+      switch (admissionMode) {
+        case 'public':
+          return T.wordsPublic;
+        case 'private':
+          return T.wordsPrivate;
+        case 'registration':
+          return T.wordsRegistration;
+        default:
+          return '';
+      }
+    },
 
-  T = T;
-  ui = ui;
-  time = time;
-  shouldShowAllContests = false;
-  shouldShowArchivedContests = false;
-  allContestsVisibilityOption = 'none';
-  selectedContests: string[] = [];
+    onChangeAdmissionMode(): void {
+      if (
+        this.allContestsVisibilityOption !== 'none' &&
+        this.selectedContests.length
+      ) {
+        this.$emit(
+          'change-admission-mode',
+          this.selectedContests,
+          this.allContestsVisibilityOption,
+        );
+        this.selectedContests = [];
+        this.allContestsVisibilityOption = 'none';
+      }
+    },
 
-  getAdmissionModeText(admissionMode: string): string {
-    switch (admissionMode) {
-      case 'public':
-        return T.wordsPublic;
-      case 'private':
-        return T.wordsPrivate;
-      case 'registration':
-        return T.wordsRegistration;
-      default:
-        return '';
-    }
-  }
+    onShowAdmin(): void {
+      const input = this.$el.querySelector(
+        '.show-admin-contests',
+      ) as HTMLInputElement;
+      this.$emit('toggle-show-admin', input.checked);
+    },
 
-  onChangeAdmissionMode(): void {
-    if (
-      this.allContestsVisibilityOption !== 'none' &&
-      this.selectedContests.length
-    ) {
-      this.$emit(
-        'change-admission-mode',
-        this.selectedContests,
-        this.allContestsVisibilityOption,
-      );
-      this.selectedContests = [];
-      this.allContestsVisibilityOption = 'none';
-    }
-  }
-
-  @Emit('toggle-show-admin')
-  onShowAdmin(): boolean {
-    const input = this.$el.querySelector(
-      '.show-admin-contests',
-    ) as HTMLInputElement;
-    return input.checked;
-  }
-
-  @Emit('download-csv-users')
-  onDownloadCsv(contestAlias: string): string {
-    return contestAlias;
-  }
-}
+    onDownloadCsv(contestAlias: string): void {
+      this.$emit('download-csv-users', contestAlias);
+    },
+  },
+});
 </script>

@@ -39,20 +39,30 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 
-@Component
-export default class Links extends Vue {
-  @Prop() data!: types.Contest;
-
-  T = T;
-  contest = this.data;
-
-  @Emit('download-csv-scoreboard')
-  onDownloadCsv(contestAlias: string): string {
-    return contestAlias;
-  }
-}
+export default defineComponent({
+  name: 'Links',
+  props: {
+    data: {
+      type: Object as PropType<types.Contest>,
+      required: true,
+    },
+  },
+  emits: ['download-csv-scoreboard'],
+  data() {
+    return {
+      T,
+      contest: this.data,
+    };
+  },
+  methods: {
+    onDownloadCsv(contestAlias: string): void {
+      this.$emit('download-csv-scoreboard', contestAlias);
+    },
+  },
+});
 </script>

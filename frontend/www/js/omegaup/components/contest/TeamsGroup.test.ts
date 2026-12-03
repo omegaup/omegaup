@@ -1,4 +1,6 @@
 import { shallowMount, mount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 import { types } from '../../api_types';
 
 import T from '../../lang';
@@ -22,7 +24,7 @@ describe('TeamsGroup.vue', () => {
   const teamsGroup: types.ContestGroup = { alias: 'alias', name: 'name' };
 
   it('Should handle empty teams groups', () => {
-    const wrapper = shallowMount(contest_TeamsGroup, {
+    const wrapper = shallowMount(contest_TeamsGroup as ComponentOptions<Vue>, {
       propsData: {
         teamsGroup,
       },
@@ -32,7 +34,7 @@ describe('TeamsGroup.vue', () => {
   });
 
   it('Should submit a new teams group', async () => {
-    const wrapper = mount(contest_TeamsGroup, {
+    const wrapper = mount(contest_TeamsGroup as ComponentOptions<Vue>, {
       attachTo: '#root',
       propsData: {
         teamsGroup,
