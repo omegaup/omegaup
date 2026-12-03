@@ -1,5 +1,6 @@
+import * as api from '../api';
 import { types } from '../api_types';
-import { showSubmission, SubmissionRequest } from './submissions';
+import { showSubmission, SubmissionRequest, updateRun } from './submissions';
 
 describe('submissions', () => {
   const mockCreateObjectURL = jest.fn();
@@ -81,5 +82,102 @@ describe('submissions', () => {
     expect(mockRevokeObjectURL).toHaveBeenCalledTimes(1);
     expect(mockRevokeObjectURL).toHaveBeenCalledWith(firstUrl);
     expect(secondResult.source_url).toBe(secondUrl);
+  });
+
+  describe('updateRun status polling', () => {
+    const flushPromises = () =>
+      new Promise((resolve) =>
+        jest.requireActual('timers').setImmediate(resolve),
+      );
+
+    const makeRun = (guid: string, status: string): types.Run => ({
+      guid,
+      submit_delay: 0,
+      username: 'test_user',
+      classname: 'user-rank-unranked',
+      country: 'xx',
+      execution: 'EXECUTION_JUDGE_ERROR',
+      status,
+      status_memory: 'MEMORY_NOT_AVAILABLE',
+      status_runtime: 'RUNTIME_NOT_AVAILABLE',
+      alias: 'test',
+      time: new Date(0),
+      output: 'OUTPUT_INTERRUPTED',
+      penalty: 0,
+      runtime: 0,
+      memory: 0,
+      verdict: 'JE',
+      score: 0,
+      language: 'py3',
+    });
+
+    let statusSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      statusSpy = jest.spyOn(api.Run, 'status');
+    });
+
+    afterEach(() => {
+      statusSpy.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it('Should poll a pending run only once per interval', async () => {
+      const guid = 'dedup0000000000000000000000000001';
+      statusSpy.mockResolvedValue(makeRun(guid, 'ready'));
+
+      // The submission and three socket updates for the same run.
+      for (const status of ['new', 'waiting', 'compiling', 'running']) {
+        updateRun({ run: makeRun(guid, status) });
+      }
+
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      // The run is ready, so polling stops.
+      jest.advanceTimersByTime(20000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('Should keep polling while the run is pending', async () => {
+      const guid = 'dedup0000000000000000000000000002';
+      statusSpy
+        .mockResolvedValueOnce(makeRun(guid, 'compiling'))
+        .mockResolvedValueOnce(makeRun(guid, 'running'))
+        .mockResolvedValue(makeRun(guid, 'ready'));
+
+      updateRun({ run: makeRun(guid, 'new') });
+      for (let i = 1; i <= 3; i++) {
+        // A socket update in the middle must not start a second chain.
+        updateRun({ run: makeRun(guid, 'waiting') });
+        jest.advanceTimersByTime(5000);
+        await flushPromises();
+        expect(statusSpy).toHaveBeenCalledTimes(i);
+      }
+
+      jest.advanceTimersByTime(20000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('Should allow polling again after a failed request', async () => {
+      const guid = 'dedup0000000000000000000000000003';
+      statusSpy
+        .mockRejectedValueOnce({ status: 'error', error: 'network' })
+        .mockResolvedValue(makeRun(guid, 'ready'));
+
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      updateRun({ run: makeRun(guid, 'waiting') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+    });
   });
 });
