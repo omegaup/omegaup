@@ -17,8 +17,16 @@
       :class="{ 'notification-link': url }"
       @click="handleClick"
     >
+      <span
+        v-if="fontAwesomeIcon"
+        class="notification-icon d-flex align-items-center justify-content-center flex-shrink-0"
+        aria-hidden="true"
+      >
+        <font-awesome-icon :icon="fontAwesomeIcon" />
+      </span>
       <img
-        class="d-block"
+        v-else
+        class="d-block flex-shrink-0"
         width="50"
         :src="iconUrl"
         alt=""
@@ -49,9 +57,20 @@ import * as time from '../../time';
 
 import omegaup_Markdown from '../Markdown.vue';
 
+import { library } from '@fortawesome/fontawesome-svg-core';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import {
+  faBan,
+  faEnvelope,
+  faExclamationTriangle,
+  faInfoCircle,
+} from '@fortawesome/free-solid-svg-icons';
+library.add(faBan, faEnvelope, faExclamationTriangle, faInfoCircle);
+
 export default defineComponent({
   name: 'Notification',
   components: {
+    FontAwesomeIcon,
     'omegaup-markdown': omegaup_Markdown,
   },
   props: {
@@ -61,6 +80,33 @@ export default defineComponent({
     },
   },
   computed: {
+    fontAwesomeIcon(): [string, string] | null {
+      const iconMap: Record<string, [string, string]> = {
+        '/media/banned.svg': ['fas', 'ban'],
+        '/media/warning.svg': ['fas', 'exclamation-triangle'],
+        '/media/email.svg': ['fas', 'envelope'],
+        '/media/info.png': ['fas', 'info-circle'],
+      };
+
+      if (this.notification.contents.body) {
+        return iconMap[this.notification.contents.body.iconUrl] ?? null;
+      }
+
+      switch (this.notification.contents.type) {
+        case 'badge':
+          return null;
+        case 'demotion':
+          if (this.notification.contents.status === 'banned') {
+            return ['fas', 'ban'];
+          }
+          return ['fas', 'exclamation-triangle'];
+        case 'general_notification':
+          return ['fas', 'envelope'];
+        default:
+          return ['fas', 'info-circle'];
+      }
+    },
+
     iconUrl(): string {
       if (this.notification.contents.body) {
         return this.notification.contents.body.iconUrl;
@@ -150,6 +196,12 @@ export default defineComponent({
 .notification-date {
   font-size: 0.8rem;
   color: var(--notifications-notification-date-font-color);
+}
+
+.notification-icon {
+  width: 50px;
+  height: 50px;
+  font-size: 2rem;
 }
 
 .notification-link {
