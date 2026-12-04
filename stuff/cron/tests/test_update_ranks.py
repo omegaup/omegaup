@@ -832,8 +832,9 @@ _ELIGIBLE_USERS_SCHEMA = (
     'CREATE TABLE Identities (identity_id INTEGER, user_id INTEGER, '
     'username TEXT, country_id TEXT, gender TEXT, '
     'current_identity_school_id INTEGER);',
-    'CREATE TABLE Submissions (identity_id INTEGER, problem_id INTEGER, '
-    'verdict TEXT, type TEXT, time TEXT);',
+    'CREATE TABLE Submissions (submission_id INTEGER PRIMARY KEY, '
+    'identity_id INTEGER, problem_id INTEGER, verdict TEXT, type TEXT, '
+    'time TEXT);',
     'CREATE TABLE Problems (problem_id INTEGER, visibility INTEGER, '
     'quality_seal INTEGER, acl_id INTEGER);',
     'CREATE TABLE Identities_Schools (identity_school_id INTEGER, '
@@ -866,6 +867,7 @@ class GetCotmEligibleUsersBoundaryTest(unittest.TestCase):
         conn.execute('INSERT INTO Users VALUES (1, 1);')
         conn.execute(
             "INSERT INTO Submissions "
+            "(identity_id, problem_id, verdict, type, time) "
             "VALUES (1, 10, 'AC', 'normal', '2026-07-01');"
         )
         conn.execute('INSERT INTO Problems VALUES (10, 1, 1, 99);')
@@ -899,7 +901,7 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
         User 10 has the main identity 1 (`alice`, female) and the associated
         identity 2 (`school-2026:alice`), user 20 has identity 3 (`bob`) and
         identity 4 (`unlinked`) belongs to no user. Each identity in
-        `submitting_identities` has an accepted run in June.
+        `submitting_identities` has an accepted run in June, in that order.
         '''
         conn = sqlite_cursor.connect(*_ELIGIBLE_USERS_SCHEMA)
         conn.executemany(
@@ -915,6 +917,7 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
         conn.execute('INSERT INTO Problems VALUES (100, 1, 1, 99);')
         conn.executemany(
             "INSERT INTO Submissions "
+            "(identity_id, problem_id, verdict, type, time) "
             "VALUES (?, 100, 'AC', 'normal', '2026-06-10 10:00:00');",
             [(identity_id,) for identity_id in submitting_identities])
 
@@ -950,12 +953,21 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
         '''An identity that is not linked to a user is never a candidate.'''
         self.assertEqual(self._eligible([4], []), [])
 
-    def test_female_category_uses_the_main_identity_gender(self) -> None:
-        '''The category follows the user's main identity, even when the
-        problems were solved with an associated identity that has no gender.
+    def test_lists_users_in_the_order_of_their_first_accepted_run(
+        self,
+    ) -> None:
+        '''The order, which breaks score ties, follows the first accepted run
+        of each user, whichever identity made it.
         '''
         self.assertEqual(
-            self._eligible([2, 3, 4], [], 'female'), [(10, 1, 'alice')])
+            self._eligible([3, 2, 1], []),
+            [(20, 3, 'bob'), (10, 1, 'alice')])
+
+    def test_female_category_uses_the_solving_identity_gender(self) -> None:
+        '''The category looks at the identity that solved the problems.'''
+        self.assertEqual(self._eligible([2, 3], [], 'female'), [])
+        self.assertEqual(
+            self._eligible([1, 3], [], 'female'), [(10, 1, 'alice')])
 
 
 if __name__ == '__main__':

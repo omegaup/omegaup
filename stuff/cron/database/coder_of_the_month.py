@@ -180,11 +180,12 @@ def get_cotm_eligible_users(
     A user can own several identities (for example a group identity linked
     with `User::apiAssociateIdentity`), so the accepted runs of all of them
     count for the user, who appears once with their main identity. Identities
-    that are not linked to a user are not eligible.
+    that are not linked to a user are not eligible. The `female` category
+    looks at the gender of the identity that solved the problems.
     '''
 
     if category == 'female':
-        gender_clause = " AND mi.gender = 'female'"
+        gender_clause = " AND i.gender = 'female'"
     else:
         gender_clause = ""
 
@@ -198,7 +199,7 @@ def get_cotm_eligible_users(
         'the month', category
     )
     sql = f'''
-            SELECT DISTINCT
+            SELECT
                 u.user_id,
                 mi.identity_id,
                 mi.username,
@@ -260,8 +261,12 @@ def get_cotm_eligible_users(
                 )
                 {last_12_coders_clause}
                 {gender_clause}
+            GROUP BY
+                u.user_id
+            -- Users are listed in the order of their first accepted run, which
+            -- breaks ties between equal scores.
             ORDER BY
-                u.user_id;
+                MIN(s.submission_id);
             '''
     cur_readonly.execute(sql, (
         first_day_of_current_month,
