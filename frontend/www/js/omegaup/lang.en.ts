@@ -1204,6 +1204,7 @@ const translations: { [key: string]: string; } = {
   omegaupTitleAdminCrons: "Cron jobs",
   omegaupTitleAdminGlobalSettings: "Admin settings",
   omegaupTitleAdminOperations: "Operations Dashboard",
+  omegaupTitleAdminRoles: "Roles and permissions",
   omegaupTitleAdminUsers: "Coders administration",
   omegaupTitleAuthorsRank: "Authors rank",
   omegaupTitleBadges: "Badges",
