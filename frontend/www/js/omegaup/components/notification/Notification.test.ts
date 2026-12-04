@@ -66,6 +66,8 @@ describe('Notification.vue', () => {
         },
       },
       expectedIcon: 'info-circle',
+      expectedColorClass: 'text-info',
+      expectedLegacySrc: '/media/info.png',
     },
     {
       name: 'demotion banned',
@@ -75,6 +77,8 @@ describe('Notification.vue', () => {
         message: 'Problem banned',
       },
       expectedIcon: 'ban',
+      expectedColorClass: 'text-danger',
+      expectedLegacySrc: '/media/banned.svg',
     },
     {
       name: 'demotion warning',
@@ -84,6 +88,8 @@ describe('Notification.vue', () => {
         message: 'Problem warning',
       },
       expectedIcon: 'exclamation-triangle',
+      expectedColorClass: 'text-warning',
+      expectedLegacySrc: '/media/warning.svg',
     },
     {
       name: 'general notification',
@@ -92,6 +98,8 @@ describe('Notification.vue', () => {
         message: 'General message',
       },
       expectedIcon: 'envelope',
+      expectedColorClass: 'text-secondary',
+      expectedLegacySrc: '/media/email.svg',
     },
     {
       name: 'default fallback',
@@ -99,10 +107,12 @@ describe('Notification.vue', () => {
         type: 'unknown_type',
       },
       expectedIcon: 'info-circle',
+      expectedColorClass: 'text-info',
+      expectedLegacySrc: '/media/info.png',
     },
   ])(
-    'Should render Font Awesome icon for $name',
-    ({ contents, expectedIcon }) => {
+    'Should render Font Awesome icon with semantic color for $name and support legacy mode',
+    ({ contents, expectedIcon, expectedColorClass, expectedLegacySrc }) => {
       const wrapper = mount(Component, {
         propsData: {
           notification: {
@@ -115,10 +125,27 @@ describe('Notification.vue', () => {
       expect(wrapper.find('img').exists()).toBe(false);
       const iconWrapper = wrapper.find('.notification-icon');
       expect(iconWrapper.exists()).toBe(true);
+      expect(iconWrapper.classes()).toContain(expectedColorClass);
       expect(iconWrapper.attributes('aria-hidden')).toBe('true');
       const svg = iconWrapper.find('svg');
       expect(svg.exists()).toBe(true);
       expect(svg.attributes('data-icon')).toBe(expectedIcon);
+
+      const legacyWrapper = mount(Component, {
+        propsData: {
+          notification: {
+            contents,
+            timestamp: new Date(),
+          },
+          useFontAwesomeIcons: false,
+        },
+      });
+
+      expect(legacyWrapper.find('.notification-icon').exists()).toBe(false);
+      const img = legacyWrapper.find('img');
+      expect(img.exists()).toBe(true);
+      expect(img.attributes('src')).toBe(expectedLegacySrc);
+      expect(img.attributes('aria-hidden')).toBe('true');
     },
   );
 
