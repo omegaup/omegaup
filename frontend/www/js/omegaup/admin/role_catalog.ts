@@ -27,8 +27,6 @@ OmegaUp.on('ready', () => {
       'omegaup-admin-role-catalog': admin_RoleCatalog,
     },
     data: () => ({
-      roles: [] as types.RoleSummary[],
-      loading: true,
       selectedRole: '',
       details: null as types.RoleDetails | null,
       detailsLoading: false,
@@ -37,8 +35,7 @@ OmegaUp.on('ready', () => {
       return createElement('omegaup-admin-role-catalog', {
         props: {
           accessLevel: payload.accessLevel as AccessLevel,
-          roles: this.roles,
-          loading: this.loading,
+          roles: payload.roles,
           selectedRole: this.selectedRole,
           details: this.details,
           detailsLoading: this.detailsLoading,
@@ -88,14 +85,5 @@ OmegaUp.on('ready', () => {
 
   window.addEventListener('hashchange', syncSelectedRole);
   window.addEventListener('popstate', syncSelectedRole);
-  api.Admin.getRoles({})
-    .then((response) => {
-      roleCatalog.roles = response.roles;
-      roleCatalog.loading = false;
-    })
-    .catch((error) => {
-      ui.apiError(error);
-      roleCatalog.loading = false;
-    });
   syncSelectedRole();
 });
