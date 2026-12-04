@@ -334,7 +334,7 @@ describe('Crons.vue', () => {
   });
 
   it('Should hand the training runs to the model quality table', () => {
-    const wrapper = mount(Crons, {
+    const wrapper = mount(CronsComponent, {
       propsData: {
         jobs,
         runs,
