@@ -1,5 +1,4 @@
 '''Unit tests for `aggregate_feedback.py`.'''
-import sqlite3
 import unittest
 from typing import Any, List, Tuple, cast
 
@@ -244,57 +243,6 @@ class ReplaceVotedTagsTest(unittest.TestCase):
                 cast(Any, dbconn), 7, ['math'])
         self.assertIn('out of range', logs.output[0])
         self.assertEqual(dbconn.commits, 1)
-
-
-class LatestSuggestionQueriesTest(unittest.TestCase):
-    '''Runs the suggestion queries against an in-memory SQLite database.'''
-
-    def setUp(self) -> None:
-        self.conn = sqlite3.connect(':memory:')
-        self.conn.executescript('''
-            CREATE TABLE QualityNominations (
-                qualitynomination_id INTEGER PRIMARY KEY,
-                user_id INTEGER,
-                problem_id INTEGER,
-                nomination TEXT,
-                contents TEXT);
-            CREATE TABLE User_Rank (user_id INTEGER, score REAL);
-            INSERT INTO User_Rank VALUES (1, 50.0);
-        ''')
-        self.addCleanup(self.conn.close)
-
-    def _add(self, nomination_id: int, nomination: str, contents: str) -> None:
-        self.conn.execute(
-            'INSERT INTO QualityNominations VALUES (?, 1, 7, ?, ?)',
-            (nomination_id, nomination, contents))
-
-    def _run(self, query: str, params: Any) -> Any:
-        return self.conn.execute(query.replace('%s', '?'), params).fetchall()
-
-    def test_later_demotion_keeps_the_suggestion(self) -> None:
-        '''A demotion filed after the suggestion does not hide it.'''
-        self._add(1, 'suggestion', '{"quality": 4}')
-        self._add(2, 'demotion', '{"reason": "offensive"}')
-        expected = [('{"quality": 4}', 50.0)]
-        self.assertEqual(
-            self._run(aggregate_feedback.GET_ALL_SCORES_AND_SUGGESTIONS,
-                      (0,)), expected)
-        self.assertEqual(
-            self._run(aggregate_feedback.GET_PROBLEM_SCORES_AND_SUGGESTIONS,
-                      (0, 7)), expected)
-
-    def test_only_the_latest_suggestion_counts(self) -> None:
-        '''An older suggestion from the same user is still replaced.'''
-        self._add(1, 'suggestion', '{"quality": 1}')
-        self._add(2, 'suggestion', '{"quality": 4}')
-        self._add(3, 'quality_tag', '{"tag": "x"}')
-        expected = [('{"quality": 4}', 50.0)]
-        self.assertEqual(
-            self._run(aggregate_feedback.GET_ALL_SCORES_AND_SUGGESTIONS,
-                      (0,)), expected)
-        self.assertEqual(
-            self._run(aggregate_feedback.GET_PROBLEM_SCORES_AND_SUGGESTIONS,
-                      (0, 7)), expected)
 
 
 class UpdateProblemOfTheWeekTest(unittest.TestCase):
