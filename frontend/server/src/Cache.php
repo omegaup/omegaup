@@ -546,6 +546,9 @@ class InProcessCacheAdapter extends CacheAdapter {
     /** @var array<string, mixed> */
     private $cache = [];
 
+    /** @var array<string, int> */
+    private $expires = [];
+
     /**
      * @psalm-template T
      * @param string $key
@@ -554,8 +557,17 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return T
      */
     public function entry(string $key, $defaultVar, int $ttl = 0) {
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+        }
         if (!array_key_exists($key, $this->cache)) {
             $this->cache[$key] = $defaultVar;
+            if ($ttl > 0) {
+                $this->expires[$key] = \OmegaUp\Time::get() + $ttl;
+            }
         }
         /** @var T */
         return $this->cache[$key];
@@ -568,14 +580,29 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return bool
      */
     public function add(string $key, $var, int $ttl = 0): bool {
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+        }
         if (array_key_exists($key, $this->cache)) {
             return false;
         }
         $this->cache[$key] = $var;
+        if ($ttl > 0) {
+            $this->expires[$key] = \OmegaUp\Time::get() + $ttl;
+        }
         return true;
     }
 
     public function cas(string $key, int $old, int $new): bool {
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+        }
         if (
             !array_key_exists($key, $this->cache) ||
             $this->cache[$key] !== $old
@@ -588,9 +615,11 @@ class InProcessCacheAdapter extends CacheAdapter {
 
     public function clear(): void {
         $this->cache = [];
+        $this->expires = [];
     }
 
     public function delete(string $key): bool {
+        unset($this->expires[$key]);
         if (!array_key_exists($key, $this->cache)) {
             return false;
         }
@@ -606,6 +635,13 @@ class InProcessCacheAdapter extends CacheAdapter {
         if (!array_key_exists($key, $this->cache)) {
             return false;
         }
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+            return false;
+        }
         return $this->cache[$key];
     }
 
@@ -616,20 +652,33 @@ class InProcessCacheAdapter extends CacheAdapter {
      */
     public function store(string $key, $var, int $ttl = 0): bool {
         $this->cache[$key] = $var;
+        if ($ttl > 0) {
+            $this->expires[$key] = \OmegaUp\Time::get() + $ttl;
+        } else {
+            unset($this->expires[$key]);
+        }
         return true;
     }
 
     /**
      * Atomically increments a counter.
-     * TTL is ignored in the in-process cache (no expiration needed).
      *
      * @param string $key
-     * @param int $ttl Time to live in seconds (ignored)
+     * @param int $ttl Time to live in seconds
      * @return int The new value after incrementing
      */
     public function incWithTTL(string $key, int $ttl): int {
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+        }
         if (!array_key_exists($key, $this->cache)) {
             $this->cache[$key] = 0;
+            if ($ttl > 0) {
+                $this->expires[$key] = \OmegaUp\Time::get() + $ttl;
+            }
         }
         $this->cache[$key]++;
         return $this->cache[$key];
@@ -677,6 +726,7 @@ class Cache {
     const PROBLEM_CASES_METADATA = 'problem-cases-metadata-';
     const PROBLEM_IDENTITY_TYPE = 'problems-identity-type-';
     const SYSTEM_SETTINGS = 'system-settings-';
+    const USER_CURRENT_STREAK = 'user-current-streak-';
 
     /** @var \Monolog\Logger */
     private $log;
