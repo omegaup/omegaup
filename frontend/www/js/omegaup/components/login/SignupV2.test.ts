@@ -5,13 +5,10 @@ jest.mock('intro.js', () => {
     setOptions: setOptionsMock,
     start: startMock,
   });
-  (introJsMock as any)._startMock = startMock;
-  (introJsMock as any)._setOptionsMock = setOptionsMock;
   return { __esModule: true, default: introJsMock };
 });
 
 import { shallowMount, Wrapper } from '@vue/test-utils';
-import Vue from 'vue';
 
 import T from '../../lang';
 import SignupV2 from './SignupV2.vue';
@@ -19,7 +16,7 @@ import SignupV2 from './SignupV2.vue';
 describe('SignupV2.vue', () => {
   function createWrapper(
     propsData: Record<string, unknown> = {},
-  ): Wrapper<Vue> {
+  ): Wrapper<SignupV2> {
     return shallowMount(SignupV2, {
       propsData: {
         githubClientId: 'dummy-github-id',
@@ -56,9 +53,18 @@ describe('SignupV2.vue', () => {
     expect(wrapper.find('[data-signup-accept-terms]').exists()).toBe(true);
   });
 
-  it('renders the left pane headline from T', () => {
+  it('renders the cropped SVG brand logo and omits left-side subtext', () => {
     const wrapper = createWrapper();
-    expect(wrapper.text()).toContain(T.signupV2Headline);
+    const logo = wrapper.find('svg.brand-logo');
+    expect(logo.exists()).toBe(true);
+    expect(logo.attributes('viewBox')).toBe('64 313 680 178');
+    expect(logo.attributes('aria-label')).toBe('omegaUp');
+    expect(wrapper.find('.signup-subtext').exists()).toBe(false);
+  });
+
+  it('renders the left pane headline from T.loginMotivationalHeadline', () => {
+    const wrapper = createWrapper();
+    expect(wrapper.text()).toContain(T.loginMotivationalHeadline);
   });
 
   it('renders the signup card title from T', () => {
@@ -75,7 +81,10 @@ describe('SignupV2.vue', () => {
   it('marks the signup tab as active when activeTab is signup', () => {
     const wrapper = createWrapper({ activeTab: 'signup' });
     const tabs = wrapper.findAll('button.auth-tab');
+    const loginTab = tabs.at(0);
     const signupTab = tabs.at(1);
+    expect(loginTab.classes()).not.toContain('active');
+    expect(loginTab.attributes('aria-selected')).toBe('false');
     expect(signupTab.classes()).toContain('active');
     expect(signupTab.attributes('aria-selected')).toBe('true');
   });
@@ -84,8 +93,41 @@ describe('SignupV2.vue', () => {
     const wrapper = createWrapper({ activeTab: 'login' });
     const tabs = wrapper.findAll('button.auth-tab');
     const loginTab = tabs.at(0);
+    const signupTab = tabs.at(1);
     expect(loginTab.classes()).toContain('active');
     expect(loginTab.attributes('aria-selected')).toBe('true');
+    expect(signupTab.classes()).not.toContain('active');
+    expect(signupTab.attributes('aria-selected')).toBe('false');
+  });
+
+  // ─── Panel Visibility ────────────────────────────────────────────────
+
+  it('shows only the signup panel when activeTab is signup', () => {
+    const wrapper = createWrapper({ activeTab: 'signup' });
+    const signupPanel = wrapper.find('#signup-tabpanel-signup');
+    const loginPanel = wrapper.find('#signup-tabpanel-login');
+
+    expect(signupPanel.exists()).toBe(true);
+    expect(signupPanel.attributes('hidden')).toBeUndefined();
+    expect(signupPanel.element).toBeVisible();
+
+    expect(loginPanel.exists()).toBe(true);
+    expect(loginPanel.attributes('hidden')).toBe('hidden');
+    expect(loginPanel.element).not.toBeVisible();
+  });
+
+  it('shows only the login panel when activeTab is login', () => {
+    const wrapper = createWrapper({ activeTab: 'login' });
+    const signupPanel = wrapper.find('#signup-tabpanel-signup');
+    const loginPanel = wrapper.find('#signup-tabpanel-login');
+
+    expect(signupPanel.exists()).toBe(true);
+    expect(signupPanel.attributes('hidden')).toBe('hidden');
+    expect(signupPanel.element).not.toBeVisible();
+
+    expect(loginPanel.exists()).toBe(true);
+    expect(loginPanel.attributes('hidden')).toBeUndefined();
+    expect(loginPanel.element).toBeVisible();
   });
 
   // ─── Events ──────────────────────────────────────────────────────────
@@ -109,12 +151,12 @@ describe('SignupV2.vue', () => {
   it('emits register-and-login with correct payload on form submit', async () => {
     const wrapper = createWrapper();
 
-    (wrapper.vm as any).username = 'newuser';
-    (wrapper.vm as any).email = 'newuser@example.com';
-    (wrapper.vm as any).password = 'password123';
-    (wrapper.vm as any).passwordConfirmation = 'password123';
-    (wrapper.vm as any).privacyPolicyAccepted = true;
-    (wrapper.vm as any).codeOfConductAccepted = true;
+    wrapper.vm.username = 'newuser';
+    wrapper.vm.email = 'newuser@example.com';
+    wrapper.vm.password = 'password123';
+    wrapper.vm.passwordConfirmation = 'password123';
+    wrapper.vm.privacyPolicyAccepted = true;
+    wrapper.vm.codeOfConductAccepted = true;
 
     await wrapper.find('form.signup-form').trigger('submit');
 
@@ -132,7 +174,7 @@ describe('SignupV2.vue', () => {
     ]);
   });
 
-  it('emits keyboard left/right to change tabs via keydown on tablist', async () => {
+  it('supports keyboard left/right navigation on tablist', async () => {
     const wrapper = createWrapper();
     const tablist = wrapper.find('[role="tablist"]');
 
@@ -145,31 +187,37 @@ describe('SignupV2.vue', () => {
 
   // ─── Accessibility ───────────────────────────────────────────────────
 
-  it('tablist has role="tablist"', () => {
+  it('tablist has role="tablist" and tabs link to matching panels via ARIA', () => {
     const wrapper = createWrapper();
     expect(wrapper.find('[role="tablist"]').exists()).toBe(true);
-  });
 
-  it('tabs have role="tab"', () => {
-    const wrapper = createWrapper();
     const tabs = wrapper.findAll('[role="tab"]');
     expect(tabs.length).toBe(2);
+    expect(tabs.at(0).attributes('aria-controls')).toBe(
+      'signup-tabpanel-login',
+    );
+    expect(tabs.at(1).attributes('aria-controls')).toBe(
+      'signup-tabpanel-signup',
+    );
+
+    const loginPanel = wrapper.find('#signup-tabpanel-login');
+    const signupPanel = wrapper.find('#signup-tabpanel-signup');
+    expect(loginPanel.attributes('role')).toBe('tabpanel');
+    expect(loginPanel.attributes('aria-labelledby')).toBe('signup-tab-login');
+    expect(signupPanel.attributes('role')).toBe('tabpanel');
+    expect(signupPanel.attributes('aria-labelledby')).toBe('signup-tab-signup');
   });
 
-  it('tab panels have role="tabpanel" and aria-labelledby', () => {
-    const wrapper = createWrapper();
-    const panels = wrapper.findAll('[role="tabpanel"]');
-    expect(panels.length).toBeGreaterThanOrEqual(1);
-    panels.wrappers.forEach((panel) => {
-      expect(panel.attributes('aria-labelledby')).toBeTruthy();
-    });
-  });
+  it('sets tabindex 0 on active tab and -1 on inactive tab', () => {
+    const signupWrapper = createWrapper({ activeTab: 'signup' });
+    const signupTabs = signupWrapper.findAll('button.auth-tab');
+    expect(signupTabs.at(0).attributes('tabindex')).toBe('-1');
+    expect(signupTabs.at(1).attributes('tabindex')).toBe('0');
 
-  it('active tab has tabindex 0 and inactive tab has tabindex -1', () => {
-    const wrapper = createWrapper({ activeTab: 'signup' });
-    const tabs = wrapper.findAll('button.auth-tab');
-    expect(tabs.at(0).attributes('tabindex')).toBe('-1');
-    expect(tabs.at(1).attributes('tabindex')).toBe('0');
+    const loginWrapper = createWrapper({ activeTab: 'login' });
+    const loginTabs = loginWrapper.findAll('button.auth-tab');
+    expect(loginTabs.at(0).attributes('tabindex')).toBe('0');
+    expect(loginTabs.at(1).attributes('tabindex')).toBe('-1');
   });
 
   // ─── GitHub / Social Buttons ─────────────────────────────────────────
@@ -192,22 +240,24 @@ describe('SignupV2.vue', () => {
 
   it('termsAndPolicies is false when neither checkbox is checked', () => {
     const wrapper = createWrapper();
-    (wrapper.vm as any).privacyPolicyAccepted = false;
-    (wrapper.vm as any).codeOfConductAccepted = false;
-    expect((wrapper.vm as any).termsAndPolicies).toBe(false);
+    wrapper.vm.privacyPolicyAccepted = false;
+    wrapper.vm.codeOfConductAccepted = false;
+    expect(wrapper.vm.termsAndPolicies).toBe(false);
   });
 
   it('termsAndPolicies is true when both checkboxes are checked', () => {
     const wrapper = createWrapper();
-    (wrapper.vm as any).privacyPolicyAccepted = true;
-    (wrapper.vm as any).codeOfConductAccepted = true;
-    expect((wrapper.vm as any).termsAndPolicies).toBe(true);
+    wrapper.vm.privacyPolicyAccepted = true;
+    wrapper.vm.codeOfConductAccepted = true;
+    expect(wrapper.vm.termsAndPolicies).toBe(true);
   });
 
   // ─── Current Year ────────────────────────────────────────────────────
 
-  it('currentYear returns the correct year', () => {
+  it('currentYear is initialized to the current year', () => {
     const wrapper = createWrapper();
-    expect((wrapper.vm as any).currentYear).toBe(new Date().getFullYear());
+    const year = new Date().getFullYear();
+    expect(wrapper.vm.currentYear).toBe(year);
+    expect(wrapper.vm.currentYear).toBe(year);
   });
 });
