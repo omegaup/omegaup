@@ -1326,6 +1326,7 @@ const translations: { [key: string]: string; } = {
   passwordResetMinWait: "You should wait a few minutes before another request.",
   passwordResetPassword: "New password",
   passwordResetPasswordConfirmation: "New password confirmation",
+  passwordResetPasswordsMatch: "Passwords match.",
   passwordResetRequestSuccess: "Instructions have been sent to your email.",
   passwordResetRequestTitle: "I forgot my password",
   passwordResetResetExpired: "The time to reset your password has expired.",
