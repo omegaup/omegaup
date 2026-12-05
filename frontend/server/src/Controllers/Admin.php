@@ -17,6 +17,7 @@
   * @psalm-type CronsDetailsPayload=array{jobs: list<CronJob>, runs: list<CronRun>, problemHealthFindings: list<ProblemHealthFinding>, recommendationModelRuns: list<RecommendationModelRun>}
   * @psalm-type OperationsDashboardPayload=array{accessLevel: string, maintenanceMode: MaintenanceModeStatus, maintenancePredefinedTemplates: list<PredefinedTemplate>}
   * @psalm-type RoleSummary=array{role_id: int, name: string, description: string, users_count: int, groups_count: int, permissions_count: int}
+  * @psalm-type RolesCatalogPayload=array{accessLevel: string, roles: list<RoleSummary>}
   * @psalm-type RolePermission=array{permission_id: int, name: string, resource_type: string, description: string}
   * @psalm-type RoleDetails=array{role: RoleSummary, permissions: list<RolePermission>}
   * @psalm-type RoleAssignment=array{name: string, acl_id: int, resource_type: string, resource_alias: null|string}
@@ -451,6 +452,32 @@ class Admin extends \OmegaUp\Controllers\Controller {
                         )->value,
                     'maintenanceMode' => self::getMaintenanceModeStatus(),
                     'maintenancePredefinedTemplates' => self::getMaintenancePredefinedTemplates(),
+                ],
+                'fullWidth' => true,
+            ],
+        ];
+    }
+
+    /**
+     * @return array{entrypoint: string, templateProperties: array{payload: RolesCatalogPayload, title: \OmegaUp\TranslationString, fullWidth: bool}}
+     */
+    public static function getRolesCatalogForTypeScript(
+        \OmegaUp\Request $r
+    ): array {
+        $r->ensureMainUserIdentity();
+        self::ensureCanConsultRoles($r->identity);
+
+        return [
+            'entrypoint' => 'admin_role_catalog',
+            'templateProperties' => [
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleAdminRoles'
+                ),
+                'payload' => [
+                    'accessLevel' => \OmegaUp\Authorization::getOperationsAccessLevel(
+                        $r->identity
+                    )->value,
+                    'roles' => \OmegaUp\DAO\Roles::getAllWithCounts(),
                 ],
                 'fullWidth' => true,
             ],
