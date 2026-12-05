@@ -104,6 +104,55 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame('open', $response['events'][0]['event']['name']);
     }
 
+    public function testContestActivityReportOnlyIncludesEventsDuringContest() {
+        $startTime = new \OmegaUp\Timestamp(\OmegaUp\Time::get() - 60 * 60);
+        $finishTime = new \OmegaUp\Timestamp(\OmegaUp\Time::get() + 60 * 60);
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => $startTime,
+                'finishTime' => $finishTime,
+            ])
+        );
+
+        ['identity' => $before] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $during] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $after] = \OmegaUp\Test\Factories\User::createUser();
+
+        // Log one access before the contest starts, one while it is running
+        // and one after it has finished (e.g. a contestant practicing).
+        $accesses = [
+            [$before, $startTime->time - 10 * 60],
+            [$during, \OmegaUp\Time::get()],
+            [$after, $finishTime->time + 10 * 60],
+        ];
+        foreach ($accesses as [$identity, $time]) {
+            \OmegaUp\DAO\ProblemsetAccessLog::create(
+                new \OmegaUp\DAO\VO\ProblemsetAccessLog([
+                    'identity_id' => $identity->identity_id,
+                    'problemset_id' => $contestData['contest']->problemset_id,
+                    'ip' => ip2long('127.0.0.1'),
+                    'time' => new \OmegaUp\Timestamp($time),
+                ])
+            );
+        }
+
+        $directorLogin = self::login($contestData['director']);
+        $response = \OmegaUp\Controllers\Contest::apiActivityReport(
+            new \OmegaUp\Request([
+                'auth_token' => $directorLogin->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+
+        // Only the access that happened during the contest is reported.
+        $this->assertCount(1, $response['events']);
+        $this->assertSame(
+            $during->username,
+            $response['events'][0]['username']
+        );
+        $this->assertSame('open', $response['events'][0]['event']['name']);
+    }
+
     public function testFutureContestIntro() {
         // Get a future public contest
         $startTime =  new \OmegaUp\Timestamp(\OmegaUp\Time::get() + 60 * 60);
