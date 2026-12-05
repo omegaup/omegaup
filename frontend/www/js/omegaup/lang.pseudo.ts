@@ -1326,6 +1326,7 @@ const translations: { [key: string]: string; } = {
   passwordResetMinWait: "(Y0u 5h0u1d wai7 a f3w minu735 b3f0r3 an07h3r r3qu357.)",
   passwordResetPassword: "(N3w pa55w0rd)",
   passwordResetPasswordConfirmation: "(N3w pa55w0rd c0nfirma7i0n)",
+  passwordResetPasswordsMatch: "(Pa55w0rd5 ma7ch.)",
   passwordResetRequestSuccess: "(In57ruc7i0n5 hav3 b33n 53n7 70 y0ur 3mai1.)",
   passwordResetRequestTitle: "(I f0rg07 my pa55w0rd)",
   passwordResetResetExpired: "(Th3 7im3 70 r3537 y0ur pa55w0rd ha5 3xpir3d.)",

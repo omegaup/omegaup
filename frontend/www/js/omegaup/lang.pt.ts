@@ -1326,6 +1326,7 @@ const translations: { [key: string]: string; } = {
   passwordResetMinWait: "Voc\u00ea deve esperar alguns minutos antes de outro pedido.",
   passwordResetPassword: "Nova sehna",
   passwordResetPasswordConfirmation: "Confirma\u00e7\u00e3o de nova senha",
+  passwordResetPasswordsMatch: "As senhas coincidem.",
   passwordResetRequestSuccess: "Instru\u00e7\u00f5es foram enviadas para o seu e-mail.",
   passwordResetRequestTitle: "Esqueci minha senha",
   passwordResetResetExpired: "O tempo para redefinir sua senha expirou.",
