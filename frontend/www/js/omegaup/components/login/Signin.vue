@@ -85,7 +85,6 @@ export default defineComponent({
   props: {
     validateRecaptcha: {
       type: Boolean,
-      required: true,
     },
     facebookUrl: {
       type: String,
@@ -120,7 +119,7 @@ export default defineComponent({
     return {
       T,
       AvailableTabs,
-      activeTab: this.initialActiveTab as AvailableTabs,
+      activeTab: this.initialActiveTab,
     };
   },
   watch: {

@@ -56,23 +56,27 @@ describe('PasswordReset', () => {
 
       expect(wrapper.text()).toContain(T.passwordResetResetTitle);
       expect(wrapper.find('input[name="password"]').exists()).toBe(true);
-      expect(
-        wrapper.find('input[name="password_confirmation"]').exists(),
-      ).toBe(true);
+      expect(wrapper.find('input[name="password_confirmation"]').exists()).toBe(
+        true,
+      );
     });
 
-    it('Should emit reset-password with the props and typed passwords', async () => {
+    it('Should emit reset-password with email, token, password and confirmation in order', async () => {
       const wrapper = mount(PasswordReset, { propsData });
 
-      await wrapper.find('input[name="password"]').setValue('newpassword');
+      await wrapper.find('input[name="password"]').setValue('new-password');
       await wrapper
         .find('input[name="password_confirmation"]')
-        .setValue('newpassword');
+        .setValue('confirmation-value');
       await wrapper.find('button.btn-primary').trigger('click');
 
-      expect(wrapper.emitted('reset-password')).toEqual([
-        ['user@omegaup.com', 'reset-token', 'newpassword', 'newpassword'],
-      ]);
+      const emitted = wrapper.emitted('reset-password') ?? [];
+      expect(emitted).toHaveLength(1);
+      const [email, resetToken, password, passwordConfirmation] = emitted[0];
+      expect(email).toBe('user@omegaup.com');
+      expect(resetToken).toBe('reset-token');
+      expect(password).toBe('new-password');
+      expect(passwordConfirmation).toBe('confirmation-value');
     });
   });
 });

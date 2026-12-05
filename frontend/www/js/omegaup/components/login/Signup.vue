@@ -316,7 +316,6 @@ export default defineComponent({
   props: {
     validateRecaptcha: {
       type: Boolean,
-      required: true,
     },
     hasVisitedSection: {
       type: Boolean,

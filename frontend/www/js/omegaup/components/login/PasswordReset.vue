@@ -74,11 +74,11 @@ export default defineComponent({
   props: {
     email: {
       type: String,
-      required: true,
+      default: undefined,
     },
     resetToken: {
       type: String,
-      required: true,
+      default: undefined,
     },
   },
   data() {
