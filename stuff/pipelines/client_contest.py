@@ -51,6 +51,7 @@ def main() -> None:
                 dbconn=dbconn.conn,
                 for_testing=args.test
             )
+            rabbitmq_connection.initialize_dlq_topology(channel)
             rabbitmq_client.receive_messages(queue='contest',
                                              exchange='certificates',
                                              routing_key='ContestQueue',
