@@ -4,4 +4,18 @@
   .multiselect__option--highlight::after {
     background: $omegaup-primary--darker;
   }
+
+  .multiselect__tag-icon::after {
+    color: #fff;
+  }
+
+  .multiselect__tag-icon:hover,
+  .multiselect__tag-icon:focus {
+    background: $omegaup-primary--darker;
+  }
+
+  .multiselect__tag-icon:hover::after,
+  .multiselect__tag-icon:focus::after {
+    color: #fff;
+  }
 }

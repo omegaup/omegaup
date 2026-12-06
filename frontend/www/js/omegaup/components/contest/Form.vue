@@ -340,6 +340,9 @@
                       :value="languages"
                       :options="Object.keys(allLanguages)"
                       :multiple="true"
+                      :select-label="T.multiselectSelectLabel"
+                      :selected-label="T.multiselectSelectedLabel"
+                      :deselect-label="T.multiselectDeselectLabel"
                       :placeholder="T.contestNewFormLanguages"
                       :close-on-select="false"
                       :allow-empty="true"
@@ -1707,6 +1710,7 @@ export default class Form extends Vue {
   border-color: var(--secondary) !important;
   z-index: 0;
 }
+
 .btn-group .btn:hover {
   z-index: 0;
 }
