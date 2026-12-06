@@ -142,8 +142,11 @@ class Identity extends \OmegaUp\Controllers\Controller {
                 new \OmegaUp\DAO\VO\GroupsIdentities([
                     'group_id' => intval($group->group_id),
                     'identity_id' => $identity->identity_id,
-                    'is_origin' => true,
                 ])
+            );
+            \OmegaUp\DAO\IdentitiesOrigins::recordGroupOrigin(
+                intval($identity->identity_id),
+                intval($group->group_id)
             );
 
             // Create IdentitySchool
@@ -574,6 +577,15 @@ class Identity extends \OmegaUp\Controllers\Controller {
                         );
                         if (is_null($preexistingIdentity)) {
                             \OmegaUp\DAO\Identities::create($newIdentity);
+                            if (
+                                !is_null($newIdentity->identity_id)
+                                && !is_null($teamGroup->team_group_id)
+                            ) {
+                                \OmegaUp\DAO\IdentitiesOrigins::recordTeamGroupOrigin(
+                                    $newIdentity->identity_id,
+                                    $teamGroup->team_group_id
+                                );
+                            }
                         } else {
                             $preexistingIdentity->password = $newIdentity->password;
 
@@ -583,24 +595,16 @@ class Identity extends \OmegaUp\Controllers\Controller {
                             $newIdentity = $preexistingIdentity;
                         }
                     }
-                    $selfGeneratedUsernames = [];
-                    $externalUsernames = [];
-                    foreach ($teamIdentity['identityUsernames'] as $user) {
-                        if (isset($user['password'])) {
-                            $selfGeneratedUsernames[] = $user['username'];
-                        } else {
-                            $externalUsernames[] = $user['username'];
-                        }
-                    }
                     \OmegaUp\DAO\TeamUsers::createTeamUsersBulk(
                         $team->team_id,
-                        $selfGeneratedUsernames,
-                        isOrigin: true
-                    );
-                    \OmegaUp\DAO\TeamUsers::createTeamUsersBulk(
-                        $team->team_id,
-                        $externalUsernames,
-                        isOrigin: false
+                        array_map(
+                            /**
+                             * @param array{password?: string, username: string} $user
+                             * @return string
+                             */
+                            fn ($user) => $user['username'],
+                            $teamIdentity['identityUsernames']
+                        )
                     );
                 }
 
@@ -921,41 +925,25 @@ class Identity extends \OmegaUp\Controllers\Controller {
         );
         if (is_null($preexistingIdentity)) {
             \OmegaUp\DAO\Identities::create($identity);
+            if (
+                !is_null($identity->identity_id)
+                && !is_null($group->group_id)
+            ) {
+                \OmegaUp\DAO\IdentitiesOrigins::recordGroupOrigin(
+                    $identity->identity_id,
+                    $group->group_id
+                );
+            }
         } else {
             $identity->identity_id = $preexistingIdentity->identity_id;
             $identity->user_id = $preexistingIdentity->user_id;
         }
-        if (is_null($group->group_id) || is_null($identity->identity_id)) {
-            throw new \OmegaUp\Exceptions\NotFoundException(
-                'userNotExist'
-            );
-        }
-        $existingGroupIdentity = \OmegaUp\DAO\GroupsIdentities::getByPK(
-            $group->group_id,
-            $identity->identity_id
+        \OmegaUp\DAO\GroupsIdentities::replace(
+            new \OmegaUp\DAO\VO\GroupsIdentities([
+                'group_id' => intval($group->group_id),
+                'identity_id' => $identity->identity_id,
+            ])
         );
-        if (is_null($existingGroupIdentity)) {
-            $isOrigin = is_null($identity->user_id)
-                && !\OmegaUp\DAO\GroupsIdentities::hasOriginGroup(
-                    $identity->identity_id
-                );
-            \OmegaUp\DAO\GroupsIdentities::create(
-                new \OmegaUp\DAO\VO\GroupsIdentities([
-                    'group_id' => $group->group_id,
-                    'identity_id' => $identity->identity_id,
-                    'is_origin' => $isOrigin,
-                ])
-            );
-        } elseif (
-            !$existingGroupIdentity->is_origin
-            && is_null($identity->user_id)
-            && !\OmegaUp\DAO\GroupsIdentities::hasOriginGroup(
-                $identity->identity_id
-            )
-        ) {
-            $existingGroupIdentity->is_origin = true;
-            \OmegaUp\DAO\GroupsIdentities::update($existingGroupIdentity);
-        }
     }
 
     /**
@@ -1003,6 +991,15 @@ class Identity extends \OmegaUp\Controllers\Controller {
         );
         if (is_null($preexistingIdentity)) {
             \OmegaUp\DAO\Identities::create($identity);
+            if (
+                !is_null($identity->identity_id)
+                && !is_null($teamGroup->team_group_id)
+            ) {
+                \OmegaUp\DAO\IdentitiesOrigins::recordTeamGroupOrigin(
+                    $identity->identity_id,
+                    $teamGroup->team_group_id
+                );
+            }
         } else {
             $identity->identity_id = $preexistingIdentity->identity_id;
         }
@@ -1307,7 +1304,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
         if (
             !is_null($group)
             && !is_null($group->group_id)
-            && \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+            && \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                 $identity->identity_id,
                 $group->group_id
             )
@@ -1315,6 +1312,14 @@ class Identity extends \OmegaUp\Controllers\Controller {
             return true;
         }
         if (is_null($teamGroup) || is_null($teamGroup->team_group_id)) {
+            return false;
+        }
+        if (
+            !\OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInTeamGroup(
+                $identity->identity_id,
+                $teamGroup->team_group_id
+            )
+        ) {
             return false;
         }
         if (
@@ -1327,11 +1332,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
         ) {
             return true;
         }
-        return $allowTeamUsers
-            && \OmegaUp\DAO\TeamUsers::isOriginIdentityInTeamGroup(
-                $identity->identity_id,
-                $teamGroup->team_group_id
-            );
+        return $allowTeamUsers;
     }
 
     public static function validateIdentity(

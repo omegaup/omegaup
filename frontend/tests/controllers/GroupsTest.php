@@ -903,7 +903,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
-    public function testGetMemberIdentitiesPrivacyUsesIsOriginFlag(): void {
+    public function testGetMemberIdentitiesPrivacyUsesIdentitiesOrigins(): void {
         [
             'identity' => $creatorIdentity,
         ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
@@ -972,5 +972,23 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNull($secondaryByUsername[$identityUsername]['school']);
         $this->assertNull($secondaryByUsername[$identityUsername]['country']);
         $this->assertNull($secondaryByUsername[$identityUsername]['state']);
+
+        // Unset origin (e.g. ambiguous historical identity) masks private fields
+        // even inside the matching-prefix group.
+        $createdIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
+            $identityUsername
+        );
+        \OmegaUp\DAO\IdentitiesOrigins::delete(
+            new \OmegaUp\DAO\VO\IdentitiesOrigins([
+                'identity_id' => $createdIdentity->identity_id,
+            ])
+        );
+        $unsetOriginMembers = \OmegaUp\Controllers\Group::apiMembers(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'group_alias' => $originGroup['group']->alias,
+        ]))['identities'];
+        $unsetByUsername = array_column($unsetOriginMembers, null, 'username');
+        $this->assertNull($unsetByUsername[$identityUsername]['gender']);
+        $this->assertNull($unsetByUsername[$identityUsername]['school']);
     }
 }

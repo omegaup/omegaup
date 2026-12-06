@@ -28,11 +28,13 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
                 sc.name as school,
                 sc.school_id as school_id,
                 IFNULL(ur.classname, "user-rank-unranked") AS classname,
-                gi.is_origin
+                COALESCE(io.origin_group_id = gi.group_id, 0) AS is_origin
             FROM
                 Groups_Identities gi
             INNER JOIN
                 Identities i ON i.identity_id = gi.identity_id
+            LEFT JOIN
+                Identities_Origins io ON io.identity_id = gi.identity_id
             LEFT JOIN
                 User_Rank ur ON ur.user_id = i.user_id
             LEFT JOIN
@@ -130,7 +132,7 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
                 group_id = ?;';
 
         $groupsIdentities = [];
-        /** @var array{accept_teacher: bool|null, group_id: int, identity_id: int, is_invited: bool, is_origin: bool, privacystatement_consent_id: int|null, share_user_information: bool|null} $row */
+        /** @var array{accept_teacher: bool|null, group_id: int, identity_id: int, is_invited: bool, privacystatement_consent_id: int|null, share_user_information: bool|null} $row */
         foreach (
             \OmegaUp\MySQLConnection::getInstance()->GetAll(
                 $sql,
@@ -194,54 +196,5 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params);
         return $count > 0;
-    }
-
-    /**
-     * Returns whether $identityId was originally created inside $groupId.
-     */
-    public static function isOriginIdentityInGroup(
-        int $identityId,
-        int $groupId
-    ): bool {
-        $groupIdentity = self::getByPK($groupId, $identityId);
-        return !is_null($groupIdentity) && $groupIdentity->is_origin;
-    }
-
-    /**
-     * Returns whether $identityId already has an origin group recorded.
-     */
-    public static function hasOriginGroup(int $identityId): bool {
-        $sql = '
-            SELECT
-                COUNT(*)
-            FROM
-                Groups_Identities
-            WHERE
-                identity_id = ?
-                AND is_origin = 1;';
-        /** @var int */
-        $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
-            $sql,
-            [$identityId]
-        );
-        return $count > 0;
-    }
-
-    /**
-     * Saves a Groups_Identities row while never clearing an existing is_origin flag.
-     */
-    public static function upsertPreservingOrigin(
-        \OmegaUp\DAO\VO\GroupsIdentities $groupIdentity
-    ): void {
-        $existing = self::getByPK(
-            $groupIdentity->group_id,
-            $groupIdentity->identity_id
-        );
-        if (is_null($existing)) {
-            self::create($groupIdentity);
-            return;
-        }
-        $groupIdentity->is_origin = $existing->is_origin || $groupIdentity->is_origin;
-        self::update($groupIdentity);
     }
 }

@@ -715,7 +715,7 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         }
 
         // Decouple username from the origin alias to prove origin tracking relies
-        // on Groups_Identities.is_origin rather than the username prefix.
+        // on Identities_Origins rather than the username prefix.
         $nonMatchingUsername = "{$secondaryGroup['group']->alias}:custom_alias";
         $identity->username = $nonMatchingUsername;
         \OmegaUp\DAO\Identities::update($identity);
@@ -767,6 +767,52 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
                 $restoredUsername
             )->identity_id
         );
+
+        // Removing and re-adding the group membership does not lose origin.
+        \OmegaUp\Controllers\Group::apiRemoveUser(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'group_alias' => $originGroup['group']->alias,
+            'usernameOrEmail' => $restoredUsername,
+        ]));
+        $this->assertTrue(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
+                intval($identity->identity_id),
+                intval($originGroup['group']->group_id)
+            )
+        );
+        \OmegaUp\Controllers\Group::apiAddUser(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'group_alias' => $originGroup['group']->alias,
+            'usernameOrEmail' => $restoredUsername,
+        ]));
+        $postReaddPassword = \OmegaUp\Test\Utils::createRandomString();
+        \OmegaUp\Controllers\Identity::apiChangePassword(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'group_alias' => $originGroup['group']->alias,
+            'username' => $restoredUsername,
+            'password' => $postReaddPassword,
+        ]));
+
+        // Unset origins (for example ambiguous historical identities) confer no
+        // group-admin management permissions even if the username matches.
+        \OmegaUp\DAO\IdentitiesOrigins::delete(
+            new \OmegaUp\DAO\VO\IdentitiesOrigins([
+                'identity_id' => $identity->identity_id,
+            ])
+        );
+        try {
+            \OmegaUp\Controllers\Identity::apiChangePassword(new \OmegaUp\Request([
+                'auth_token' => $creatorLogin->auth_token,
+                'group_alias' => $originGroup['group']->alias,
+                'username' => $restoredUsername,
+                'password' => \OmegaUp\Test\Utils::createRandomString(),
+            ]));
+            $this->fail(
+                'Unset origin must not allow password change'
+            );
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            $this->assertSame('userNotAllowed', $e->getMessage());
+        }
     }
 
     public function testAssociatedIdentityRetainsOriginButCannotBeManagedByCreator(): void {
@@ -805,7 +851,7 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         // Origin record persists after user association, while creator password
         // changes remain forbidden because user_id is now populated.
         $this->assertTrue(
-            \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                 intval($identity->identity_id),
                 intval($group['group']->group_id)
             )

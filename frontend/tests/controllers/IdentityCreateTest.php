@@ -985,7 +985,7 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
         );
     }
 
-    public function testOriginGroupFlagOnCreateBulkAndExternalAdd(): void {
+    public function testOriginGroupRecordOnCreateBulkAndExternalAdd(): void {
         [
             'identity' => $creatorIdentity,
         ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
@@ -1015,61 +1015,58 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $singleIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
             $singleUsername
         );
-        $originRow = \OmegaUp\DAO\GroupsIdentities::getByPK(
-            $originGroup['group']->group_id,
+        $originRecord = \OmegaUp\DAO\IdentitiesOrigins::getByPK(
             $singleIdentity->identity_id
         );
-        if (is_null($originRow)) {
-            $this->fail('Expected origin group membership row to exist');
+        if (is_null($originRecord)) {
+            $this->fail('Expected identity origin record to exist');
         }
-        $this->assertTrue($originRow->is_origin);
+        $this->assertSame(
+            intval($originGroup['group']->group_id),
+            $originRecord->origin_group_id
+        );
+        $this->assertNull($originRecord->origin_team_group_id);
         $this->assertTrue(
-            \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                 intval($singleIdentity->identity_id),
                 intval($originGroup['group']->group_id)
             )
         );
 
-        // Adding the same identity to another group sets is_origin = false there
-        // while keeping is_origin = true in its origin group.
+        // Adding the same identity to another group preserves its original
+        // origin group and does not grant origin ownership to the secondary group.
         \OmegaUp\Controllers\Group::apiAddUser(new \OmegaUp\Request([
             'auth_token' => $creatorLogin->auth_token,
             'group_alias' => $otherGroup['group']->alias,
             'usernameOrEmail' => $singleUsername,
         ]));
-        $otherRow = \OmegaUp\DAO\GroupsIdentities::getByPK(
-            $otherGroup['group']->group_id,
-            $singleIdentity->identity_id
+        $this->assertFalse(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
+                intval($singleIdentity->identity_id),
+                intval($otherGroup['group']->group_id)
+            )
         );
-        if (is_null($otherRow)) {
-            $this->fail('Expected secondary group membership row to exist');
-        }
-        $this->assertFalse($otherRow->is_origin);
         $this->assertTrue(
-            \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                 intval($singleIdentity->identity_id),
                 intval($originGroup['group']->group_id)
             )
         );
 
-        // Adding an external user to the group sets is_origin = false.
+        // Adding an external user to the group creates no origin record.
         ['identity' => $externalIdentity] = \OmegaUp\Test\Factories\User::createUser();
         \OmegaUp\Controllers\Group::apiAddUser(new \OmegaUp\Request([
             'auth_token' => $creatorLogin->auth_token,
             'group_alias' => $originGroup['group']->alias,
             'usernameOrEmail' => $externalIdentity->username,
         ]));
-        $externalRow = \OmegaUp\DAO\GroupsIdentities::getByPK(
-            $originGroup['group']->group_id,
-            $externalIdentity->identity_id
+        $this->assertNull(
+            \OmegaUp\DAO\IdentitiesOrigins::getByPK(
+                $externalIdentity->identity_id
+            )
         );
-        if (is_null($externalRow)) {
-            $this->fail('Expected external user membership row to exist');
-        }
-        $this->assertFalse($externalRow->is_origin);
 
-        // Bulk creating identities sets is_origin = true and re-uploading
-        // preserves it.
+        // Bulk creating identities records origin and re-uploading preserves it.
         $bulkGroup = \OmegaUp\Test\Factories\Groups::createGroup(
             $creatorIdentity,
             login: $creatorLogin
@@ -1082,7 +1079,7 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNotEmpty($bulkIdentities);
         foreach ($bulkIdentities as $bulkIdentity) {
             $this->assertTrue(
-                \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+                \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                     intval($bulkIdentity->identity_id),
                     intval($bulkGroup['group']->group_id)
                 )
@@ -1102,7 +1099,7 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
                 strval($bulkIdentity->username)
             );
             $this->assertTrue(
-                \OmegaUp\DAO\GroupsIdentities::isOriginIdentityInGroup(
+                \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
                     intval($reloadedIdentity->identity_id),
                     intval($bulkGroup['group']->group_id)
                 )
@@ -1110,7 +1107,7 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
-    public function testCourseAddStudentPreservesOriginGroupFlag(): void {
+    public function testCourseAddStudentPreservesOriginGroup(): void {
         [
             'identity' => $creatorIdentity,
         ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
@@ -1162,7 +1159,12 @@ class IdentityCreateTest extends \OmegaUp\Test\ControllerTestCase {
         if (is_null($row)) {
             $this->fail('Expected course group identity row to exist');
         }
-        $this->assertTrue($row->is_origin);
+        $this->assertTrue(
+            \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
+                intval($identity->identity_id),
+                intval($courseGroup->group_id)
+            )
+        );
         $this->assertTrue($row->share_user_information);
     }
 }

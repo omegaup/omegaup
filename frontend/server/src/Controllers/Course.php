@@ -2586,9 +2586,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                     );
                 }
             }
-            \OmegaUp\DAO\GroupsIdentities::upsertPreservingOrigin(
-                $groupIdentity
-            );
+            \OmegaUp\DAO\GroupsIdentities::replace($groupIdentity);
 
             if (
                 $course->admission_mode === self::ADMISSION_MODE_REGISTRATION
@@ -6220,7 +6218,9 @@ class Course extends \OmegaUp\Controllers\Controller {
                     $r->user
                 );
             }
-        } catch (\Exception $e) {
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Throwable $e) {
             // Operation failed in the data layer, rollback transaction
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;

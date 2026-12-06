@@ -22,7 +22,6 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
         'privacystatement_consent_id' => true,
         'accept_teacher' => true,
         'is_invited' => true,
-        'is_origin' => true,
     ];
 
     public function __construct(?array $data = null) {
@@ -63,11 +62,6 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
         if (isset($data['is_invited'])) {
             $this->is_invited = boolval(
                 $data['is_invited']
-            );
-        }
-        if (isset($data['is_origin'])) {
-            $this->is_origin = boolval(
-                $data['is_origin']
             );
         }
     }
@@ -115,11 +109,4 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
      * @var bool
      */
     public $is_invited = false;
-
-    /**
-     * Indica si la identidad fue creada originalmente en este grupo
-     *
-     * @var bool
-     */
-    public $is_origin = false;
 }
