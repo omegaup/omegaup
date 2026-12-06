@@ -465,17 +465,21 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
     }
 
     /**
-     * Calculates the current consecutive day streak of accepted submissions for an identity.
-     * Day boundary is server time (00:00-23:59).
+     * Calculates the current consecutive day streak of accepted submissions
+     * for an identity. Day boundary is UTC (00:00-23:59 UTC).
      */
     final public static function getCurrentStreak(int $identityId): int {
-        $today = date('Y-m-d', \OmegaUp\Time::get());
-        $yesterday = date('Y-m-d', \OmegaUp\Time::get() - 86400);
+        $now = \OmegaUp\Time::get();
+        $today = gmdate('Y-m-d', $now);
+        $yesterday = gmdate('Y-m-d', $now - 86400);
 
         $sql = '
             WITH DailySubmissions AS (
                 SELECT DISTINCT
-                    DATE(s.time) AS submission_date
+                    DATE(COALESCE(
+                        CONVERT_TZ(s.time, @@session.time_zone, "+00:00"),
+                        s.time
+                    )) AS submission_date
                 FROM
                     Submissions AS s
                 WHERE
@@ -522,7 +526,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         /** @var array{last_date: string, streak_length: int}|null $row */
         $row = \OmegaUp\MySQLConnection::getInstance()->GetRow(
             $sql,
-            [$identityId, \OmegaUp\Time::get()]
+            [$identityId, $now]
         );
         if (empty($row) || !isset($row['last_date'])) {
             return 0;

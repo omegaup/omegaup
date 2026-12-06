@@ -549,6 +549,15 @@ class InProcessCacheAdapter extends CacheAdapter {
     /** @var array<string, int> */
     private $expires = [];
 
+    private function evictIfExpired(string $key): void {
+        if (
+            array_key_exists($key, $this->expires) &&
+            \OmegaUp\Time::get() >= $this->expires[$key]
+        ) {
+            unset($this->cache[$key], $this->expires[$key]);
+        }
+    }
+
     /**
      * @psalm-template T
      * @param string $key
@@ -557,12 +566,7 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return T
      */
     public function entry(string $key, $defaultVar, int $ttl = 0) {
-        if (
-            array_key_exists($key, $this->expires) &&
-            \OmegaUp\Time::get() >= $this->expires[$key]
-        ) {
-            unset($this->cache[$key], $this->expires[$key]);
-        }
+        $this->evictIfExpired($key);
         if (!array_key_exists($key, $this->cache)) {
             $this->cache[$key] = $defaultVar;
             if ($ttl > 0) {
@@ -580,12 +584,7 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return bool
      */
     public function add(string $key, $var, int $ttl = 0): bool {
-        if (
-            array_key_exists($key, $this->expires) &&
-            \OmegaUp\Time::get() >= $this->expires[$key]
-        ) {
-            unset($this->cache[$key], $this->expires[$key]);
-        }
+        $this->evictIfExpired($key);
         if (array_key_exists($key, $this->cache)) {
             return false;
         }
@@ -597,12 +596,7 @@ class InProcessCacheAdapter extends CacheAdapter {
     }
 
     public function cas(string $key, int $old, int $new): bool {
-        if (
-            array_key_exists($key, $this->expires) &&
-            \OmegaUp\Time::get() >= $this->expires[$key]
-        ) {
-            unset($this->cache[$key], $this->expires[$key]);
-        }
+        $this->evictIfExpired($key);
         if (
             !array_key_exists($key, $this->cache) ||
             $this->cache[$key] !== $old
@@ -619,6 +613,7 @@ class InProcessCacheAdapter extends CacheAdapter {
     }
 
     public function delete(string $key): bool {
+        $this->evictIfExpired($key);
         unset($this->expires[$key]);
         if (!array_key_exists($key, $this->cache)) {
             return false;
@@ -632,14 +627,8 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return mixed
      */
     public function fetch(string $key) {
+        $this->evictIfExpired($key);
         if (!array_key_exists($key, $this->cache)) {
-            return false;
-        }
-        if (
-            array_key_exists($key, $this->expires) &&
-            \OmegaUp\Time::get() >= $this->expires[$key]
-        ) {
-            unset($this->cache[$key], $this->expires[$key]);
             return false;
         }
         return $this->cache[$key];
@@ -668,12 +657,7 @@ class InProcessCacheAdapter extends CacheAdapter {
      * @return int The new value after incrementing
      */
     public function incWithTTL(string $key, int $ttl): int {
-        if (
-            array_key_exists($key, $this->expires) &&
-            \OmegaUp\Time::get() >= $this->expires[$key]
-        ) {
-            unset($this->cache[$key], $this->expires[$key]);
-        }
+        $this->evictIfExpired($key);
         if (!array_key_exists($key, $this->cache)) {
             $this->cache[$key] = 0;
             if ($ttl > 0) {

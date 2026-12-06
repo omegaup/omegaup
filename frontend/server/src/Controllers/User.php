@@ -1573,10 +1573,15 @@ class User extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\VO\Identities $identity
     ): int {
         $now = \OmegaUp\Time::get();
-        $tomorrowMidnight = strtotime('tomorrow 00:00:00', $now);
-        $ttl = ($tomorrowMidnight !== false && $tomorrowMidnight > $now)
-            ? max(1, $tomorrowMidnight - $now)
-            : max(1, 86400 - ($now % 86400));
+        $nextUtcMidnight = (new \DateTimeImmutable(
+            'now',
+            new \DateTimeZone('UTC')
+        ))
+            ->setTimestamp($now)
+            ->setTime(0, 0, 0)
+            ->add(new \DateInterval('P1D'))
+            ->getTimestamp();
+        $ttl = max(1, $nextUtcMidnight - $now);
 
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::USER_CURRENT_STREAK,
