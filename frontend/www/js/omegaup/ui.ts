@@ -319,7 +319,8 @@ export function rankingUsername(
     !!rank.name &&
     rank.name != rank.username
   ) {
-    username += ` (${escapeString(rank.name)})`;
+    const name = escapeString(rank.name);
+    username = username.length == 0 ? name : `${username} (${name})`;
   }
   if (username.length == 0) {
     // In case we can't use name or don't have it available, fall back to
