@@ -113,17 +113,26 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
                 'finishTime' => $finishTime,
             ])
         );
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
 
-        ['identity' => $before] = \OmegaUp\Test\Factories\User::createUser();
-        ['identity' => $during] = \OmegaUp\Test\Factories\User::createUser();
-        ['identity' => $after] = \OmegaUp\Test\Factories\User::createUser();
+        $timeBefore = $startTime->time - 10 * 60;
+        $timeDuring = \OmegaUp\Time::get();
+        $timeAfter = $finishTime->time + 10 * 60;
 
-        // Log one access before the contest starts, one while it is running
-        // and one after it has finished (e.g. a contestant practicing).
+        // Access events: log one access before the contest starts, one while
+        // it is running and one after it has finished (e.g. a contestant
+        // practicing).
+        ['identity' => $openBefore] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $openDuring] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $openAfter] = \OmegaUp\Test\Factories\User::createUser();
         $accesses = [
-            [$before, $startTime->time - 10 * 60],
-            [$during, \OmegaUp\Time::get()],
-            [$after, $finishTime->time + 10 * 60],
+            [$openBefore, $timeBefore],
+            [$openDuring, $timeDuring],
+            [$openAfter, $timeAfter],
         ];
         foreach ($accesses as [$identity, $time]) {
             \OmegaUp\DAO\ProblemsetAccessLog::create(
@@ -136,6 +145,35 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
             );
         }
 
+        // Submission events: each contestant submits while the contest is
+        // running, then the submission log time is moved before the start
+        // and after the end for two of them.
+        ['identity' => $submitBefore] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $submitDuring] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $submitAfter] = \OmegaUp\Test\Factories\User::createUser();
+        $submissions = [
+            [$submitBefore, $timeBefore],
+            [$submitDuring, $timeDuring],
+            [$submitAfter, $timeAfter],
+        ];
+        foreach ($submissions as [$identity, $time]) {
+            $runData = \OmegaUp\Test\Factories\Run::createRun(
+                $problemData,
+                $contestData,
+                $identity
+            );
+            $submission = \OmegaUp\DAO\Submissions::getByGuid(
+                $runData['response']['guid']
+            );
+            $this->assertNotNull($submission);
+            $log = \OmegaUp\DAO\SubmissionLog::getByPK(
+                intval($submission->submission_id)
+            );
+            $this->assertNotNull($log);
+            $log->time = new \OmegaUp\Timestamp($time);
+            \OmegaUp\DAO\SubmissionLog::update($log);
+        }
+
         $directorLogin = self::login($contestData['director']);
         $response = \OmegaUp\Controllers\Contest::apiActivityReport(
             new \OmegaUp\Request([
@@ -144,13 +182,23 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
             ])
         );
 
+        $openUsernames = [];
+        $submitUsernames = [];
+        foreach ($response['events'] as $event) {
+            if ($event['event']['name'] === 'open') {
+                $openUsernames[] = $event['username'];
+            } elseif ($event['event']['name'] === 'submit') {
+                $submitUsernames[] = $event['username'];
+            }
+        }
+
         // Only the access that happened during the contest is reported.
-        $this->assertCount(1, $response['events']);
-        $this->assertSame(
-            $during->username,
-            $response['events'][0]['username']
-        );
-        $this->assertSame('open', $response['events'][0]['event']['name']);
+        $this->assertContains($openDuring->username, $openUsernames);
+        $this->assertNotContains($openBefore->username, $openUsernames);
+        $this->assertNotContains($openAfter->username, $openUsernames);
+
+        // Only the submission that happened during the contest is reported.
+        $this->assertSame([$submitDuring->username], $submitUsernames);
     }
 
     public function testFutureContestIntro() {
