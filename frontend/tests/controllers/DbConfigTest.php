@@ -32,7 +32,7 @@ class DbConfigTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNotNull($user->main_email_id);
         $db = \OmegaUp\MySQLConnection::getInstance();
 
-        /** @var array{verified: int|string, verification_id: ?string, verification_expires_at: ?string}|null */
+        /** @var array{verification_expires_at: \OmegaUp\Timestamp|null, verification_id: null|string, verified: bool}|null */
         $row = $db->GetRow(
             'SELECT `verified`, `verification_id`, `verification_expires_at`
             FROM `Emails` WHERE `email_id` = ?',
