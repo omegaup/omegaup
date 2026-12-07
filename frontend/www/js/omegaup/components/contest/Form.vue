@@ -501,7 +501,7 @@
                 </div>
                 <div class="form-group col-md-6">
                   <label>
-                    {{ T.contestNewFormScoreboardTimePercent }}
+                    {{ T.contestNewFormScoreboardFreezeMinutes }}
                     <span
                       class="required-asterisk"
                       :class="{
@@ -512,15 +512,15 @@
                       >*</span
                     >
                     <font-awesome-icon
-                      :title="T.contestNewFormScoreboardTimePercentDesc"
+                      :title="T.contestNewFormScoreboardFreezeMinutesDesc"
                       icon="info-circle"
                       class="ml-1 text-muted"
                     />
                   </label>
                   <input
-                    v-model.number="scoreboard"
-                    data-score-board-visible-time
-                    class="form-control scoreboard-time-percent"
+                    v-model.number="scoreboardFreezeMinutes"
+                    data-score-board-freeze-minutes
+                    class="form-control scoreboard-freeze-minutes"
                     :class="{
                       'is-invalid':
                         invalidParameterName === FieldName.Scoreboard ||
@@ -529,7 +529,7 @@
                     name="scoreboard"
                     type="number"
                     min="0"
-                    max="100"
+                    :max="contestDurationMinutes"
                     required
                     :disabled="isSubmitting"
                     @blur="validateField(FieldName.Scoreboard)"
@@ -542,7 +542,7 @@
                     {{ localErrors[FieldName.Scoreboard] }}
                   </div>
                   <small class="form-text text-muted">{{
-                    T.contestNewFormScoreboardPercentRange
+                    T.contestNewFormScoreboardFreezeMinutesRange
                   }}</small>
                 </div>
               </div>
@@ -1197,6 +1197,18 @@ export default class Form extends Vue {
   pointsDecayFactor = this.initialPointsDecayFactor;
   requestsUserInformation = this.initialRequestsUserInformation;
   scoreboard = this.initialScoreboard;
+  scoreboardFreezeMinutes = (() => {
+    const start = this.initialStartTime;
+    const finish = this.initialFinishTime;
+    const durationMinutes =
+      start && finish
+        ? Math.max(0, (finish.getTime() - start.getTime()) / 60000)
+        : 0;
+    if (durationMinutes <= 0) {
+      return 0;
+    }
+    return Math.round((1 - this.initialScoreboard / 100) * durationMinutes);
+  })();
   showScoreboardAfter = this.initialShowScoreboardAfter;
   currentScoreMode = this.scoreMode;
   startTime = this.initialStartTime;
@@ -1394,7 +1406,12 @@ export default class Form extends Vue {
         }
         break;
       case FieldName.Scoreboard:
-        if (this.scoreboard < 0 || this.scoreboard > 100) {
+        if (
+          typeof this.scoreboardFreezeMinutes !== 'number' ||
+          Number.isNaN(this.scoreboardFreezeMinutes) ||
+          this.scoreboardFreezeMinutes < 0 ||
+          this.scoreboardFreezeMinutes > this.contestDurationMinutes
+        ) {
           this.localErrors[fieldName] = T.contestNewFormScoreboardInvalid;
           return false;
         }
@@ -1509,6 +1526,11 @@ export default class Form extends Vue {
     this.windowLengthEnabled = preset.windowLengthEnabled;
     this.windowLength = preset.windowLength;
     this.scoreboard = preset.scoreboard;
+    const durationMinutes = this.contestDurationMinutes;
+    this.scoreboardFreezeMinutes =
+      durationMinutes > 0
+        ? Math.round((1 - preset.scoreboard / 100) * durationMinutes)
+        : 0;
     this.pointsDecayFactor = preset.pointsDecayFactor;
     this.submissionsGap = preset.submissionsGap;
     this.feedback = preset.feedback;
@@ -1560,7 +1582,7 @@ export default class Form extends Vue {
       languages: this.languages,
       feedback: this.feedback,
       penalty: this.penalty,
-      scoreboard: this.scoreboard,
+      scoreboard: this.scoreboardPercent,
       penalty_type: this.penaltyType,
       default_show_all_contestants_in_scoreboard: this
         .defaultShowAllContestantsInScoreboard,
@@ -1593,6 +1615,26 @@ export default class Form extends Vue {
       return;
     }
     this.$emit('create-contest', request);
+  }
+
+  get contestDurationMinutes(): number {
+    const start = this.startTime;
+    const finish = this.finishTime;
+    if (!start || !finish) {
+      return 0;
+    }
+    return Math.max(0, (finish.getTime() - start.getTime()) / 60000);
+  }
+
+  get scoreboardPercent(): number {
+    const durationMinutes = this.contestDurationMinutes;
+    if (durationMinutes <= 0) {
+      return this.scoreboard;
+    }
+    const percent = Math.round(
+      (1 - this.scoreboardFreezeMinutes / durationMinutes) * 100,
+    );
+    return Math.min(100, Math.max(0, percent));
   }
 
   get minDateTimeForContest(): null | Date {
