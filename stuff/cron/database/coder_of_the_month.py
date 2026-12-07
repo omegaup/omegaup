@@ -181,11 +181,12 @@ def get_cotm_eligible_users(
     with `User::apiAssociateIdentity`), so the accepted runs of all of them
     count for the user, who appears once with their main identity. Identities
     that are not linked to a user are not eligible. The `female` category
-    looks at the gender of the identity that solved the problems.
+    looks at the gender of the user's main identity, so it does not depend
+    on which identity solved the problems.
     '''
 
     if category == 'female':
-        gender_clause = " AND i.gender = 'female'"
+        gender_clause = " AND mi.gender = 'female'"
     else:
         gender_clause = ""
 

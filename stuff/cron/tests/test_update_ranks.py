@@ -899,8 +899,10 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
         '''Run the query and return `(user_id, identity_id, username)`.
 
         User 10 has the main identity 1 (`alice`, female) and the associated
-        identity 2 (`school-2026:alice`), user 20 has identity 3 (`bob`) and
-        identity 4 (`unlinked`) belongs to no user. Each identity in
+        identity 2 (`school-2026:alice`, no gender), user 20 has the main
+        identity 3 (`bob`, male) and the associated identity 5
+        (`school-2026:bob`, female), and identity 4 (`unlinked`) belongs to no
+        user. Each identity in
         `submitting_identities` has an accepted run in June, in that order.
         '''
         conn = sqlite_cursor.connect(*_ELIGIBLE_USERS_SCHEMA)
@@ -911,6 +913,7 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
                 (2, 10, 'school-2026:alice', None, None),
                 (3, 20, 'bob', 'MX', 'male'),
                 (4, None, 'unlinked', 'MX', 'female'),
+                (5, 20, 'school-2026:bob', None, 'female'),
             ])
         conn.executemany('INSERT INTO Users VALUES (?, ?);',
                          [(10, 1), (20, 3)])
@@ -963,11 +966,15 @@ class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
             self._eligible([3, 2, 1], []),
             [(20, 3, 'bob'), (10, 1, 'alice')])
 
-    def test_female_category_uses_the_solving_identity_gender(self) -> None:
-        '''The category looks at the identity that solved the problems.'''
-        self.assertEqual(self._eligible([2, 3], [], 'female'), [])
+    def test_female_category_uses_the_main_identity_gender(self) -> None:
+        '''The category looks at the gender of the user's main identity,
+        whichever identity solved the problems.
+        '''
         self.assertEqual(
-            self._eligible([1, 3], [], 'female'), [(10, 1, 'alice')])
+            self._eligible([2, 3], [], 'female'), [(10, 1, 'alice')])
+        self.assertEqual(self._eligible([5], [], 'female'), [])
+        self.assertEqual(
+            self._eligible([1, 5], [], 'female'), [(10, 1, 'alice')])
 
 
 if __name__ == '__main__':
