@@ -11,6 +11,14 @@ import T from '../lang';
 // Track the previous source blob URL so we can revoke it to prevent memory leaks.
 let previousSourceUrl: string | null = null;
 
+const initialPollDelayMs = 5000;
+const maxRetryDelayMs = 60000;
+const maxPollRetries = 5;
+
+const pendingPollTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const consecutiveFailuresByGuid = new Map<string, number>();
+const pollGenerationByGuid = new Map<string, number>();
+
 interface RunSubmit {
   classname: string;
   username: string;
@@ -225,22 +233,76 @@ function displayRunDetails({
   };
 }
 
-export function updateRun({ run }: { run: types.Run }): void {
-  trackRun({ run });
-
-  if (run.status != 'ready') {
-    updateRunFallback({ run });
-    return;
+function clearPendingPollTimer(guid: string): void {
+  const existingTimer = pendingPollTimers.get(guid);
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer);
+    pendingPollTimers.delete(guid);
   }
 }
 
-export function updateRunFallback({ run }: { run: types.Run }): void {
-  setTimeout(() => {
+function resetRunPollingState(guid: string): void {
+  clearPendingPollTimer(guid);
+  consecutiveFailuresByGuid.delete(guid);
+  pollGenerationByGuid.delete(guid);
+}
+
+function scheduleRunPoll({
+  run,
+  delayMs,
+}: {
+  run: types.Run;
+  delayMs: number;
+}): void {
+  clearPendingPollTimer(run.guid);
+  const generation = (pollGenerationByGuid.get(run.guid) ?? 0) + 1;
+  pollGenerationByGuid.set(run.guid, generation);
+
+  const timerId = setTimeout(() => {
+    pendingPollTimers.delete(run.guid);
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
-      .then((response) => updateRun({ run: response }))
-      .catch(ui.ignoreError);
-  }, 5000);
+      .then((response) => {
+        if (pollGenerationByGuid.get(run.guid) !== generation) {
+          return;
+        }
+        consecutiveFailuresByGuid.delete(run.guid);
+        updateRun({ run: response });
+      })
+      .catch((error) => {
+        if (pollGenerationByGuid.get(run.guid) !== generation) {
+          return;
+        }
+        const failures = (consecutiveFailuresByGuid.get(run.guid) ?? 0) + 1;
+        if (failures > maxPollRetries) {
+          resetRunPollingState(run.guid);
+          ui.ignoreError(error);
+          return;
+        }
+        consecutiveFailuresByGuid.set(run.guid, failures);
+        const backoffDelayMs = Math.min(
+          initialPollDelayMs * Math.pow(2, failures - 1),
+          maxRetryDelayMs,
+        );
+        scheduleRunPoll({ run, delayMs: backoffDelayMs });
+      });
+  }, delayMs);
+  pendingPollTimers.set(run.guid, timerId);
+}
+
+export function updateRun({ run }: { run: types.Run }): void {
+  trackRun({ run });
+
+  if (run.status === 'ready') {
+    resetRunPollingState(run.guid);
+    return;
+  }
+
+  updateRunFallback({ run });
+}
+
+export function updateRunFallback({ run }: { run: types.Run }): void {
+  scheduleRunPoll({ run, delayMs: initialPollDelayMs });
 }
 
 export function trackRun({ run }: { run: types.Run }): void {
