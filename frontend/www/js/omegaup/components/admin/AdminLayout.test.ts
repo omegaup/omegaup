@@ -21,6 +21,7 @@ describe('AdminLayout.vue', () => {
     expect(getHrefs(wrapper)).toEqual([
       '#home',
       '#settings',
+      '/admin/roles/',
       '/admin/user/',
       '/admin/crons/',
       '/admin/support/',
@@ -35,6 +36,7 @@ describe('AdminLayout.vue', () => {
     expect(getHrefs(wrapper)).toEqual([
       '#home',
       '#settings',
+      '/admin/roles/',
       '/admin/user/',
       '/admin/support/',
     ]);
@@ -56,5 +58,40 @@ describe('AdminLayout.vue', () => {
     expect(wrapper.find('a[href="#home"]').classes()).not.toContain(
       'admin-dashboard-sidebar__item--active',
     );
+  });
+
+  it('Should highlight the roles section by path outside the dashboard', () => {
+    const wrapper = mount(admin_AdminLayout, {
+      propsData: {
+        accessLevel: AccessLevel.Support,
+        activePath: '/admin/roles/',
+        inDashboard: false,
+      },
+    });
+
+    expect(wrapper.find('a[href="/admin/roles/"]').classes()).toContain(
+      'admin-dashboard-sidebar__item--active',
+    );
+    expect(
+      wrapper.find('a[href="/admin/operations/#home"]').classes(),
+    ).not.toContain('admin-dashboard-sidebar__item--active');
+  });
+
+  it('Should point the dashboard sections to the operations page outside the dashboard', () => {
+    const wrapper = mount(admin_AdminLayout, {
+      propsData: {
+        accessLevel: AccessLevel.Support,
+        activePath: '/admin/roles/',
+        inDashboard: false,
+      },
+    });
+
+    expect(getHrefs(wrapper)).toEqual([
+      '/admin/operations/#home',
+      '/admin/operations/#settings',
+      '/admin/roles/',
+      '/admin/user/',
+      '/admin/support/',
+    ]);
   });
 });
