@@ -685,7 +685,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\VO\Contests $contest,
         \OmegaUp\DAO\VO\Identities $identity
     ): void {
-        if (self::canAccessContest($contest, $identity)) {
+        if (\OmegaUp\Authorization::canAccessContest($contest, $identity)) {
             return;
         }
         if ($contest->admission_mode === 'private') {
@@ -696,89 +696,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
         throw new \OmegaUp\Exceptions\ForbiddenAccessException(
             'contestNotRegistered'
         );
-    }
-
-    /**
-     * Checks if user can access contests: If the contest is private then the
-     * user must be added to the contest (an entry ProblemsetIdentities must
-     * exists) OR the user should be a Contest Admin.
-     *
-     * @throws \OmegaUp\Exceptions\NotFoundException
-     */
-    private static function canAccessContest(
-        \OmegaUp\DAO\VO\Contests $contest,
-        \OmegaUp\DAO\VO\Identities $identity
-    ): bool {
-        if (is_null($contest->problemset_id)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
-        }
-
-        $canAccess = true;
-
-        if ($contest->admission_mode === 'private') {
-            $canAccess = self::canAccessPrivateContest($contest, $identity);
-        } elseif ($contest->admission_mode === 'registration') {
-            $canAccess = self::canAccessRegistrationContest(
-                $contest,
-                $identity
-            );
-        }
-
-        return $canAccess;
-    }
-
-    /**
-     * Check if identity can access a private contest
-     */
-    private static function canAccessPrivateContest(
-        \OmegaUp\DAO\VO\Contests $contest,
-        \OmegaUp\DAO\VO\Identities $identity
-    ): bool {
-        if (is_null($contest->problemset_id)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
-        }
-        $problemsetId = intval($contest->problemset_id);
-
-        if (
-            \OmegaUp\DAO\ProblemsetIdentities::existsByPK(
-                $identity->identity_id,
-                $problemsetId
-            )
-        ) {
-            return true;
-        }
-
-        if (
-            \OmegaUp\Authorization::canSubmitToProblemset(
-                $identity,
-                \OmegaUp\DAO\Problemsets::getByPK(
-                    $problemsetId
-                )
-            )
-        ) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Check if identity can access a registration-mode contest
-     */
-    private static function canAccessRegistrationContest(
-        \OmegaUp\DAO\VO\Contests $contest,
-        \OmegaUp\DAO\VO\Identities $identity
-    ): bool {
-        if (\OmegaUp\Authorization::isContestAdmin($identity, $contest)) {
-            return true;
-        }
-
-        $req = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
-            $identity->identity_id,
-            $contest->problemset_id
-        );
-
-        return !is_null($req) && $req->accepted;
     }
 
     /**
@@ -1099,7 +1016,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         if (
             $startFresh
             && !is_null($r->identity)
-            && !self::canAccessContest($contest, $r->identity)
+            && !\OmegaUp\Authorization::canAccessContest($contest, $r->identity)
             && $contest->admission_mode === 'private'
         ) {
             $result['templateProperties']['payload']['shouldShowModalToLoginWithRegisteredIdentity'] = true;
@@ -4584,7 +4501,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $contest
         );
 
-        if (!self::canAccessContest($contest, $identity)) {
+        if (!\OmegaUp\Authorization::canAccessContest($contest, $identity)) {
             return null;
         }
 
