@@ -61,6 +61,7 @@ import {
   BIconClockHistory,
   BIconHeadset,
   BIconGearFill,
+  BIconShieldLock,
 } from 'bootstrap-vue';
 import T from '../../lang';
 import {
@@ -86,12 +87,15 @@ interface SidebarItem {
     BIconClockHistory,
     BIconHeadset,
     BIconGearFill,
+    BIconShieldLock,
   },
 })
 export default class AdminLayout extends Vue {
   @Prop({ default: '' }) currentModule!: string;
   @Prop({ default: AccessLevel.Support }) accessLevel!: AccessLevel;
   @Prop({ default: AvailableModules.Home }) selectedModule!: AvailableModules;
+  @Prop({ default: '' }) activePath!: string;
+  @Prop({ default: true }) inDashboard!: boolean;
 
   T = T;
 
@@ -119,19 +123,29 @@ export default class AdminLayout extends Vue {
     }
   }
 
+  get hashBase(): string {
+    return this.inDashboard ? '' : '/admin/operations/';
+  }
+
   get sidebarItems(): SidebarItem[] {
     const items: SidebarItem[] = [
       {
-        href: `#${AvailableModules.Home}`,
+        href: `${this.hashBase}#${AvailableModules.Home}`,
         label: T.omegaupTitleAdminOperations,
         icon: 'BIconHouseDoorFill',
         accessLevel: MODULE_ACCESS_LEVELS[AvailableModules.Home],
       },
       {
-        href: `#${AvailableModules.Settings}`,
+        href: `${this.hashBase}#${AvailableModules.Settings}`,
         label: T.omegaupTitleAdminGlobalSettings,
         icon: 'BIconGearFill',
         accessLevel: MODULE_ACCESS_LEVELS[AvailableModules.Settings],
+      },
+      {
+        href: '/admin/roles/',
+        label: T.omegaupTitleAdminRoles,
+        icon: 'BIconShieldLock',
+        accessLevel: AccessLevel.Support,
       },
       {
         href: '/admin/user/',
@@ -158,7 +172,10 @@ export default class AdminLayout extends Vue {
   }
 
   isActive(item: SidebarItem): boolean {
-    return item.href === `#${this.selectedModule}`;
+    if (this.activePath) {
+      return item.href === this.activePath;
+    }
+    return item.href === `${this.hashBase}#${this.selectedModule}`;
   }
 }
 </script>
