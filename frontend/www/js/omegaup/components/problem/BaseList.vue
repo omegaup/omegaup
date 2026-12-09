@@ -222,7 +222,7 @@
     </div>
     <div class="card-footer">
       <omegaup-common-paginator
-        :pager-items="pagerItems"
+        :pager-items="pagerItemsWithCursor"
       ></omegaup-common-paginator>
     </div>
   </div>
@@ -234,6 +234,7 @@ import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as ui from '../../ui';
+import { withProblemIdCursorOnNextPage } from '../../problem/list_pagination';
 
 import common_Paginator from '../common/Paginator.vue';
 import common_SortControls from '../common/SortControls.vue';
@@ -287,6 +288,14 @@ export default class BaseList extends Vue {
   ui = ui;
   omegaup = omegaup;
   showFinderWizard = false;
+
+  get pagerItemsWithCursor(): types.PageItem[] {
+    return withProblemIdCursorOnNextPage(
+      this.pagerItems,
+      this.problems,
+      this.columnName,
+    );
+  }
 
   get solvedProblemAliasesSet(): Set<string> {
     return new Set(this.solvedProblemAliases);
