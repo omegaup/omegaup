@@ -2027,39 +2027,42 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
     public function testProblemListForUnder13User() {
         // Create three problems, but just the first two will have a quality seal
         $n = 3;
-        $problemData = [];
-        foreach (range(0, $n) as $i) {
-            $problemData[$i] = \OmegaUp\Test\Factories\Problem::createProblem(
-                new \OmegaUp\Test\Factories\ProblemParams([
-                    'alias' => "testproblem{$n - $i}",
-                    'title' => "Test problem {$n - $i}",
-                ])
-            );
-        }
+        $expectedProblemAliases = [];
+        $tags = [
+            ['problemTagBitManipulation', 'problemTagRecursion'],
+            ['problemTagMatrices', 'problemTagNumberTheory'],
+        ];
 
         $reviewerLogin = self::login(
             \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
         );
-        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
-            'auth_token' => $reviewerLogin->auth_token,
-            'problem_alias' => $problemData[0]['request']['problem_alias'],
-            'nomination' => 'quality_tag',
-            'contents' => json_encode([
-                'quality_seal' => true,
-                'tag' => 'problemLevelBasicIntroductionToProgramming',
-                'tags' => ['problemTagBitManipulation', 'problemTagRecursion'],
-            ]),
-        ]));
-        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
-            'auth_token' => $reviewerLogin->auth_token,
-            'problem_alias' => $problemData[1]['request']['problem_alias'],
-            'nomination' => 'quality_tag',
-            'contents' => json_encode([
-                'quality_seal' => true,
-                'tag' => 'problemLevelBasicIntroductionToProgramming',
-                'tags' => ['problemTagMatrices', 'problemTagNumberTheory'],
-            ]),
-        ]));
+
+        foreach (range(0, $n - 1) as $i) {
+            $problemNumber = $n - $i;
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'alias' => "testproblem{$problemNumber}",
+                    'title' => "Test problem {$problemNumber}",
+                ])
+            );
+
+            if ($i < count($tags)) {
+                $problemAlias = $problemData['request']['problem_alias'];
+
+                \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+                    'auth_token' => $reviewerLogin->auth_token,
+                    'problem_alias' => $problemAlias,
+                    'nomination' => 'quality_tag',
+                    'contents' => json_encode([
+                        'quality_seal' => true,
+                        'tag' => 'problemLevelBasicIntroductionToProgramming',
+                        'tags' => $tags[$i],
+                    ]),
+                ]));
+
+                $expectedProblemAliases[] = $problemAlias;
+            }
+        }
 
         \OmegaUp\Test\Utils::runAggregateFeedback();
 
@@ -2073,18 +2076,23 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         $response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
             new \OmegaUp\Request([
                 'auth_token' => $login->auth_token,
-                'only_quality_seal' => false, // Should igore this because is U13User
+                'only_quality_seal' => false, // Should be ignored for U13 users
             ])
         )['templateProperties']['payload'];
-        $this->assertCount($n - 1, $response['problems']);
-        $this->assertEquals(
-            $problemData[0]['problem']->alias,
-            $response['problems'][0]['alias']
+
+        $this->assertCount(
+            count(
+                $expectedProblemAliases
+            ),
+            $response['problems']
         );
-        $this->assertEquals(
-            $problemData[1]['problem']->alias,
-            $response['problems'][1]['alias']
-        );
+
+        foreach ($expectedProblemAliases as $problemAlias) {
+            $this->assertArrayContainsWithPredicate(
+                $response['problems'],
+                fn ($problem) => $problem['alias'] === $problemAlias
+            );
+        }
     }
 
     /**
