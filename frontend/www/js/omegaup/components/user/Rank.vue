@@ -240,6 +240,7 @@ export type Rank = Pick<
   classname?: types.UserRank['rank'][number]['classname'];
   country?: string;
   rank?: number;
+  userId?: number;
 };
 
 @Component({
@@ -348,20 +349,46 @@ export default class UserRank extends Vue {
     }
   }
 
+  get rankingCursor(): number | null {
+    if (!this.ranking.length) {
+      return null;
+    }
+    const lastRank = this.ranking[this.ranking.length - 1].rank;
+    return typeof lastRank === 'number' ? lastRank : null;
+  }
+
+  get rankingUserIdCursor(): number | null {
+    if (!this.ranking.length) {
+      return null;
+    }
+    const lastUserId = this.ranking[this.ranking.length - 1].userId;
+    return typeof lastUserId === 'number' ? lastUserId : null;
+  }
+
+  private rankPageUrl(page: number, includeCursor: boolean): string {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    if (this.currentFilter) {
+      params.set('filter', this.currentFilter);
+    }
+    if (
+      includeCursor &&
+      this.rankingCursor !== null &&
+      this.rankingUserIdCursor !== null
+    ) {
+      params.set('rankingCursor', String(this.rankingCursor));
+      params.set('rankingUserIdCursor', String(this.rankingUserIdCursor));
+    }
+    return `/rank?${params.toString()}`;
+  }
+
   get nextPageFilter(): string {
-    if (this.currentFilter)
-      return `/rank?page=${this.page + 1}&filter=${encodeURIComponent(
-        this.currentFilter,
-      )}`;
-    else return `/rank?page=${this.page + 1}`;
+    return this.rankPageUrl(this.page + 1, /* includeCursor= */ true);
   }
 
   get prevPageFilter(): string {
-    if (this.currentFilter)
-      return `/rank?page=${this.page - 1}&filter=${encodeURIComponent(
-        this.currentFilter,
-      )}`;
-    else return `/rank?page=${this.page - 1}`;
+    // Previous page keeps offset semantics; cursor only accelerates forward.
+    return this.rankPageUrl(this.page - 1, /* includeCursor= */ false);
   }
 }
 </script>
