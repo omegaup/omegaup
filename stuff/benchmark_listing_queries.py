@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-'''Baseline EXPLAIN ANALYZE for /rank/ and /problem/collection/ listing queries.
+'''Baseline EXPLAIN ANALYZE for /rank/ and /problem/collection/ queries.
 
 Run against a MySQL instance with production-like or synthetic data:
 
@@ -15,14 +15,12 @@ import json
 import os
 import sys
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 try:
-    import mysql.connector
-    from mysql.connector import Error as MySQLError
+    import mysql.connector as mysql_connector
 except ImportError:  # pragma: no cover
-    mysql = None  # type: ignore
-    MySQLError = Exception  # type: ignore
+    mysql_connector = None  # type: ignore
 
 
 QUERIES: List[Dict[str, Any]] = [
@@ -158,7 +156,9 @@ QUERIES: List[Dict[str, Any]] = [
     {
         'id': 'collection_languages_find_in_set',
         'endpoint': '/problem/list/?programming_languages=cpp17-gcc',
-        'description': 'Legacy FIND_IN_SET language filter on Problems.languages',
+        'description': (
+            'Legacy FIND_IN_SET language filter on Problems.languages'
+        ),
         'sql': (
             'EXPLAIN ANALYZE SELECT p.problem_id, p.alias '
             'FROM Problems p '
@@ -179,7 +179,8 @@ QUERIES: List[Dict[str, Any]] = [
             'EXPLAIN ANALYZE SELECT p.problem_id, p.alias '
             'FROM Problems p '
             'WHERE p.visibility >= 1 '
-            'AND CONCAT(\',\', p.languages, \',\') LIKE CONCAT(\'%,\', %s, \',%\') '
+            'AND CONCAT(\',\', p.languages, \',\') '
+            'LIKE CONCAT(\'%,\', %s, \',%\') '
             'ORDER BY p.problem_id DESC LIMIT 0, 100'
         ),
         'params': ['cpp17-gcc'],
@@ -209,12 +210,12 @@ class QueryResult:
 
 
 def _connect(args: argparse.Namespace) -> Any:
-    if mysql is None:
+    if mysql_connector is None:
         raise RuntimeError(
             'mysql-connector-python is required. '
             'Install with: pip install mysql-connector-python'
         )
-    return mysql.connector.connect(
+    return mysql_connector.connect(
         host=args.host,
         port=args.port,
         user=args.user,
@@ -245,7 +246,7 @@ def _run_explain(
             explain=explain,
             error=None,
         )
-    except MySQLError as exc:  # pragma: no cover - depends on live DB
+    except Exception as exc:  # pylint: disable=broad-except
         return QueryResult(
             id=query['id'],
             endpoint=query['endpoint'],
@@ -305,13 +306,19 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument('--host', default=os.getenv('OMEGAUP_DB_HOST', '127.0.0.1'))
+    parser.add_argument(
+        '--host',
+        default=os.getenv('OMEGAUP_DB_HOST', '127.0.0.1'),
+    )
     parser.add_argument(
         '--port',
         type=int,
         default=int(os.getenv('OMEGAUP_DB_PORT', '13306')),
     )
-    parser.add_argument('--user', default=os.getenv('OMEGAUP_DB_USER', 'omegaup'))
+    parser.add_argument(
+        '--user',
+        default=os.getenv('OMEGAUP_DB_USER', 'omegaup'),
+    )
     parser.add_argument(
         '--password',
         default=os.getenv('OMEGAUP_DB_PASSWORD', 'omegaup'),
@@ -338,7 +345,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
     if args.list_only:
         for query in QUERIES:
-            marker = 'CRITICAL' if query['id'] in CRITICAL_QUERY_IDS else 'info'
+            marker = (
+                'CRITICAL' if query['id'] in CRITICAL_QUERY_IDS else 'info'
+            )
             print(f"{marker}\t{query['id']}\t{query['endpoint']}")
         return 0
 
