@@ -333,7 +333,7 @@ class Schools extends \OmegaUp\DAO\Base\Schools {
             s.school_id
         LIMIT ?, ?';
 
-        /** @var list<array{school_id: int, name: string, country_id: null|string, state_id: null|string, country_name: null|string, state_name: null|string}> */
+        /** @var list<array{country_id: null|string, country_name: null|string, name: string, school_id: int, state_id: null|string, state_name: null|string}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$schoolId, $escapedQuery, $schoolId, $offset, $limit]
