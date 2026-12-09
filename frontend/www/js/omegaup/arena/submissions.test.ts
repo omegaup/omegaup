@@ -163,6 +163,31 @@ describe('submissions', () => {
       expect(statusSpy).toHaveBeenCalledTimes(3);
     });
 
+    it('Should stop polling when a socket update marks the run ready', async () => {
+      const guid = 'dedup0000000000000000000000000004';
+      statusSpy.mockResolvedValue(makeRun(guid, 'ready'));
+
+      // The submission schedules a status poll for 5 seconds later.
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(2000);
+      await flushPromises();
+      expect(statusSpy).not.toHaveBeenCalled();
+
+      // The run becomes ready through the socket while that poll is
+      // scheduled.
+      updateRun({ run: makeRun(guid, 'ready') });
+
+      // The poll that was already scheduled runs once, gets the ready
+      // status and does not schedule another one.
+      jest.advanceTimersByTime(3000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(60000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('Should allow polling again after a failed request', async () => {
       const guid = 'dedup0000000000000000000000000003';
       statusSpy
