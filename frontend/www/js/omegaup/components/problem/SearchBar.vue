@@ -31,7 +31,7 @@
               data-filter-language
               name="language"
               class="form-control"
-              :aria-label="T.wordsLanguage"
+              :aria-label="T.wordsFilterByLanguage"
             >
               <option value="" disabled>
                 {{ T.wordsLanguage }}
