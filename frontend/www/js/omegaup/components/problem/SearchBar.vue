@@ -20,21 +20,18 @@
         </div>
         <div class="form-group problem-search-filter problem-search-language">
           <div class="problem-search-language-control">
-            <label for="problem-search-language" class="sr-only">
-              {{ T.wordsLanguage }}
-            </label>
-
             <font-awesome-icon
               :icon="['fas', 'globe']"
               class="problem-search-language-icon text-muted"
+              aria-hidden="true"
             />
 
             <select
-              id="problem-search-language"
               v-model="currentLanguage"
               data-filter-language
               name="language"
               class="form-control"
+              :aria-label="T.wordsLanguage"
             >
               <option value="" disabled>
                 {{ T.wordsLanguage }}
@@ -53,15 +50,14 @@
 
         <div class="form-group problem-search-filter problem-search-quality">
           <div class="form-check problem-search-quality-control">
-            <input
-              id="problem-search-quality-only"
-              v-model="currentOnlyQualitySeal"
-              name="only_quality_seal"
-              class="form-check-input"
-              type="checkbox"
-              :value="true"
-            />
-            <label for="problem-search-quality-only" class="form-check-label">
+            <label class="form-check-label">
+              <input
+                v-model="currentOnlyQualitySeal"
+                name="only_quality_seal"
+                class="form-check-input"
+                type="checkbox"
+                :value="true"
+              />
               {{ T.qualityFormQualityOnly }}
             </label>
           </div>
