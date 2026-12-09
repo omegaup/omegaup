@@ -71,9 +71,6 @@ def _root_cause(err: BaseException) -> str:
         root = root.__cause__
     return f'{type(root).__name__} (errno={getattr(root, "errno", None)})'
 
-import database.contest
-import omegaup.api
-
 
 @dataclasses.dataclass
 class Certificate:
