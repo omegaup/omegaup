@@ -2530,7 +2530,10 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
             matchAnyLanguage: true
         );
         $this->assertStringNotContainsString('FIND_IN_SET', $sql);
-        $this->assertStringContainsString("CONCAT(',', p.languages, ',')", $sql);
+        $this->assertStringContainsString(
+            "CONCAT(',', p.languages, ',')",
+            $sql
+        );
         $this->assertSame(['cpp17-gcc', 'py3'], $args);
     }
 
