@@ -6,6 +6,7 @@ import dataclasses
 import datetime
 import itertools
 import os
+import pathlib
 import random
 import json
 import string
@@ -622,3 +623,47 @@ def test_s3_submission_downloader() -> None:
     bucket.assert_called_once_with('test-bucket')
     bucket.return_value.download_file.assert_called_once_with(
         '0123456789abcdef', '/tmp/submission.cpp')
+
+
+def test_run_copy_detect_detects_py2_submissions(
+        tmp_path: pathlib.Path) -> None:
+    '''Copied py2 submissions are compared and reported.'''
+    code = ('n = int(input())\n'
+            'total = 0\n'
+            'for i in range(n):\n'
+            '    a, b = map(int, input().split())\n'
+            '    if a > b:\n'
+            '        total += a * 2 - b\n'
+            '    else:\n'
+            '        total += b * 3 - a\n'
+            'print(total)\n')
+
+    def download(_guid: str, destination: str) -> None:
+        with open(destination, 'w', encoding='utf-8') as f:
+            f.write(code)
+
+    submissions = [
+        cron.plagiarism_detector.Submission(
+            contest_id=1,
+            submission_id=submission_id,
+            problemset_id=100,
+            problem_id=1000,
+            verdict='AC',
+            guid=guid,
+            language='py2',
+        ) for submission_id, guid in ((10, 'guid_a'), (20, 'guid_b'))
+    ]
+    mock_dbconn = mock.MagicMock()
+    mock_cur = mock.MagicMock()
+    mock_dbconn.cursor.return_value.__enter__.return_value = mock_cur
+
+    cron.plagiarism_detector.download_submission_files(
+        str(tmp_path), download, submissions)
+    cron.plagiarism_detector.run_copy_detect(
+        mock_dbconn, str(tmp_path), 1, submissions)
+
+    mock_cur.executemany.assert_called_once()
+    _, results = mock_cur.executemany.call_args[0]
+    assert [(r.submission_id_1, r.submission_id_2) for r in results] == [
+        (10, 20)
+    ]
