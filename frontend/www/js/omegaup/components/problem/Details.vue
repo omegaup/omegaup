@@ -37,17 +37,17 @@
           :problem="problem"
           :show-visibility-indicators="showVisibilityIndicators"
           :show-edit-link="user.admin"
+          :user-logged-in="user.loggedIn"
+          :is-bookmarked="bookmarkedStatus"
+          :in-contest-or-course="inContestOrCourse"
+          @toggle-bookmark="
+            (problemAlias) => $emit('toggle-bookmark', problemAlias)
+          "
         ></omegaup-problem-settings-summary>
 
         <div v-if="problem.karel_problem" class="karel-js-link my-3">
-          <a
-            class="p-3"
-            :href="`/karel.js/${
-              problem.sample_input ? `#mundo:${problem.sample_input}` : ''
-            }`"
-            target="_blank"
-          >
-            {{ T.openInKarelJs }}
+          <a class="p-3" :href="karelIdeUrl" target="_blank">
+            {{ openInKarelIdeText }}
             <font-awesome-icon :icon="['fas', 'external-link-alt']" />
           </a>
         </div>
@@ -171,8 +171,8 @@
               :problem-alias="problem.alias"
               :problem-title="problem.title"
               @dismiss="currentPopupDisplayed = PopupDisplayed.None"
-              @submit="
-                (tag, qualitySeal) => $emit('submit-reviewer', tag, qualitySeal)
+              @rate-problem-as-reviewer="
+                (request) => $emit('rate-problem-as-reviewer', request)
               "
             ></omegaup-quality-nomination-reviewer-popup>
           </template>
@@ -180,10 +180,15 @@
         <template v-if="problem.accepts_submissions">
           <div class="d-none d-sm-block">
             <omegaup-arena-ephemeral-grader
-              v-if="!problem.karel_problem"
+              v-if="shouldShowEphemeralGrader"
               :problem="problem"
               :can-submit="user.loggedIn && !inContestOrCourse"
               :accepted-languages="filteredLanguages"
+              :preferred-language="preferredLanguage"
+              :last-run="lastRun"
+              :next-submission-timestamp="nextSubmissionTimestamp || new Date()"
+              :next-execution-timestamp="nextExecutionTimestamp || new Date()"
+              @execute-run="() => $emit('execute-run')"
             ></omegaup-arena-ephemeral-grader>
           </div>
           <div class="bg-white text-center p-4 d-sm-none border">
@@ -208,8 +213,12 @@
             "
             @new-submission="onNewSubmission"
           >
-            <template #title><div></div></template>
-            <template #runs><div></div></template>
+            <template #title>
+              <div></div>
+            </template>
+            <template #runs>
+              <div></div>
+            </template>
           </omegaup-arena-runs>
           <omegaup-arena-runs-for-courses
             v-else
@@ -218,6 +227,8 @@
             :runs="runsByProblem"
             :show-details="true"
             :problemset-problems="[]"
+            :created-guid="createdGuid"
+            :next-submission-timestamp="nextSubmissionTimestamp || new Date()"
             :request-feedback="requestFeedback"
             :is-contest-finished="isContestFinished"
             @request-feedback="(guid) => $emit('request-feedback', guid)"
@@ -230,8 +241,12 @@
             "
             @new-submission="onNewSubmission"
           >
-            <template #title><div></div></template>
-            <template #runs><div></div></template>
+            <template #title>
+              <div></div>
+            </template>
+            <template #runs>
+              <div></div>
+            </template>
           </omegaup-arena-runs-for-courses>
         </template>
         <omegaup-problem-feedback
@@ -279,8 +294,12 @@
             (request) => $emit('update-search-result-users', request)
           "
         >
-          <template #title><div></div></template>
-          <template #runs><div></div></template>
+          <template #title>
+            <div></div>
+          </template>
+          <template #runs>
+            <div></div>
+          </template>
         </omegaup-arena-runs>
         <omegaup-arena-runs-for-courses
           v-else
@@ -311,8 +330,12 @@
             (request) => $emit('update-search-result-users', request)
           "
         >
-          <template #title><div></div></template>
-          <template #runs><div></div></template>
+          <template #title>
+            <div></div>
+          </template>
+          <template #runs>
+            <div></div>
+          </template>
         </omegaup-arena-runs-for-courses>
         <omegaup-overlay
           v-if="user.loggedIn"
@@ -338,7 +361,9 @@
           :is-admin="true"
           @clarification-response="onClarificationResponse"
         >
-          <template #new-clarification><div></div></template>
+          <template #new-clarification>
+            <div></div>
+          </template>
         </omegaup-arena-clarification-list>
       </div>
       <div
@@ -378,7 +403,7 @@ import qualitynomination_DemotionPopup from '../qualitynomination/DemotionPopup.
 import qualitynomination_PromotionPopup from '../qualitynomination/PromotionPopup.vue';
 import qualitynomination_ReviewerPopup from '../qualitynomination/ReviewerPopup.vue';
 import user_Username from '../user/Username.vue';
-import omegaup_Markdown from '../Markdown.vue';
+import omegaup_problemMarkdown from './ProblemMarkdown.vue';
 import omegaup_Overlay from '../Overlay.vue';
 import problem_soltion from './Solution.vue';
 
@@ -426,7 +451,7 @@ export enum PopupDisplayed {
     'omegaup-arena-runsubmit-popup': arena_RunSubmitPopup,
     'omegaup-arena-rundetails-popup': arena_RunDetailsPopup,
     'omegaup-arena-solvers': arena_Solvers,
-    'omegaup-markdown': omegaup_Markdown,
+    'omegaup-markdown': omegaup_problemMarkdown,
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-username': user_Username,
     'omegaup-problem-feedback': problem_Feedback,
@@ -445,6 +470,7 @@ export default class ProblemDetails extends Vue {
   allRuns!: types.Run[];
   @Prop({ default: () => [] }) clarifications!: types.Clarification[];
   @Prop() problem!: types.ProblemInfo;
+  @Prop({ default: true }) ephemeralGraderEnabled!: boolean;
   @Prop() solvers!: types.BestSolvers[];
   @Prop() user!: types.UserInfoForProblem;
   @Prop() nominationStatus!: types.NominationStatus;
@@ -465,10 +491,12 @@ export default class ProblemDetails extends Vue {
   @Prop({ default: false }) inContestOrCourse!: boolean;
   @Prop({ default: null }) runDetailsData!: types.RunDetails | null;
   @Prop({ default: null }) guid!: null | string;
+  @Prop({ default: null }) createdGuid!: null | string;
   @Prop({ default: null }) problemAlias!: null | string;
   @Prop({ default: false }) isAdmin!: boolean;
   @Prop({ default: false }) showVisibilityIndicators!: boolean;
   @Prop() nextSubmissionTimestamp!: null | Date;
+  @Prop() nextExecutionTimestamp!: null | Date;
   @Prop({ default: false }) shouldShowTabs!: boolean;
   @Prop({ default: false }) isContestFinished!: boolean;
   @Prop({ default: null }) contestAlias!: string | null;
@@ -482,8 +510,10 @@ export default class ProblemDetails extends Vue {
   @Prop({ default: () => new Map<number, ArenaCourseFeedback>() })
   feedbackThreadMap!: Map<number, ArenaCourseFeedback>;
   @Prop({ default: true }) useNewVerdictTable!: boolean;
+  @Prop({ default: false }) bookmarkedStatus!: boolean;
 
-  @Ref('statement-markdown') readonly statementMarkdown!: omegaup_Markdown;
+  @Ref('statement-markdown')
+  readonly statementMarkdown!: omegaup_problemMarkdown;
 
   PopupDisplayed = PopupDisplayed;
   T = T;
@@ -495,6 +525,28 @@ export default class ProblemDetails extends Vue {
   hasUnreadClarifications =
     this.clarifications?.length > 0 && this.activeTab !== 'clarifications';
   currentRunDetailsData = this.runDetailsData;
+
+  get isReKarelProblem(): boolean {
+    const languages = this.languages ?? this.problem.languages;
+    return languages.includes('rk');
+  }
+
+  get karelIdeUrl(): string {
+    if (this.isReKarelProblem) {
+      return '/rekarel/';
+    }
+    return `/karel.js/${
+      this.problem.sample_input ? `#mundo:${this.problem.sample_input}` : ''
+    }`;
+  }
+
+  get openInKarelIdeText(): string {
+    return this.isReKarelProblem ? T.openInReKarel : T.openInKarelJs;
+  }
+
+  get shouldShowEphemeralGrader(): boolean {
+    return !this.problem.karel_problem && this.ephemeralGraderEnabled;
+  }
 
   get availableTabs(): Tab[] {
     const tabs = [
@@ -522,12 +574,23 @@ export default class ProblemDetails extends Vue {
     return tabs.filter((tab) => tab.visible);
   }
 
-  get preferredLanguage(): null | string {
-    const [lastRun] = this.runs.slice(-1);
-    if (lastRun) {
-      return lastRun.language;
+  get lastRun(): types.Run | null {
+    const runs = this.runsByProblem;
+    if (!runs?.length) {
+      return null;
     }
-    return this.problem.preferred_language ?? null;
+    return runs.reduce(function (prev, current) {
+      return prev && prev.time.getTime() > current.time.getTime()
+        ? prev
+        : current;
+    });
+  }
+
+  get preferredLanguage(): null | string {
+    if (!this.lastRun) {
+      return this.problem.preferred_language ?? null;
+    }
+    return this.lastRun.language;
   }
 
   get clarificationsCount(): string {
@@ -622,7 +685,9 @@ export default class ProblemDetails extends Vue {
   }
 
   onPopupPromotionDismissed(
-    qualityPromotionComponent: qualitynomination_PromotionPopup,
+    qualityPromotionComponent: InstanceType<
+      typeof qualitynomination_PromotionPopup
+    >,
     isDismissed: boolean,
   ): void {
     this.onPopupDismissed();

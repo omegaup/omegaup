@@ -36,7 +36,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -68,7 +68,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $problemSettings = json_decode($problemArtifacts->get('settings.json'));
         $this->assertSame(false, $problemSettings->Slow);
         $this->assertSame($r['validator'], $problemSettings->Validator->Name);
-        $this->assertSame(5000.0, $r['time_limit']);
+        $this->assertSame(5000, $r['time_limit']);
         $this->assertSame('5s', $problemSettings->Limits->TimeLimit);
         $this->assertSame(
             $r['memory_limit'] * 1024,
@@ -94,17 +94,20 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function invalidAliasValueProvider(): array {
         return [
-            ['this has a space'],
-            ['this-alias-is-way-too-long-and-should-be-rejected'],
-            ['colons:are-disallowed'],
-            ['new'],  // restricted alias
+            ['this has a space', 'parameterInvalid'],
+            ['this-alias-is-way-too-long-and-should-be-rejected', 'parameterStringTooLong'],
+            ['colons:are-disallowed', 'parameterInvalid'],
+            ['new', 'parameterInvalid'],  // restricted alias
         ];
     }
 
     /**
      * @dataProvider invalidAliasValueProvider
      */
-    public function testCreateWithInvalidAlias(string $alias) {
+    public function testCreateWithInvalidAlias(
+        string $alias,
+        string $expectedMessage
+    ) {
         // Get the problem data
         $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
         $problemAuthor = $problemData['author'];
@@ -120,7 +123,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
             \OmegaUp\Controllers\Problem::apiCreate($r);
             $this->fail('Problem creation should have failed');
         } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
-            $this->assertSame($e->getMessage(), 'parameterInvalid');
+            $this->assertSame($e->getMessage(), $expectedMessage);
         }
     }
 
@@ -148,7 +151,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -186,7 +189,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -318,7 +321,7 @@ class ProblemCreateTest extends \OmegaUp\Test\ControllerTestCase {
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -535,7 +538,7 @@ if __name__ == \'__main__\':
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -607,7 +610,7 @@ if __name__ == \'__main__\':
     }
 
     /**
-     * test for count problems whit levelTag
+     * test for count problems with levelTag
      */
     public function testCountProblemsWithLevelTags() {
         // Create problems by level
@@ -676,6 +679,177 @@ if __name__ == \'__main__\':
     }
 
     /**
+     * Test creating a problem with a scalar selected_tags value
+     */
+    public function testCreateProblemWithScalarSelectedTags() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+        $r['selected_tags'] = json_encode(123);
+
+        try {
+            // Call the API
+            \OmegaUp\Controllers\Problem::apiCreate($r);
+            $this->fail('Exception was expected. Invalid selected_tags');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('selected_tags', $e->parameter);
+        }
+    }
+
+    /**
+     * Test creating a problem with a non-array element in selected_tags
+     */
+    public function testCreateProblemWithNonArraySelectedTag() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+        $r['selected_tags'] = json_encode([123]);
+
+        try {
+            // Call the API
+            \OmegaUp\Controllers\Problem::apiCreate($r);
+            $this->fail('Exception was expected. Non-array selected_tag');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('selected_tags', $e->parameter);
+        }
+    }
+
+    /**
+     * Test creating a problem with an invalid type for the public tag field
+     */
+    public function testCreateProblemWithInvalidTagPublicType() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+        $r['selected_tags'] = json_encode([
+            ['tagname' => 'math', 'public' => 'invalid'],
+        ]);
+
+        try {
+            // Call the API
+            \OmegaUp\Controllers\Problem::apiCreate($r);
+            $this->fail('Exception was expected. Invalid public tag type');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('public', $e->parameter);
+        }
+    }
+
+    /**
+     * Test creating a problem with a JSON object instead of a JSON array in selected_tags
+     */
+    public function testCreateProblemWithJsonObjectSelectedTags() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+
+        $invalidJsonObjects = [
+            '{}',
+            strval(json_encode([
+                'tagname' => 'math',
+                'public' => true,
+            ])),
+        ];
+
+        foreach ($invalidJsonObjects as $invalidJsonObject) {
+            $r['selected_tags'] = $invalidJsonObject;
+            try {
+                // Call the API
+                \OmegaUp\Controllers\Problem::apiCreate($r);
+                $this->fail('Exception was expected. Invalid selected_tags');
+            } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+                $this->assertSame('parameterInvalid', $e->getMessage());
+                $this->assertSame('selected_tags', $e->parameter);
+            }
+        }
+    }
+
+    /**
+     * Test creating a problem with a non-string tagname
+     */
+    public function testCreateProblemWithNonStringTagname() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+
+        $nonStringTagnames = [
+            123,
+            0,
+            false,
+            true,
+            ['math'],
+        ];
+
+        foreach ($nonStringTagnames as $nonStringTagname) {
+            $r['selected_tags'] = json_encode([
+                ['tagname' => $nonStringTagname, 'public' => true],
+            ]);
+
+            try {
+                // Call the API
+                \OmegaUp\Controllers\Problem::apiCreate($r);
+                $this->fail('Exception was expected. Invalid tagname');
+            } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+                $this->assertSame('parameterInvalid', $e->getMessage());
+                $this->assertSame('tagname', $e->parameter);
+            }
+        }
+    }
+
+    /**
+     * Test creating a problem with an empty string tagname
+     */
+    public function testCreateProblemWithEmptyTagname() {
+        // Get the problem data
+        $problemData = \OmegaUp\Test\Factories\Problem::getRequest();
+        $r = $problemData['request'];
+        $problemAuthor = $problemData['author'];
+
+        // Login user
+        $login = self::login($problemAuthor);
+        $r['auth_token'] = $login->auth_token;
+        $r['selected_tags'] = json_encode([
+            ['tagname' => '', 'public' => true],
+        ]);
+
+        try {
+            // Call the API
+            \OmegaUp\Controllers\Problem::apiCreate($r);
+            $this->fail('Exception was expected. Empty tagname');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterEmpty', $e->getMessage());
+            $this->assertSame('tagname', $e->parameter);
+        }
+    }
+
+    /**
      * Basic test for uploading problem without statement
      */
     public function testCreateProblemWithoutStatement() {
@@ -703,7 +877,7 @@ if __name__ == \'__main__\':
     }
 
     /**
-     * Basic test for uploadin problem missing outputs
+     * Basic test for uploading problem missing outputs
      */
     public function testCreateProblemMissingOutput() {
         // Get the problem data
@@ -754,7 +928,7 @@ if __name__ == \'__main__\':
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertSame(1, count($problems));
         $problem = $problems[0];
 
@@ -855,7 +1029,7 @@ if __name__ == \'__main__\':
         // Verify data in DB
         $problems = \OmegaUp\DAO\Problems::getByTitle($r['title']);
 
-        // Check that we only retreived 1 element
+        // Check that we only retrieved 1 element
         $this->assertCount(1, $problems);
         $problem = $problems[0];
 
@@ -888,7 +1062,7 @@ if __name__ == \'__main__\':
         $problemSettings = json_decode($problemArtifacts->get('settings.json'));
         $this->assertSame(false, $problemSettings->Slow);
         $this->assertSame($r['validator'], $problemSettings->Validator->Name);
-        $this->assertSame(5000.0, $r['time_limit']);
+        $this->assertSame(5000, $r['time_limit']);
         $this->assertSame('5s', $problemSettings->Limits->TimeLimit);
         $this->assertSame(
             $r['memory_limit'] * 1024,
@@ -1156,5 +1330,115 @@ if __name__ == \'__main__\':
             $allowUserAddTagsValue,
             $problem->allow_user_add_tags
         );
+    }
+
+    public function testUsersOnlySeeAllowedProblems(): void {
+        // Define the structure of users, problems and permissions
+        $testScenario = [
+            'users' => [
+                'owner1' => [
+                    'problems' => [
+                        'owner1_private' => [
+                            'visibility' => 'private',
+                            'admins' => ['guest1'],
+                        ],
+                        'owner1_public' => [
+                            'visibility' => 'public',
+                            'admins' => [],
+                        ],
+                    ],
+                ],
+                'owner2' => [
+                    'problems' => [
+                        'owner2_private' => [
+                            'visibility' => 'private',
+                            'admins' => ['guest2'],
+                        ],
+                        'owner2_public' => [
+                            'visibility' => 'public',
+                            'admins' => [],
+                        ],
+                    ],
+                ],
+                'guest1' => [
+                    'problems' => [],
+                ],
+                'guest2' => [
+                    'problems' => [],
+                ],
+            ],
+            'expectedProblemsListByUserBeforeAdmins' => [
+                'guest1' => ['owner1_public', 'owner2_public'],
+                'guest2' => ['owner1_public', 'owner2_public'],
+            ],
+            'expectedProblemsListByUserAfterAdmins' => [
+                'guest1' => ['owner1_private', 'owner1_public', 'owner2_public'],
+                'guest2' => ['owner1_public', 'owner2_private', 'owner2_public'],
+            ],
+        ];
+
+        // Create all users
+        $users = [];
+        foreach (array_keys($testScenario['users']) as $userName) {
+            ['identity' => $users[$userName]] = \OmegaUp\Test\Factories\User::createUser();
+        }
+
+        // Create all problems
+        $problems = [];
+        foreach ($testScenario['users'] as $ownerName => $ownerData) {
+            foreach ($ownerData['problems'] as $problemAlias => $problemData) {
+                $problems[$problemAlias] = \OmegaUp\Test\Factories\Problem::createProblem(
+                    new \OmegaUp\Test\Factories\ProblemParams([
+                        'author' => $users[$ownerName],
+                        'visibility' => $problemData['visibility'],
+                        'alias' => $problemAlias,
+                    ])
+                );
+            }
+        }
+
+        // Verify that each guest only sees public problems (before adding permissions)
+        $problemsByGuest = $testScenario['expectedProblemsListByUserBeforeAdmins'];
+        foreach ($problemsByGuest as $guestName => $expectedProblemsBeforeAdmins) {
+            $guestLogin = self::login($users[$guestName]);
+            $response = \OmegaUp\Controllers\Problem::apiList(
+                new \OmegaUp\Request(['auth_token' => $guestLogin->auth_token])
+            );
+            foreach ($expectedProblemsBeforeAdmins as $selectedProblemAlias) {
+                self::assertArrayContainsWithPredicate(
+                    $response['results'],
+                    fn(array $problem) => $problem['alias'] == $selectedProblemAlias,
+                    "{$guestName} should see problem {$selectedProblemAlias}"
+                );
+            }
+        }
+
+        // Add admins to problems according to configuration
+        foreach ($testScenario['users'] as $ownerData) {
+            foreach ($ownerData['problems'] as $problemAlias => $problemData) {
+                foreach ($problemData['admins'] as $adminName) {
+                    \OmegaUp\Test\Factories\Problem::addAdminUser(
+                        $problems[$problemAlias],
+                        $users[$adminName]
+                    );
+                }
+            }
+        }
+
+        // Verify that each guest now sees the problems they were added to as admin
+        $problemsByGuest = $testScenario['expectedProblemsListByUserAfterAdmins'];
+        foreach ($problemsByGuest as $guestName => $expectedProblemsAfterAdmins) {
+            $guestLogin = self::login($users[$guestName]);
+            $response = \OmegaUp\Controllers\Problem::apiList(
+                new \OmegaUp\Request(['auth_token' => $guestLogin->auth_token])
+            );
+            foreach ($expectedProblemsAfterAdmins as $selectedProblemAlias) {
+                self::assertArrayContainsWithPredicate(
+                    $response['results'],
+                    fn(array $problem) => $problem['alias'] == $selectedProblemAlias,
+                    "{$guestName} should see problem {$selectedProblemAlias}"
+                );
+            }
+        }
     }
 }

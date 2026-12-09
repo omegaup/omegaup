@@ -1,5 +1,10 @@
 <template>
-  <div submissions-problem>
+  <div
+    v-infinite-scroll="() => $emit('fetch-more-data')"
+    submissions-problem
+    infinite-scroll-disabled="isScrollDisabled"
+    infinite-scroll-distance="10"
+  >
     <div class="text-center mb-5 submissions-title">
       <h2>
         {{ T.submissionsListTitle }}
@@ -14,22 +19,28 @@
       </h4>
     </div>
     <div class="card">
-      <div v-if="includeUser" class="card-body d-flex align-items-center">
-        <omegaup-common-typeahead
-          :existing-options="searchResultUsers"
-          :value.sync="searchedUsername"
-          :max-results="10"
-          class="mr-2"
-          @update-existing-options="
-            (query) => $emit('update-search-result-users', query)
-          "
-        />
+      <div v-if="includeUser" class="card-body">
+        <div class="row align-items-md-center">
+          <div class="col-12 col-md">
+            <omegaup-common-typeahead
+              :existing-options="searchResultUsers"
+              :value.sync="searchedUsername"
+              :max-results="10"
+              class="w-100"
+              @update-existing-options="
+                (query) => $emit('update-search-result-users', query)
+              "
+            />
+          </div>
 
-        <a :href="hrefSearchUser">
-          <button class="btn btn-primary" type="button">
-            {{ T.searchUser }}
-          </button>
-        </a>
+          <div class="col-12 col-md-auto mt-3 mt-md-0">
+            <a :href="hrefSearchUser">
+              <button class="btn btn-primary w-100 w-md-auto" type="button">
+                {{ T.searchUser }}
+              </button>
+            </a>
+          </div>
+        </div>
       </div>
       <div class="table-responsive">
         <table class="table mb-0 submissions-table">
@@ -55,7 +66,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(submission, index) in submissions" :key="index">
+            <tr v-for="submission in submissions" :key="submission.guid">
               <td class="text-center">
                 {{ time.formatDateTime(submission.time) }}
               </td>
@@ -109,6 +120,13 @@
                 }}
               </td>
             </tr>
+            <template v-if="loading">
+              <tr v-for="index in 3" :key="index">
+                <td colspan="16">
+                  <div class="line"></div>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -117,43 +135,76 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
 import * as time from '../../time';
 import UserName from '../user/Username.vue';
 import common_Typeahead from '../common/Typeahead.vue';
-import common_Paginator from '../common/Paginator.vue';
+import infiniteScroll from 'vue-infinite-scroll';
 
-@Component({
+export default defineComponent({
+  name: 'SubmissionsList',
   components: {
     'omegaup-username': UserName,
     'omegaup-common-typeahead': common_Typeahead,
-    'omegaup-common-paginator': common_Paginator,
   },
-})
-export default class SubmissionsList extends Vue {
-  @Prop() includeUser!: boolean;
-  @Prop() submissions!: types.Submission[];
-  @Prop() searchResultUsers!: types.ListItem[];
-
-  T = T;
-  ui = ui;
-  time = time;
-  searchedUsername: null | types.ListItem = null;
-
-  get hrefSearchUser(): string {
-    if (!this.searchedUsername?.key) {
-      return '/submissions/';
-    }
-    return `/submissions/${encodeURIComponent(this.searchedUsername?.key)}/`;
-  }
-}
+  directives: {
+    infiniteScroll,
+  },
+  props: {
+    page: {
+      type: Number,
+      default: 1,
+    },
+    includeUser: {
+      type: Boolean,
+      default: false,
+    },
+    submissions: {
+      type: Array as PropType<types.Submission[]>,
+      required: true,
+    },
+    searchResultUsers: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    loading: {
+      type: Boolean,
+      default: false,
+    },
+    endOfResults: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      time,
+      searchedUsername: null as types.ListItem | null,
+    };
+  },
+  computed: {
+    hrefSearchUser(): string {
+      if (!this.searchedUsername?.key) {
+        return '/submissions/';
+      }
+      return `/submissions/${encodeURIComponent(this.searchedUsername?.key)}/`;
+    },
+    isScrollDisabled(): boolean {
+      return this.loading || this.endOfResults;
+    },
+  },
+});
 </script>
 
 <style lang="scss">
 @import '../../../../sass/main.scss';
+
 table.submissions-table > tbody > tr > td {
   vertical-align: middle;
 }
@@ -162,13 +213,41 @@ table.submissions-table > tbody > tr > td {
   background: var(--arena-submissions-list-verdict-ac-background-color);
 }
 
+.verdict-WA {
+  background: var(--arena-runs-table-status-wa-background-color);
+}
+
+.verdict-MLE {
+  background: var(--arena-runs-table-status-mle-background-color);
+}
+
+.verdict-TLE {
+  background: var(--arena-runs-table-status-tle-background-color);
+}
+
 .verdict-CE {
-  background: --arena-submissions-list-verdict-ce-background-color;
+  background: var(--arena-submissions-list-verdict-ce-background-color);
 }
 
 .verdict-JE,
 .verdict-VE {
   background: var(--arena-submissions-list-verdict-je-ve-background-color);
+}
+
+.verdict-PA {
+  background: var(--arena-runs-table-status-pa-background-color);
+}
+
+.verdict-OLE {
+  background: var(--arena-runs-table-status-ole-background-color);
+}
+
+.verdict-RTE {
+  background: var(--arena-runs-table-status-rte-background-color);
+}
+
+.verdict-RFE {
+  background: var(--arena-runs-table-status-rfe-background-color);
 }
 
 .school-text {
@@ -183,7 +262,32 @@ table.submissions-table > tbody > tr > td {
   font-size: 1.8rem;
 }
 
-[submissions-problem] .tags-input-wrapper-default {
+[submissions-problem] .omegaup-typeahead .multiselect__tags {
   padding: 0.35rem 0.25rem 0.7rem 0.25rem;
+}
+.line {
+  height: 49px;
+  background: var(
+    --arena-submissions-list-skeletonloader-final-background-color
+  );
+  border-radius: 8px;
+  animation: loading 1.5s infinite;
+}
+@keyframes loading {
+  0% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
 }
 </style>

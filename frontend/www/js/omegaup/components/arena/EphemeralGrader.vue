@@ -1,63 +1,83 @@
 <template>
-  <iframe
-    ref="grader"
-    class="mt-2 border border-white"
-    src="/grader/ephemeral/index-light.html?embedded"
-  ></iframe>
+  <ephemeral-ide
+    :accepted-languages="acceptedLanguages"
+    :initial-language="initialLanguage"
+    :problem="problem"
+    :should-show-submit-button="canSubmit"
+    :can-run="canRun"
+    :is-embedded="isEmbedded"
+    :initial-theme="initialTheme"
+    :next-submission-timestamp="nextSubmissionTimestamp"
+    :next-execution-timestamp="nextExecutionTimestamp"
+    @execute-run="() => this.$emit('execute-run')"
+  >
+  </ephemeral-ide>
 </template>
 
 <script lang="ts">
-import { Component, Vue, Prop, Ref, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
+import * as Util from '../../grader/util';
+import Ephemeral from '../../grader/Ephemeral.vue';
 
-@Component
-export default class EphemeralGrader extends Vue {
-  @Ref() grader!: HTMLIFrameElement;
-  @Prop() problem!: types.ProblemInfo;
-  @Prop({ default: false }) canSubmit!: boolean;
-  @Prop({ default: () => [] }) acceptedLanguages!: string[];
-
-  loaded = false;
-
-  mounted(): void {
-    (this.$refs.grader as HTMLIFrameElement).onload = () => this.iframeLoaded();
-  }
-
-  @Watch('problem')
-  onProblemChanged() {
-    if (!this.loaded) {
-      // This will be updated when the component is mounted.
-      return;
-    }
-    this.setSettings();
-  }
-
-  setSettings(): void {
-    ((this.$refs.grader as HTMLIFrameElement)
-      .contentWindow as Window).postMessage(
-      {
-        method: 'setSettings',
-        params: {
-          alias: this.problem.alias,
-          settings: this.problem.settings,
-          languages: this.acceptedLanguages,
-          showSubmitButton: this.canSubmit,
-        },
-      },
-      `${window.location.origin}/grader/ephemeral/embedded/`,
-    );
-  }
-
-  iframeLoaded(): void {
-    this.loaded = true;
-    this.setSettings();
-  }
-}
+export default defineComponent({
+  name: 'EphemeralGrader',
+  components: {
+    'ephemeral-ide': Ephemeral,
+  },
+  props: {
+    problem: {
+      type: Object as PropType<types.ProblemInfo>,
+      default: () => ({ ...Util.DUMMY_PROBLEM }),
+    },
+    canSubmit: {
+      type: Boolean,
+      default: false,
+    },
+    canRun: {
+      type: Boolean,
+      default: true,
+    },
+    acceptedLanguages: {
+      type: Array as PropType<string[]>,
+      default: () =>
+        Object.values(Util.supportedLanguages).map(
+          (languageInfo) => languageInfo.language,
+        ),
+    },
+    preferredLanguage: {
+      type: String as PropType<string | null>,
+      default: 'cpp17-gcc',
+    },
+    isEmbedded: {
+      type: Boolean,
+      default: true,
+    },
+    initialTheme: {
+      type: String as PropType<Util.MonacoThemes>,
+      default: Util.MonacoThemes.VSLight,
+    },
+    nextSubmissionTimestamp: {
+      type: Date as PropType<null | Date>,
+      default: null,
+    },
+    nextExecutionTimestamp: {
+      type: Date as PropType<null | Date>,
+      default: null,
+    },
+  },
+  emits: ['execute-run'],
+  computed: {
+    // note: initial source is for the IDE is also supported
+    initialLanguage(): string {
+      if (
+        !this.preferredLanguage ||
+        !this.acceptedLanguages.includes(this.preferredLanguage)
+      ) {
+        return this.acceptedLanguages[0];
+      }
+      return this.preferredLanguage;
+    },
+  },
+});
 </script>
-
-<style lang="scss" scoped>
-iframe {
-  width: 100%;
-  min-height: 40em;
-}
-</style>

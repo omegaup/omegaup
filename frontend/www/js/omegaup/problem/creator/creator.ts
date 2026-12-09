@@ -3,6 +3,11 @@ import { OmegaUp } from '../../omegaup';
 import Vue from 'vue';
 import { BootstrapVue, BootstrapVueIcons } from 'bootstrap-vue';
 import store from './store';
+import {
+  downloadInputFile,
+  downloadZipFile,
+  showUpdateSuccessMessage,
+} from './downloadHandlers';
 
 import 'bootstrap/dist/css/bootstrap.css';
 import 'bootstrap-vue/dist/bootstrap-vue.css';
@@ -18,7 +23,13 @@ OmegaUp.on('ready', () => {
       'creator-main': problem_creator,
     },
     render: function (createElement) {
-      return createElement('creator-main');
+      return createElement('creator-main', {
+        on: {
+          'show-update-success-message': showUpdateSuccessMessage,
+          'download-input-file': downloadInputFile,
+          'download-zip-file': downloadZipFile,
+        },
+      });
     },
   });
 });

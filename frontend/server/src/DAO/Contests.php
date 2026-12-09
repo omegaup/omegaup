@@ -12,8 +12,8 @@ namespace OmegaUp\DAO;
  * @package docs
  *
  * @psalm-type Contest=array{admission_mode: string, alias: string, contest_id: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, original_finish_time: \OmegaUp\Timestamp, score_mode: string, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
- * @psalm-type Contestv2=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, score_mode: string, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
- * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration?: int, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
+ * @psalm-type Contestv2=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, score_mode: string, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
+ * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
  */
 class Contests extends \OmegaUp\DAO\Base\Contests {
     /** @var string */
@@ -34,10 +34,25 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                                 Contests.rerun_id
                                 ';
 
+    /** @var string */
+    private static $contestantsLateralJoin = 'INNER JOIN LATERAL (
+        SELECT
+            COUNT(*) AS contestants
+        FROM
+            Problemset_Identities pi
+        WHERE
+            pi.problemset_id = Contests.problemset_id
+    ) AS pic ON TRUE';
+
     final public static function getByAlias(string $alias): ?\OmegaUp\DAO\VO\Contests {
         $sql = 'SELECT ' .
-        join(', ', array_keys(\OmegaUp\DAO\VO\Contests::FIELD_NAMES)) . ' ' .
-        'FROM Contests ' . 'WHERE alias = ? LIMIT 1;';
+            join(
+                ', ',
+                array_keys(
+                    \OmegaUp\DAO\VO\Contests::FIELD_NAMES
+                )
+            ) . ' ' .
+            'FROM Contests ' . 'WHERE alias = ? LIMIT 1;';
 
         /** @var array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificate_cutoff: int|null, certificates_status: string, check_plagiarism: bool, contest_for_teams: bool|null, contest_id: int, default_show_all_contestants_in_scoreboard: bool|null, description: string, feedback: string, finish_time: \OmegaUp\Timestamp, languages: null|string, last_updated: \OmegaUp\Timestamp, partial_score: bool, penalty: int, penalty_calc_policy: string, penalty_type: string, plagiarism_threshold: bool, points_decay_factor: float, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard: int, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, urgent: bool, window_length: int|null}|null */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, [$alias]);
@@ -46,6 +61,42 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         }
 
         return new \OmegaUp\DAO\VO\Contests($rs);
+    }
+
+    /**
+     * Gets multiple contests based on a list of contest IDs in a single query.
+     *
+     * @param list<int> $contestIds
+     * @return array<int, \OmegaUp\DAO\VO\Contests> Map of contest_id => Contests
+     */
+    final public static function getByPKs(array $contestIds): array {
+        if (empty($contestIds)) {
+            return [];
+        }
+
+        // Deduplicate IDs to avoid redundant parameter binding and DB work
+        $contestIds = array_values(array_unique($contestIds));
+        $placeholders = join(',', array_fill(0, count($contestIds), '?'));
+        $sql = 'SELECT ' . \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Contests::FIELD_NAMES,
+            'Contests'
+        ) . " FROM Contests WHERE contest_id IN ({$placeholders});";
+
+        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificate_cutoff: int|null, certificates_status: string, check_plagiarism: bool, contest_for_teams: bool|null, contest_id: int, default_show_all_contestants_in_scoreboard: bool|null, description: string, feedback: string, finish_time: \OmegaUp\Timestamp, languages: null|string, last_updated: \OmegaUp\Timestamp, partial_score: bool, penalty: int, penalty_calc_policy: string, penalty_type: string, plagiarism_threshold: bool, points_decay_factor: float, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard: int, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, urgent: bool, window_length: int|null}> */
+        $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            $contestIds
+        );
+
+        $contests = [];
+        foreach ($rs as $row) {
+            $contest = new \OmegaUp\DAO\VO\Contests($row);
+            if (!is_null($contest->contest_id)) {
+                $contests[$contest->contest_id] = $contest;
+            }
+        }
+
+        return $contests;
     }
 
     /**
@@ -117,8 +168,13 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
      */
     final public static function getByTitle(string $title) {
         $sql = 'SELECT ' .
-        join(', ', array_keys(\OmegaUp\DAO\VO\Contests::FIELD_NAMES)) . ' ' .
-        'FROM Contests ' . 'WHERE title = ? and archived = 0;';
+            join(
+                ', ',
+                array_keys(
+                    \OmegaUp\DAO\VO\Contests::FIELD_NAMES
+                )
+            ) . ' ' .
+            'FROM Contests ' . 'WHERE title = ? and archived = 0;';
 
         /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificate_cutoff: int|null, certificates_status: string, check_plagiarism: bool, contest_for_teams: bool|null, contest_id: int, default_show_all_contestants_in_scoreboard: bool|null, description: string, feedback: string, finish_time: \OmegaUp\Timestamp, languages: null|string, last_updated: \OmegaUp\Timestamp, partial_score: bool, penalty: int, penalty_calc_policy: string, penalty_type: string, plagiarism_threshold: bool, points_decay_factor: float, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard: int, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, urgent: bool, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, [$title]);
@@ -137,7 +193,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $fields = join(
             '',
             array_map(
-                fn (string $field): string => "c.{$field}, ",
+                fn(string $field): string => "c.{$field}, ",
                 array_keys(
                     \OmegaUp\DAO\VO\Contests::FIELD_NAMES
                 )
@@ -259,7 +315,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                     s.identity_id = ?
                     AND s.type= \'normal\'
                     AND s.problemset_id IS NOT NULL
-                    AND archived = 0
+                    AND c2.archived = 0
             )
             ORDER BY
                 c.contest_id DESC;';
@@ -302,44 +358,59 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $pageSize = 1000
     ) {
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
+
         $sql = "
-            SELECT
+            -- PATH 1: Contests organized directly by user
+            (SELECT
                 $columns,
                 ps.scoreboard_url,
                 ps.scoreboard_url_admin
-            FROM
-                Contests
-            INNER JOIN
-                Problemsets AS ps ON ps.problemset_id = Contests.problemset_id
-            INNER JOIN
-                ACLs AS a ON a.acl_id = Contests.acl_id
-            INNER JOIN
-                Identities AS ai ON a.owner_id = ai.user_id
-            LEFT JOIN
-                User_Roles ur ON ur.acl_id = Contests.acl_id
-            LEFT JOIN
-                Identities uri ON uri.user_id = ur.user_id
-            LEFT JOIN
-                Group_Roles gr ON gr.acl_id = Contests.acl_id
-            LEFT JOIN
-                Groups_Identities gi ON gi.group_id = gr.group_id
-            WHERE
-                ai.identity_id = ? OR
-                (ur.role_id = ? AND uri.identity_id = ?) OR
-                (gr.role_id = ? AND gi.identity_id = ?)
-                AND archived = 0
-            GROUP BY
-                Contests.contest_id
-            ORDER BY
-                Contests.contest_id DESC
-            LIMIT ?, ?;";
+            FROM Contests
+            INNER JOIN Problemsets AS ps ON ps.problemset_id = Contests.problemset_id
+            INNER JOIN ACLs AS a ON a.acl_id = Contests.acl_id
+            INNER JOIN Identities AS ai ON a.owner_id = ai.user_id
+            WHERE ai.identity_id = ? AND Contests.archived = 0)
+
+            UNION DISTINCT
+
+            -- PATH 2: Contests where user has admin role via User_Roles
+            (SELECT
+                $columns,
+                ps.scoreboard_url,
+                ps.scoreboard_url_admin
+            FROM Contests
+            INNER JOIN Problemsets AS ps ON ps.problemset_id = Contests.problemset_id
+            INNER JOIN User_Roles ur ON ur.acl_id = Contests.acl_id
+            INNER JOIN Identities i ON i.user_id = ur.user_id
+            WHERE i.identity_id = ? AND ur.role_id = ? AND Contests.archived = 0)
+
+            UNION DISTINCT
+
+            -- PATH 3: Contests where user has admin role via Group_Roles
+            (SELECT
+                $columns,
+                ps.scoreboard_url,
+                ps.scoreboard_url_admin
+            FROM Contests
+            INNER JOIN Problemsets AS ps ON ps.problemset_id = Contests.problemset_id
+            INNER JOIN Group_Roles gr ON gr.acl_id = Contests.acl_id
+            INNER JOIN Groups_Identities gi ON gi.group_id = gr.group_id
+            WHERE gi.identity_id = ? AND gr.role_id = ? AND Contests.archived = 0)
+
+            ORDER BY contest_id DESC
+            LIMIT ?, ?;
+        ";
 
         $params = [
+            // PATH 1: Direct owner lookup
+            $identityId,
+            // PATH 2: User role lookup
             $identityId,
             \OmegaUp\Authorization::ADMIN_ROLE,
+            // PATH 3: Group role lookup
             $identityId,
             \OmegaUp\Authorization::ADMIN_ROLE,
-            $identityId,
+            // Pagination
             max(0, $page - 1) * $pageSize,
             $pageSize,
         ];
@@ -377,7 +448,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             $sql .= ' ORDER BY `Contests`.`' . \OmegaUp\MySQLConnection::getInstance()->escape(
                 $order
             ) . '` ' .
-                    ($orderType == 'DESC' ? 'DESC' : 'ASC');
+                ($orderType == 'DESC' ? 'DESC' : 'ASC');
         }
         if (!is_null($page)) {
             $sql .= ' LIMIT ' . (($page - 1) * $pageSize) . ', ' . intval(
@@ -416,11 +487,11 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         $sql = '
             FROM
-                Contests
-            INNER JOIN
-                ACLs a ON a.acl_id = Contests.acl_id
-            INNER JOIN
-                Users u ON u.user_id = a.owner_id
+                Users u
+            STRAIGHT_JOIN
+                ACLs a ON a.owner_id = u.user_id
+            STRAIGHT_JOIN
+                Contests ON Contests.acl_id = a.acl_id
             INNER JOIN
                 Problemsets p ON p.problemset_id = Contests.problemset_id
             WHERE
@@ -502,7 +573,8 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $page = 1,
         int $pageSize = 1000,
         int $active = \OmegaUp\DAO\Enum\ActiveStatus::ALL,
-        ?string $query = null
+        ?string $query = null,
+        int $orderBy = 0
     ) {
         $activeCondition = \OmegaUp\DAO\Enum\ActiveStatus::sql(
             $active
@@ -515,16 +587,20 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             $filter['type']
         );
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
-        $sqlCount = 'SELECT
-                        COUNT(*)
-                    ';
+        $sqlCount = '
+            SELECT
+                COUNT(DISTINCT Contests.contest_id)
+        ';
 
         $select = "SELECT
                         $columns,
                         p.scoreboard_url,
                         p.scoreboard_url_admin,
-                        0 AS contestants,
+                        pic.contestants,
+                        TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
+                        1 AS participating,
                         ANY_VALUE(organizer.username) AS organizer";
 
         $sql = "
@@ -574,12 +650,13 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Identities AS organizer
             ON
                 a.owner_id = organizer.user_id
+            {$contestantsLateralJoin}
             WHERE
                 $recommendedCondition AND
                 $activeCondition AND
                 $queryCondition AND
                 archived = 0
-            GROUP BY Contests.contest_id
+            GROUP BY Contests.contest_id, pic.contestants
         ";
         $params = [
             // Direct participation
@@ -598,22 +675,69 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             $params[] = $filter['query'];
         }
 
+        $countSql = "
+            FROM
+                (SELECT
+                    pi.problemset_id
+                FROM
+                    Problemset_Identities pi
+                WHERE
+                    pi.identity_id = ?
+                UNION DISTINCT
+                SELECT
+                    p.problemset_id
+                FROM
+                    Groups_Identities gi
+                INNER JOIN
+                    Group_Roles gr ON gi.group_id = gr.group_id
+                INNER JOIN
+                    Problemsets p ON gr.acl_id = p.acl_id
+                WHERE
+                    gi.identity_id = ? AND gr.role_id = ?
+                UNION DISTINCT
+                SELECT
+                    p.problemset_id
+                FROM
+                    Teams t
+                INNER JOIN
+                    Teams_Group_Roles tgr ON t.team_group_id = tgr.team_group_id
+                INNER JOIN
+                    Problemsets p ON tgr.acl_id = p.acl_id
+                WHERE
+                    t.identity_id = ? AND tgr.role_id = ?
+                ) pps
+            INNER JOIN
+                Contests
+            ON
+                Contests.problemset_id = pps.problemset_id
+            WHERE
+                $recommendedCondition AND
+                $activeCondition AND
+                $queryCondition AND
+                archived = 0
+        ";
+
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
-            "{$sqlCount} {$sql}",
+            "{$sqlCount} {$countSql}",
             $params
         );
 
+        $order = self::getOrder($orderBy, 'finish_time');
+
         $limits = '
-            ORDER BY
-                recommended DESC,
-                finish_time DESC
+            ORDER BY ';
+        if ($orderBy === \OmegaUp\DAO\Enum\ContestOrderStatus::NONE) {
+            $limits .= 'recommended DESC, ';
+        }
+        $limits .= "
+                {$order}
             LIMIT ?, ?;
-        ';
+        ";
         $params[] = max(0, $page - 1) * $pageSize;
         $params[] = intval($pageSize);
 
-        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
+        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             "{$select} {$sql} {$limits}",
             $params
@@ -621,7 +745,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         $contests = [];
         foreach ($rs as $row) {
-            $row['participating'] = true;
+            $row['participating'] = boolval($row['participating']);
             $contests[] = $row;
         }
         return [
@@ -663,6 +787,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                         p.scoreboard_url,
                         p.scoreboard_url_admin,
                         0 AS contestants,
+                        TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                         ANY_VALUE(organizer.username) AS organizer";
 
         $sql = "
@@ -736,7 +861,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             LIMIT 1;
         ';
 
-        /** @var array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}|null */
+        /** @var array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}|null */
         $contest = \OmegaUp\MySQLConnection::getInstance()->GetRow(
             "{$select} {$sql} {$limits}",
             $params
@@ -758,10 +883,12 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $identity_id,
         int $page = 1,
         int $pageSize = 1000,
-        ?string $query = null
+        int $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::ALL,
+        ?string $query = null,
+        int $orderBy = 0
     ) {
         $endCheck = \OmegaUp\DAO\Enum\ActiveStatus::sql(
-            \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE
+            $activeContests
         );
         $recommendedCheck = \OmegaUp\DAO\Enum\RecommendedStatus::sql(
             \OmegaUp\DAO\Enum\ActiveStatus::ALL
@@ -769,15 +896,24 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
         $filter = self::formatSearch($query);
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
-        $sqlCount = 'SELECT
+        $sqlCount = "
+                    SELECT
                         COUNT(*)
-                    ';
+                    FROM
+                        Contests
+                    WHERE
+                        $recommendedCheck AND $endCheck AND $queryCheck
+                        AND `admission_mode` IN ('public', 'registration')
+                        AND archived = 0
+                    ";
 
         $select = "SELECT
                     $columns,
-                    0 AS contestants,
+                    pic.contestants,
                     ANY_VALUE(organizer.username) AS organizer,
+                    TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                     (participating.identity_id IS NOT NULL) AS `participating`";
 
         $sql = "
@@ -791,6 +927,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Identities AS organizer
             ON
                 a.owner_id = organizer.user_id
+            {$contestantsLateralJoin}
             LEFT JOIN
                 Problemset_Identities participating
             ON
@@ -798,36 +935,40 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 participating.identity_id = ?
             WHERE
                 $recommendedCheck  AND $endCheck AND $queryCheck
-                AND `admission_mode` != 'private'
-                AND archived = 0
-            GROUP BY
-                Contests.contest_id";
+                AND `admission_mode` IN ('public', 'registration')
+                AND archived = 0";
 
-        $params = [$identity_id];
+        $countParams = [];
         if ($filter['type'] === \OmegaUp\DAO\Enum\FilteredStatus::FULLTEXT) {
-            $params[] = $filter['query'];
+            $countParams[] = $filter['query'];
         } elseif ($filter['type'] === \OmegaUp\DAO\Enum\FilteredStatus::SIMPLE) {
-            $params[] = $filter['query'];
-            $params[] = $filter['query'];
+            $countParams[] = $filter['query'];
+            $countParams[] = $filter['query'];
         }
 
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
-            "{$sqlCount} {$sql}",
-            $params
+            $sqlCount,
+            $countParams
         );
 
-        $limits = '
+        $params = [$identity_id];
+        $params = array_merge($params, $countParams);
+
+        $order = self::getOrder($orderBy);
+
+        $limits = "
             ORDER BY
+                {$order},
                 `last_updated` DESC,
                 `recommended` DESC,
                 `finish_time` DESC,
                 `contest_id` DESC
-            LIMIT ?, ?;';
+            LIMIT ?, ?;";
         $params[] = max(0, $page - 1) * $pageSize;
         $params[] = intval($pageSize);
 
-        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
+        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             "{$select} {$sql} {$limits}",
             $params
@@ -872,7 +1013,8 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $rowsPerPage = 1000,
         int $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::ALL,
         int $recommendedContests = \OmegaUp\DAO\Enum\RecommendedStatus::ALL,
-        ?string $query = null
+        ?string $query = null,
+        int $orderBy = 0
     ): array {
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
         $endCheck = \OmegaUp\DAO\Enum\ActiveStatus::sql($activeContests);
@@ -977,18 +1119,37 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             participating.problemset_id = Contests.problemset_id AND
             participating.identity_id = ?
         WHERE
-            admission_mode <> 'private'
+            admission_mode IN ('public', 'registration') AND archived = 0
         )
         ";
 
-        $sqlCount = 'SELECT
-                        COUNT(*) AS number_of_rows
-                    ';
+        $sqlCountQuery = "
+            SELECT COUNT(DISTINCT Contests.contest_id)
+            FROM
+                ($sqlRelevantContests) rc
+            INNER JOIN
+                Contests ON Contests.contest_id = rc.contest_id
+            WHERE
+                $recommendedCheck AND $endCheck AND $queryCheck
+                AND archived = 0
+        ";
 
         $select = "SELECT
                         $columns,
-                        0 AS contestants,
+                        (
+                            SELECT COUNT(*)
+                            FROM Problemset_Identities pi2
+                            WHERE pi2.problemset_id = Contests.problemset_id
+                        ) AS contestants,
                         ANY_VALUE(organizer.username) AS organizer,
+                        IF(
+                            window_length IS NULL,
+                            TIMESTAMPDIFF(
+                                MINUTE, start_time,
+                                finish_time
+                            ),
+                            window_length
+                        ) AS duration_minutes,
                         BIT_OR(rc.participating) AS participating";
         $sql = "
         FROM
@@ -1027,22 +1188,27 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             $params[] = $filter['query'];
         }
 
-        /** @var list<array{number_of_rows: int}> */
-        $count = \OmegaUp\MySQLConnection::getInstance()->GetAll(
-            "{$sqlCount} {$sql}",
+        /** @var int|null */
+        $totalCount = \OmegaUp\MySQLConnection::getInstance()->GetOne(
+            $sqlCountQuery,
             $params
         );
 
+        $order = self::getOrder($orderBy);
+
         $limits = '
-            ORDER BY
-                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC,
-                recommended DESC,
-                original_finish_time DESC
-            LIMIT ?, ?';
+            ORDER BY ';
+        if ($orderBy === \OmegaUp\DAO\Enum\ContestOrderStatus::NONE) {
+            $limits .= 'recommended DESC, ';
+        }
+        $limits .= "
+                {$order},
+                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC
+            LIMIT ?, ?";
 
         $params[] = max(0, $page - 1) * $rowsPerPage;
         $params[] = intval($rowsPerPage);
-        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
+        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int|null, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             "{$select} {$sql} {$limits}",
             $params
@@ -1051,11 +1217,12 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $contests = [];
         foreach ($rs as $row) {
             $row['participating'] = boolval($row['participating']);
+            $row['contestants'] = intval($row['contestants']);
             $contests[] = $row;
         }
         return [
             'contests' => $contests,
-            'count' => count($count),
+            'count' => intval($totalCount),
         ];
     }
 
@@ -1067,7 +1234,8 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $rowsPerPage = 1000,
         int $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::ALL,
         int $recommendedContests = \OmegaUp\DAO\Enum\RecommendedStatus::ALL,
-        ?string $query = null
+        ?string $query = null,
+        int $orderBy = 0
     ): array {
         $endCheck = \OmegaUp\DAO\Enum\ActiveStatus::sql($activeContests);
         $recommendedCheck = \OmegaUp\DAO\Enum\RecommendedStatus::sql(
@@ -1077,15 +1245,34 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
 
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
-        $sqlCount = 'SELECT
+        $sqlCount = "
+                    SELECT
                         COUNT(*)
-                    ';
+                    FROM
+                        `Contests`
+                    WHERE
+                        `admission_mode` IN ('public', 'registration')
+                        AND $recommendedCheck
+                        AND $endCheck
+                        AND $queryCheck
+                        AND archived = 0
+                    ";
 
         $select = "SELECT
                         $columns,
-                        0 AS `contestants`,
+                        pic.contestants,
                         ANY_VALUE(organizer.username) AS organizer,
+                        IF(
+                            window_length IS NULL,
+                            TIMESTAMPDIFF(
+                                MINUTE,
+                                start_time,
+                                finish_time
+                            ),
+                            window_length
+                        ) AS duration_minutes,
                         FALSE AS `participating`
                         ";
         $sql = "
@@ -1099,15 +1286,13 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                     Identities AS organizer
                 ON
                     a.owner_id = organizer.user_id
+                {$contestantsLateralJoin}
                 WHERE
-                    `admission_mode` <> 'private'
+                    `admission_mode` IN ('public', 'registration')
                     AND $recommendedCheck
                     AND $endCheck
                     AND $queryCheck
-                    AND archived = 0
-                GROUP BY
-                    Contests.contest_id
-                ";
+                    AND archived = 0";
 
         $params = [];
         if ($filter['type'] === \OmegaUp\DAO\Enum\FilteredStatus::FULLTEXT) {
@@ -1119,19 +1304,24 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
-            "{$sqlCount} {$sql}",
+            $sqlCount,
             $params
         );
 
+        $order = self::getOrder($orderBy);
+
         $limits = '
-                ORDER BY
-                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC,
-                `recommended` DESC,
-                `original_finish_time` DESC
-            LIMIT ?, ?';
+            ORDER BY ';
+        if ($orderBy === \OmegaUp\DAO\Enum\ContestOrderStatus::NONE) {
+            $limits .= '`recommended` DESC, ';
+        }
+        $limits .= "
+                {$order},
+                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC
+            LIMIT ?, ?";
         $params[] = max(0, $page - 1) * $rowsPerPage;
         $params[] = intval($rowsPerPage);
-        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
+        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             "{$select} {$sql} {$limits}",
             $params
@@ -1155,7 +1345,8 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         int $rowsPerPage = 1000,
         int $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::ALL,
         int $recommendedContests = \OmegaUp\DAO\Enum\RecommendedStatus::ALL,
-        ?string $query = null
+        ?string $query = null,
+        int $orderBy = 0
     ) {
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
         $endCheck = \OmegaUp\DAO\Enum\ActiveStatus::sql($activeContests);
@@ -1164,15 +1355,22 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         );
         $filter = self::formatSearch($query);
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
-        $sqlCount = 'SELECT
+        $sqlCount = "
+                    SELECT
                         COUNT(*)
-                    ';
+                    FROM
+                        Contests
+                    WHERE
+                        $recommendedCheck AND $endCheck AND $queryCheck AND archived = 0
+                    ";
 
         $select = "SELECT
                         $columns,
-                        0 AS contestants,
+                        pic.contestants,
                         ANY_VALUE(organizer.username) AS organizer,
+                        TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                         TRUE AS participating";
         $sql = "
                 FROM
@@ -1185,9 +1383,8 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                     Identities AS organizer
                 ON
                     a.owner_id = organizer.user_id
+                {$contestantsLateralJoin}
                 WHERE $recommendedCheck AND $endCheck AND $queryCheck AND archived = 0
-                GROUP BY
-                    Contests.contest_id
                 ";
 
         $params = [];
@@ -1200,20 +1397,25 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
-            "{$sqlCount} {$sql}",
+            $sqlCount,
             $params
         );
 
+        $order = self::getOrder($orderBy);
+
         $limits = '
-            ORDER BY
-                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC,
-                `recommended` DESC,
-                `original_finish_time` DESC
-            LIMIT ?, ?;';
+            ORDER BY ';
+        if ($orderBy === \OmegaUp\DAO\Enum\ContestOrderStatus::NONE) {
+            $limits .= '`recommended` DESC, ';
+        }
+        $limits .= "
+                {$order},
+                CASE WHEN original_finish_time > NOW() THEN 1 ELSE 0 END DESC
+            LIMIT ?, ?";
 
         $params[] = max(0, $page - 1) * $rowsPerPage;
         $params[] = intval($rowsPerPage);
-        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
+        /** @var list<array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: int, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             "{$select} {$sql} {$limits}",
             $params
@@ -1426,7 +1628,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 User_Rank ur ON ur.user_id = i.user_id
             WHERE
                 pal.problemset_id = ?
-        ) UNION (
+        ) UNION ALL (
             SELECT
                 i.username,
                 p.alias,
@@ -1449,8 +1651,9 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Problems p ON p.problem_id = s.problem_id
             WHERE
                 sl.problemset_id = ?
-        ) ORDER BY
-            time DESC';
+        )';
+
+        $sqlOrder = ' ORDER BY time DESC';
 
         $sqlCount = "
             SELECT
@@ -1468,7 +1671,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         /** @var list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int, name: null|string, time: \OmegaUp\Timestamp, username: string}> */
         $activity = \OmegaUp\MySQLConnection::getInstance()->GetAll(
-            $sql . $sqlLimit,
+            $sql . $sqlOrder . $sqlLimit,
             [
                 $contest->problemset_id,
                 $contest->problemset_id,
@@ -1481,5 +1684,19 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             'activity' => $activity,
             'totalRows' => $totalRows,
         ];
+    }
+
+    private static function getOrder(
+        int $orderBy,
+        string $defaultOrder = '`original_finish_time`',
+        string $orderMode = 'DESC'
+    ): string {
+        $order = \OmegaUp\DAO\Enum\ContestOrderStatus::sql(
+            $orderBy
+        ) ?: $defaultOrder;
+
+        $result = "{$order} {$orderMode}";
+
+        return $result;
     }
 }

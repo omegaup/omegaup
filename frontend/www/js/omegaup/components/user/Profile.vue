@@ -22,6 +22,14 @@
             :profile-badges="profileBadges"
             :visitor-badges="visitorBadges"
             :selected-tab.sync="currentViewProfileSelectedTab"
+            :heatmap-data="heatmapData"
+            :available-years="availableYears"
+            :profile-statistics="profileStatistics"
+            @heatmap-year-changed="
+              (year) => $emit('heatmap-year-changed', year)
+            "
+            @save-readme="(payload) => $emit('save-readme', payload)"
+            @report-readme="(payload) => $emit('report-readme', payload)"
           ></omegaup-user-view-profile>
         </template>
         <template v-else-if="currentSelectedTab === 'edit-basic-information'">
@@ -44,6 +52,11 @@
               (request) => $emit('update-user-preferences', request)
             "
           ></omegaup-user-edit-preferences>
+        </template>
+        <template v-else-if="currentSelectedTab === 'edit-code-templates'">
+          <omegaup-user-edit-code-templates
+            :profile="profile"
+          ></omegaup-user-edit-code-templates>
         </template>
         <template v-else-if="currentSelectedTab === 'manage-schools'">
           <omegaup-user-manage-schools
@@ -96,21 +109,30 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
-import * as ui from '../../ui';
-import T from '../../lang';
+import { Component, Prop, Vue, Watch } from 'vue-property-decorator';
 import { dao, types } from '../../api_types';
-import user_ProfileWrapper from './ProfileWrapper.vue';
-import user_ViewProfile from './ViewProfile.vue';
-import user_PreferencesEdit from './PreferencesEdit.vue';
+import T from '../../lang';
+import * as ui from '../../ui';
 import user_BasicInformationEdit from './BasicInformationEdit.vue';
-import user_PasswordEdit from './PasswordEdit.vue';
-import user_PasswordAdd from './PasswordAdd.vue';
-import { urlMapping } from './SidebarMainInfo.vue';
-import user_ManageSchools from './ManageSchools.vue';
-import user_ManageIdentities from './ManageIdentities.vue';
-import user_ManageApiTokens from './ManageApiTokens.vue';
+import user_CodeTemplatesEdit from './CodeTemplatesEdit.vue';
 import userDeleteAccount from './DeleteAccount.vue';
+import user_ManageApiTokens from './ManageApiTokens.vue';
+import user_ManageIdentities from './ManageIdentities.vue';
+import user_ManageSchools from './ManageSchools.vue';
+import user_PasswordAdd from './PasswordAdd.vue';
+import user_PasswordEdit from './PasswordEdit.vue';
+import user_PreferencesEdit from './PreferencesEdit.vue';
+import { DifficultyStats } from './ProblemSolvingProgress.vue';
+import user_ProfileWrapper from './ProfileWrapper.vue';
+import { urlMapping } from './SidebarMainInfo.vue';
+import user_ViewProfile from './ViewProfile.vue';
+
+export interface ProfileStatistics {
+  solved: number;
+  attempting: number;
+  difficulty: DifficultyStats;
+  tags: Array<{ name: string; count: number }>;
+}
 
 @Component({
   components: {
@@ -118,6 +140,7 @@ import userDeleteAccount from './DeleteAccount.vue';
     'omegaup-user-view-profile': user_ViewProfile,
     'omegaup-user-edit-preferences': user_PreferencesEdit,
     'omegaup-user-edit-basic-information': user_BasicInformationEdit,
+    'omegaup-user-edit-code-templates': user_CodeTemplatesEdit,
     'omegaup-user-edit-password': user_PasswordEdit,
     'omegaup-user-add-password': user_PasswordAdd,
     'omegaup-user-manage-identities': user_ManageIdentities,
@@ -139,11 +162,22 @@ export default class Profile extends Vue {
   @Prop() programmingLanguages!: { [key: string]: string };
   @Prop() hasPassword!: boolean;
   @Prop() searchResultSchools!: types.SchoolListItem[];
+  @Prop({ default: () => [] }) heatmapData!: Array<{
+    date: string;
+    count: number;
+  }>;
+  @Prop({ default: () => [] }) availableYears!: number[];
+  @Prop({ default: null }) profileStatistics!: ProfileStatistics | null;
 
   T = T;
   ui = ui;
   currentSelectedTab = this.selectedTab;
   currentViewProfileSelectedTab = this.viewProfileSelectedTab;
+
+  @Watch('viewProfileSelectedTab')
+  onViewProfileSelectedTabChanged(newValue: string | null) {
+    this.currentViewProfileSelectedTab = newValue;
+  }
 
   get currentTitle(): string {
     if (!this.profile.is_own_profile) {

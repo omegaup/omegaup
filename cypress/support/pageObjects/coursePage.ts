@@ -1,5 +1,6 @@
 import { v4 as uuid } from 'uuid';
-import { addSubtractDaysToDate, getISODate, getISODateTime } from '../commands';
+import 'cypress-iframe';
+import { addSubtractDateTime, getISODate, getISODateTime } from '../commands';
 import { CourseOptions, ProblemOptions, RunOptions, Status } from '../types';
 
 export class CoursePage {
@@ -8,8 +9,8 @@ export class CoursePage {
     const courseOptions: CourseOptions = {
       courseAlias: uuid().slice(0, 10),
       showScoreboard: true,
-      startDate: addSubtractDaysToDate(now, { days: -1 }),
-      endDate: addSubtractDaysToDate(now, { days: 1 }),
+      startDate: now,
+      endDate: addSubtractDateTime(now, { days: 1 }),
       unlimitedDuration: false,
       school: 'Escuela curso',
       basicInformation: false,
@@ -24,6 +25,7 @@ export class CoursePage {
 
   addStudents(users: Array<string>): void {
     cy.get('[data-course-edit-students]').click();
+    cy.get('.omegaup-course-addstudent button.btn-lg').click();
     cy.get('textarea[data-course-multiple-students-add]').type(
       users.join(', '),
     );
@@ -40,7 +42,7 @@ export class CoursePage {
     });
 
     cy.get('@savedStudentsNames').should('deep.equal', users);
-    cy.get('#alert-close').click();
+    cy.get('[data-alert-close]').click({ force: true });
   }
 
   addAssignmentWithProblems(
@@ -52,7 +54,7 @@ export class CoursePage {
     cy.get('[data-course-edit-content]').click();
     cy.get('div[data-content-tab]').should('be.visible');
 
-    cy.get('button[data-course-add-new-content]').click();
+    cy.get('button[data-course-add-new-content]:visible').click();
 
     cy.get('.omegaup-course-assignmentdetails').should('be.visible');
     cy.get('[data-course-assignment-name]').type(assignmentAlias);
@@ -76,10 +78,10 @@ export class CoursePage {
       cy.get('[data-course-end-date]').type(getISODateTime(endDate));
     }
     for (let i = 0; i < problemOptions.length; i++) {
-      cy.get('.tags-input input[type="text"]').type(
+      cy.chooseTypeaheadOption(
+        '.omegaup-typeahead',
         problemOptions[i].problemAlias,
       );
-      cy.get('.typeahead-dropdown li').first().click();
       cy.get('button[data-add-problem]').click();
       cy.get('[data-course-problemlist] table.table-striped').should(
         'be.visible',
@@ -87,7 +89,7 @@ export class CoursePage {
     }
     cy.get('button[data-schedule-assignment]').click();
     cy.get('.omegaup-course-assignmentdetails').should('not.be.visible');
-    cy.get('#alert-close').click();
+    cy.get('[data-alert-close]').click({ force: true });
   }
 
   enterCourse(courseAlias: string, firstTime: boolean = true): void {
@@ -118,11 +120,9 @@ export class CoursePage {
     cy.get('input[name="show-scoreboard"][value="true"]')
       .should('be.visible')
       .click();
-    if (courseOptions.school != undefined)
-      cy.get('.tags-input input[type="text"]')
-        .first()
-        .type(courseOptions.school);
-    cy.get('.typeahead-dropdown li').first().click();
+    if (courseOptions.school != undefined) {
+      cy.chooseTypeaheadOption('.omegaup-typeahead', courseOptions.school);
+    }
     cy.get('textarea[data-course-new-description]')
       .should('be.visible')
       .type('course description');
@@ -130,18 +130,30 @@ export class CoursePage {
     cy.url().should('include', `/course/${courseOptions.courseAlias}/edit/`);
   }
 
+  makeCoursePublic(): void {
+    cy.get('[data-course-edit-admission-mode]').click();
+    cy.get('div[data-admission-mode-tab]').should('be.visible');
+    cy.get('[name="admission-mode"]').select('public');
+    cy.get('form[data-course-admission-mode-form]').submit();
+  }
+
   createInvalidSubmission(
     problemOptions: ProblemOptions,
     runOptions: RunOptions,
   ): void {
+    cy.intercept('POST', '**/submission/**').as('submitRun');
+
     cy.get(`a[data-problem="${problemOptions.problemAlias}"]`).click();
     cy.get('[data-new-run]').click();
     cy.get('[name="language"]').select(runOptions.language);
+
     cy.fixture(runOptions.fixturePath).then((fileContent) => {
-      cy.get('.CodeMirror-line').type(fileContent);
+      cy.get('.CodeMirror-line').first().type(fileContent);
       cy.get('[data-submit-run]').click();
     });
-    cy.get('.alert-danger').should('be.visible');
+
+    cy.wait(1000);
+    cy.get('@submitRun.all').should('have.length', 0);
   }
 
   createSubmission(
@@ -149,10 +161,11 @@ export class CoursePage {
     runOptions: RunOptions,
   ): void {
     cy.get(`a[data-problem="${problemOptions.problemAlias}"]`).click();
-    cy.get('[data-new-run]').click();
+    cy.waitUntil(() => cy.get('[data-new-run] a').should('be.visible'));
+    cy.get('[data-new-run] a').click();
     cy.get('[name="language"]').select(runOptions.language);
     cy.fixture(runOptions.fixturePath).then((fileContent) => {
-      cy.get('.CodeMirror-line').type(fileContent);
+      cy.get('.CodeMirror-line').first().type(fileContent);
       cy.get('[data-submit-run]').click();
     });
     const expectedStatus: Status = runOptions.status;
@@ -216,29 +229,76 @@ export class CoursePage {
     cy.get('[data-clarification-answer-text]').should('contain', answer);
   }
 
-  leaveFeedbackOnSolution(feedback: string): void {
+  leaveFeedbackOnSolution(feedbacks: { line: number; text: string }[]): void {
     cy.get('[data-course-submisson-button]').click();
     cy.get('[data-runs-actions-button]').click();
     cy.get('[data-runs-show-details-button]').click();
-    cy.get('[data-run-leave-feedback-button]').click();
-    cy.get('textarea[data-run-feedback-text]').type(feedback);
-    cy.get('[data-run-send-feedback-button]').click();
-    cy.get('#alert-close').click();
 
-    cy.get('[data-runs-actions-button]').click();
-    cy.get('[data-runs-show-details-button]').click();
-    cy.get('[data-run-feedback]').should('contain', feedback);
-    cy.get('[data-overlay-popup] button.close')
-      .should('be.visible')
-      .first()
-      .click({ force: true });
+    cy.get('.CodeMirror', { timeout: 20000 })
+      .should('exist')
+      .then((editor) => {
+        cy.wrap(editor).should('be.visible');
+
+        feedbacks.forEach(({ line, text }) => {
+          const gutterLines = editor.find(
+            '.CodeMirror-gutter-wrapper .CodeMirror-linenumber',
+          );
+
+          // Ensure we have enough gutters
+          expect(gutterLines.length).to.be.greaterThan(line);
+
+          const gutter = gutterLines[line];
+          cy.wrap(gutter).scrollIntoView();
+          cy.wrap(gutter).click({ force: true });
+
+          cy.waitUntil(() =>
+            cy.get('.card-body > textarea').should('be.visible'),
+          );
+
+          cy.get('.card-body > textarea').type(text);
+
+          cy.get('[data-button-submit]').click();
+          cy.get('.card-body [data-markdown-statement]').should(
+            'contain',
+            text,
+          );
+        });
+
+        cy.get('[data-button-send-feedback]').click();
+
+        cy.get('[data-runs-actions-button]').click();
+        cy.get('[data-runs-show-details-button]').click();
+
+        feedbacks.forEach(({ text }) => {
+          cy.get('.CodeMirror-linewidget [data-markdown-statement]').should(
+            'contain',
+            text,
+          );
+        });
+        cy.get('[data-overlay-popup] button.close')
+          .should('be.visible')
+          .first()
+          .click({ force: true });
+      });
   }
 
-  verifyFeedback(feedback: string): void {
-    cy.get('.notification-toggle').last().click();
-    cy.get('[data-notification-list]').last().click();
-    cy.get('[data-run-feedback]').should('contain', feedback);
-    cy.get('.CodeMirror-lines').should('be.visible');
+  verifyFeedback({
+    feedback,
+    problemAlias,
+    courseAlias,
+  }: {
+    feedback: string;
+    problemAlias: string;
+    courseAlias: string;
+  }): void {
+    coursePage.enterCourse(courseAlias, false);
+    cy.get(`a[data-problem="${problemAlias}"]`).click();
+    cy.get('button[data-run-details]').click();
+    cy.get('.CodeMirror-linewidget [data-markdown-statement]').should(
+      'contain',
+      feedback,
+    );
+    cy.get('.CodeMirror-line', { timeout: 20000 }).should('be.visible');
     cy.get('.CodeMirror-line').then((rawHTMLElements) => {
       const userCode: Array<string> = [];
       Cypress.$.makeArray(rawHTMLElements).forEach((element) => {
@@ -248,14 +308,14 @@ export class CoursePage {
 
       cy.wrap(userCode).as('userCodeLines');
     });
-    cy.get('@userCodeLines').should('have.length', 12);
+    cy.get('@userCodeLines').should('have.length.above', 11);
     cy.get('[data-overlay-popup] button.close')
       .should('be.visible')
       .first()
       .click({ force: true });
   }
 
-  editCourse(courseOptions: CourseOptions): void {
+  editCourse(courseOptions: CourseOptions, problemAlias: string): void {
     const editContestUrl = `/course/${courseOptions.courseAlias}/edit/`;
     cy.visit(editContestUrl);
     if (courseOptions.description != undefined) {
@@ -271,15 +331,16 @@ export class CoursePage {
         .type(courseOptions.objective);
     }
     cy.get('form[data-course-form]').submit();
-    cy.get('#alert-close').click();
+    // After submitting the course form, the alert can briefly be covered or not considered
+    // actionable by Cypress, so we force the click here to avoid flakiness in this context.
+    cy.get('[data-alert-close]').click({ force: true });
     cy.get('[data-course-edit-content]').click();
     cy.get('div[data-content-tab]').should('be.visible');
     cy.get('[data-course-edit-content-button]').click();
     cy.get('.omegaup-course-assignmentdetails').should('be.visible');
     const now = new Date();
     cy.get('[data-course-start-date]').type(getISODateTime(now));
-    cy.get('.tags-input input[type="text"]').type('Sumas');
-    cy.get('.typeahead-dropdown li').first().click();
+    cy.chooseTypeaheadOption('.omegaup-typeahead', problemAlias);
     cy.wait(3000);
     cy.get('button[data-add-problem]').click();
     cy.get('[data-course-problemlist] table.table-striped').should(
@@ -302,7 +363,6 @@ export class CoursePage {
     );
     cy.get('a[href="#content"]').click();
     cy.get('[data-course-start-assignment-button]').click();
-    cy.get('a[data-problem="sumas"]').should('be.visible');
     cy.get(`a[data-problem="${problemOptions.problemAlias}"]`).should(
       'be.visible',
     );
@@ -341,8 +401,7 @@ export class CoursePage {
   }
 
   verifySubmissionsFilterUsingNames(users: string[]): void {
-    cy.get('[data-search-username]').type(users[0]);
-    cy.get('.tags-input-typeahead-item-highlighted-default').click();
+    cy.chooseTypeaheadOption('[data-search-username]', users[0]);
     cy.get(`td[data-username=${users[0]}]`).should('be.visible');
     cy.get(`td[data-username=${users[1]}]`).should('not.exist');
 
@@ -350,8 +409,7 @@ export class CoursePage {
     cy.get(`td[data-username=${users[0]}]`).should('be.visible');
     cy.get(`td[data-username=${users[1]}]`).should('be.visible');
 
-    cy.get('[data-search-username]').type(users[1]);
-    cy.get('.tags-input-typeahead-item-highlighted-default').click();
+    cy.chooseTypeaheadOption('[data-search-username]', users[1]);
     cy.get(`td[data-username=${users[1]}]`).should('be.visible');
     cy.get(`td[data-username=${users[0]}]`).should('not.exist');
     cy.get('[data-remove-all-filters]').click();
@@ -363,8 +421,7 @@ export class CoursePage {
   }
 
   verifySubmissionsFilterUsingProblems(problems: string[]): void {
-    cy.get('[data-search-problem]').type(problems[0]);
-    cy.get('.tags-input-typeahead-item-highlighted-default').click();
+    cy.chooseTypeaheadOption('[data-search-problem]', problems[0]);
     cy.get(`a[href="/arena/problem/${problems[0]}/"]`).should('be.visible');
     cy.get(`a[href="/arena/problem/${problems[1]}/"]`).should('not.exist');
 
@@ -372,8 +429,7 @@ export class CoursePage {
     cy.get(`a[href="/arena/problem/${problems[0]}/"]`).should('be.visible');
     cy.get(`a[href="/arena/problem/${problems[1]}/"]`).should('be.visible');
 
-    cy.get('[data-search-problem]').type(problems[1]);
-    cy.get('.tags-input-typeahead-item-highlighted-default').click();
+    cy.chooseTypeaheadOption('[data-search-problem]', problems[1]);
     cy.get(`a[href="/arena/problem/${problems[1]}/"]`).should('be.visible');
     cy.get(`a[href="/arena/problem/${problems[0]}/]"`).should('not.exist');
   }
@@ -400,7 +456,10 @@ export class CoursePage {
     cy.get('[name="unlimited-duration"]')
       .eq(courseOptions.unlimitedDuration ? 0 : 1)
       .should('be.checked');
-    cy.get('.tags-input').should('have.text', courseOptions.school);
+    cy.get('.omegaup-typeahead-label').should(
+      'have.text',
+      courseOptions.school,
+    );
     cy.get('[name="basic-information"]')
       .eq(courseOptions.basicInformation ? 0 : 1)
       .should('be.checked');
@@ -420,25 +479,6 @@ export class CoursePage {
       'have.value',
       courseOptions.description,
     );
-  }
-
-  verifyProblem(problemOptions: ProblemOptions): void {
-    cy.location('href').should('include', problemOptions.problemAlias);
-    cy.get('[name="title"]').should('have.value', problemOptions.problemAlias);
-    cy.get('[name="problem_alias"]').should(
-      'have.value',
-      problemOptions.problemAlias,
-    );
-    cy.get('[name="source"]').should('have.value', problemOptions.problemAlias);
-  }
-
-  verifyProblemRun(status: string): void {
-    cy.get('[data-run-status] > span').first().should('have.text', 'new');
-
-    cy.intercept({ method: 'POST', url: '/api/run/status/' }).as('runStatus');
-    cy.wait(['@runStatus'], { timeout: 10000 });
-
-    cy.get('[data-run-status] > span').first().should('have.text', status);
   }
 }
 

@@ -79,6 +79,7 @@ export namespace dao {
     deletion_token?: string;
     facebook_user_id?: string;
     git_token?: string;
+    github_url?: string;
     has_competitive_objective?: boolean;
     has_learning_objective?: boolean;
     has_scholar_objective?: boolean;
@@ -86,6 +87,7 @@ export namespace dao {
     hide_problem_tags?: boolean;
     in_mailing_list?: boolean;
     is_private?: boolean;
+    linkedin_url?: string;
     main_email_id?: number;
     main_identity_id?: number;
     parent_email_id?: number;
@@ -100,6 +102,7 @@ export namespace dao {
     user_id?: number;
     verification_id?: string;
     verified?: boolean;
+    x_url?: string;
   }
 }
 
@@ -167,6 +170,13 @@ export namespace types {
             x.creation_date = ((x: number) => new Date(x * 1000))(
               x.creation_date,
             );
+            if (
+              typeof x.nextExecutionTimestamp !== 'undefined' &&
+              x.nextExecutionTimestamp !== null
+            )
+              x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+                x.nextExecutionTimestamp,
+              );
             if (
               typeof x.nextSubmissionTimestamp !== 'undefined' &&
               x.nextSubmissionTimestamp !== null
@@ -394,6 +404,60 @@ export namespace types {
             return x;
           });
         })(x.ownedBadges);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
+    export function CarouselItemListPayload(
+      elementId: string = 'payload',
+    ): types.CarouselItemListPayload {
+      return ((x) => {
+        x.carouselItems = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            if (
+              typeof x.expiration_date !== 'undefined' &&
+              x.expiration_date !== null
+            )
+              x.expiration_date = ((x: number) => new Date(x * 1000))(
+                x.expiration_date,
+              );
+            return x;
+          });
+        })(x.carouselItems);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
+    export function CarouselManagementPayload(
+      elementId: string = 'payload',
+    ): types.CarouselManagementPayload {
+      return ((x) => {
+        x.carouselItems = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            if (
+              typeof x.expiration_date !== 'undefined' &&
+              x.expiration_date !== null
+            )
+              x.expiration_date = ((x: number) => new Date(x * 1000))(
+                x.expiration_date,
+              );
+            return x;
+          });
+        })(x.carouselItems);
         return x;
       })(
         JSON.parse(
@@ -734,32 +798,49 @@ export namespace types {
     ): types.ContestListPayload {
       return ((x) => {
         x.contests = ((x) => {
-          if (x instanceof Object) {
-            Object.keys(x).forEach(
-              (y) =>
-                (x[y] = ((x) => {
-                  if (!Array.isArray(x)) {
-                    return x;
-                  }
-                  return x.map((x) => {
-                    x.finish_time = ((x: number) => new Date(x * 1000))(
-                      x.finish_time,
-                    );
-                    x.last_updated = ((x: number) => new Date(x * 1000))(
-                      x.last_updated,
-                    );
-                    x.original_finish_time = ((x: number) =>
-                      new Date(x * 1000))(x.original_finish_time);
-                    x.start_time = ((x: number) => new Date(x * 1000))(
-                      x.start_time,
-                    );
-                    return x;
-                  });
-                })(x[y])),
-            );
+          if (!Array.isArray(x)) {
+            return x;
           }
-          return x;
+          return x.map((x) => {
+            x.finish_time = ((x: number) => new Date(x * 1000))(x.finish_time);
+            x.last_updated = ((x: number) => new Date(x * 1000))(
+              x.last_updated,
+            );
+            x.original_finish_time = ((x: number) => new Date(x * 1000))(
+              x.original_finish_time,
+            );
+            x.start_time = ((x: number) => new Date(x * 1000))(x.start_time);
+            return x;
+          });
         })(x.contests);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
+    export function ContestListTabPayload(
+      elementId: string = 'payload',
+    ): types.ContestListTabPayload {
+      return ((x) => {
+        x.results = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            x.finish_time = ((x: number) => new Date(x * 1000))(x.finish_time);
+            x.last_updated = ((x: number) => new Date(x * 1000))(
+              x.last_updated,
+            );
+            x.original_finish_time = ((x: number) => new Date(x * 1000))(
+              x.original_finish_time,
+            );
+            x.start_time = ((x: number) => new Date(x * 1000))(x.start_time);
+            return x;
+          });
+        })(x.results);
         return x;
       })(
         JSON.parse(
@@ -939,6 +1020,12 @@ export namespace types {
                   x.creation_date = ((x: number) => new Date(x * 1000))(
                     x.creation_date,
                   );
+                  if (
+                    typeof x.nextExecutionTimestamp !== 'undefined' &&
+                    x.nextExecutionTimestamp !== null
+                  )
+                    x.nextExecutionTimestamp = ((x: number) =>
+                      new Date(x * 1000))(x.nextExecutionTimestamp);
                   if (
                     typeof x.nextSubmissionTimestamp !== 'undefined' &&
                     x.nextSubmissionTimestamp !== null
@@ -1542,6 +1629,52 @@ export namespace types {
       );
     }
 
+    export function CronsDetailsPayload(
+      elementId: string = 'payload',
+    ): types.CronsDetailsPayload {
+      return ((x) => {
+        x.problemHealthFindings = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            x.first_detected_at = ((x: number) => new Date(x * 1000))(
+              x.first_detected_at,
+            );
+            return x;
+          });
+        })(x.problemHealthFindings);
+        x.recommendationModelRuns = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            x.created_at = ((x: number) => new Date(x * 1000))(x.created_at);
+            return x;
+          });
+        })(x.recommendationModelRuns);
+        x.runs = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            if (typeof x.finished_at !== 'undefined' && x.finished_at !== null)
+              x.finished_at = ((x: number) => new Date(x * 1000))(
+                x.finished_at,
+              );
+            if (typeof x.started_at !== 'undefined' && x.started_at !== null)
+              x.started_at = ((x: number) => new Date(x * 1000))(x.started_at);
+            return x;
+          });
+        })(x.runs);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
     export function EmailEditDetailsPayload(
       elementId: string = 'payload',
     ): types.EmailEditDetailsPayload {
@@ -1564,6 +1697,14 @@ export namespace types {
         JSON.parse(
           (document.getElementById(elementId) as HTMLElement).innerText,
         ),
+      );
+    }
+
+    export function FullIDEPayload(
+      elementId: string = 'payload',
+    ): types.FullIDEPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
       );
     }
 
@@ -1665,6 +1806,21 @@ export namespace types {
       elementId: string = 'payload',
     ): types.IndexPayload {
       return ((x) => {
+        x.carouselItems = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            if (
+              typeof x.expiration_date !== 'undefined' &&
+              x.expiration_date !== null
+            )
+              x.expiration_date = ((x: number) => new Date(x * 1000))(
+                x.expiration_date,
+              );
+            return x;
+          });
+        })(x.carouselItems);
         x.coderOfTheMonthData = ((x) => {
           if (typeof x.all !== 'undefined' && x.all !== null)
             x.all = ((x) => {
@@ -1765,6 +1921,14 @@ export namespace types {
       );
     }
 
+    export function OperationsDashboardPayload(
+      elementId: string = 'payload',
+    ): types.OperationsDashboardPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
     export function PrivacyPolicyDetailsPayload(
       elementId: string = 'payload',
     ): types.PrivacyPolicyDetailsPayload {
@@ -1801,6 +1965,13 @@ export namespace types {
             });
           })(x.clarifications);
         x.problem = ((x) => {
+          if (
+            typeof x.nextExecutionTimestamp !== 'undefined' &&
+            x.nextExecutionTimestamp !== null
+          )
+            x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+              x.nextExecutionTimestamp,
+            );
           if (
             typeof x.nextSubmissionTimestamp !== 'undefined' &&
             x.nextSubmissionTimestamp !== null
@@ -1938,6 +2109,13 @@ export namespace types {
             x.creation_date,
           );
           if (
+            typeof x.nextExecutionTimestamp !== 'undefined' &&
+            x.nextExecutionTimestamp !== null
+          )
+            x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+              x.nextExecutionTimestamp,
+            );
+          if (
             typeof x.nextSubmissionTimestamp !== 'undefined' &&
             x.nextSubmissionTimestamp !== null
           )
@@ -2026,6 +2204,14 @@ export namespace types {
     export function ProblemsMineInfoPayload(
       elementId: string = 'payload',
     ): types.ProblemsMineInfoPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
+    export function RolesCatalogPayload(
+      elementId: string = 'payload',
+    ): types.RolesCatalogPayload {
       return JSON.parse(
         (document.getElementById(elementId) as HTMLElement).innerText,
       );
@@ -2271,6 +2457,14 @@ export namespace types {
       );
     }
 
+    export function SupportDetailsPayload(
+      elementId: string = 'payload',
+    ): types.SupportDetailsPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
     export function TeamGroupEditPayload(
       elementId: string = 'payload',
     ): types.TeamGroupEditPayload {
@@ -2308,17 +2502,91 @@ export namespace types {
       );
     }
 
+    export function UserComparePayload(
+      elementId: string = 'payload',
+    ): types.UserComparePayload {
+      return ((x) => {
+        if (typeof x.user1 !== 'undefined' && x.user1 !== null)
+          x.user1 = ((x) => {
+            x.profile = ((x) => {
+              if (typeof x.birth_date !== 'undefined' && x.birth_date !== null)
+                x.birth_date = ((x: number) => new Date(x * 1000))(
+                  x.birth_date,
+                );
+              if (
+                typeof x.graduation_date !== 'undefined' &&
+                x.graduation_date !== null
+              )
+                x.graduation_date = ((x: number) => new Date(x * 1000))(
+                  x.graduation_date,
+                );
+              return x;
+            })(x.profile);
+            return x;
+          })(x.user1);
+        if (typeof x.user2 !== 'undefined' && x.user2 !== null)
+          x.user2 = ((x) => {
+            x.profile = ((x) => {
+              if (typeof x.birth_date !== 'undefined' && x.birth_date !== null)
+                x.birth_date = ((x: number) => new Date(x * 1000))(
+                  x.birth_date,
+                );
+              if (
+                typeof x.graduation_date !== 'undefined' &&
+                x.graduation_date !== null
+              )
+                x.graduation_date = ((x: number) => new Date(x * 1000))(
+                  x.graduation_date,
+                );
+              return x;
+            })(x.profile);
+            return x;
+          })(x.user2);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
     export function UserDependentsPayload(
       elementId: string = 'payload',
     ): types.UserDependentsPayload {
-      return JSON.parse(
-        (document.getElementById(elementId) as HTMLElement).innerText,
+      return ((x) => {
+        x.dependents = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            if (
+              typeof x.parent_email_verification_deadline !== 'undefined' &&
+              x.parent_email_verification_deadline !== null
+            )
+              x.parent_email_verification_deadline = ((x: number) =>
+                new Date(x * 1000))(x.parent_email_verification_deadline);
+            return x;
+          });
+        })(x.dependents);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
       );
     }
 
     export function UserDetailsPayload(
       elementId: string = 'payload',
     ): types.UserDetailsPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
+    export function UserDocsPayload(
+      elementId: string = 'payload',
+    ): types.UserDocsPayload {
       return JSON.parse(
         (document.getElementById(elementId) as HTMLElement).innerText,
       );
@@ -2442,6 +2710,33 @@ export namespace types {
       );
     }
 
+    export function UserRankTableLoggedOutPayload(
+      elementId: string = 'payload',
+    ): types.UserRankTableLoggedOutPayload {
+      return ((x) => {
+        if (typeof x.lastUpdated !== 'undefined' && x.lastUpdated !== null)
+          x.lastUpdated = ((x: number) => new Date(x * 1000))(x.lastUpdated);
+        x.ranking = ((x) => {
+          x.rank = ((x) => {
+            if (!Array.isArray(x)) {
+              return x;
+            }
+            return x.map((x) => {
+              if (typeof x.timestamp !== 'undefined' && x.timestamp !== null)
+                x.timestamp = ((x: number) => new Date(x * 1000))(x.timestamp);
+              return x;
+            });
+          })(x.rank);
+          return x;
+        })(x.ranking);
+        return x;
+      })(
+        JSON.parse(
+          (document.getElementById(elementId) as HTMLElement).innerText,
+        ),
+      );
+    }
+
     export function UserRankTablePayload(
       elementId: string = 'payload',
     ): types.UserRankTablePayload {
@@ -2484,6 +2779,14 @@ export namespace types {
         (document.getElementById(elementId) as HTMLElement).innerText,
       );
     }
+
+    export function ViewUnavailablePayload(
+      elementId: string = 'payload',
+    ): types.ViewUnavailablePayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
   }
 
   export interface ActivityEvent {
@@ -2521,6 +2824,19 @@ export namespace types {
         teachingAssistant: types.CoursesByTimeType;
       };
     };
+  }
+
+  export interface AiEditorialJobDetails {
+    created_at: Date;
+    error_message?: string;
+    is_retriable: boolean;
+    job_id: string;
+    md_en?: string;
+    md_es?: string;
+    md_pt?: string;
+    problem_alias: string;
+    status: string;
+    validation_verdict?: string;
   }
 
   export interface ApiToken {
@@ -2601,6 +2917,7 @@ export namespace types {
     statement?: types.ProblemStatement;
     title: string;
     visibility: number;
+    warningReasons?: string[];
   }
 
   export interface ArenaProblemset {
@@ -2722,8 +3039,62 @@ export namespace types {
     username: string;
   }
 
+  export interface BookmarkProblem {
+    alias: string;
+    attempted: boolean;
+    contest_alias?: string;
+    contest_title?: string;
+    is_private?: boolean;
+    practice_url?: string;
+    solved: boolean;
+    title: string;
+  }
+
+  export interface CDP {
+    casesStore: types.CDPCasesStore;
+    problemCodeContent: string;
+    problemCodeExtension: string;
+    problemMarkdown: string;
+    problemName: string;
+    problemSolutionMarkdown: string;
+  }
+
+  export interface CDPCase {
+    autoPoints: boolean;
+    caseID: string;
+    groupID: string;
+    lines: types.CDPLine[];
+    name: string;
+    output: string;
+    points: number;
+  }
+
+  export interface CDPCasesStore {
+    groups: types.CDPGroup[];
+    hide: boolean;
+    layouts: { [key: string]: string }[];
+    selected: { caseID?: string; groupID?: string };
+  }
+
+  export interface CDPGroup {
+    autoPoints: boolean;
+    cases: types.CDPCase[];
+    groupID: string;
+    name: string;
+    points: number;
+    ungroupedCase: boolean;
+  }
+
+  export interface CDPLine {
+    caseID: string;
+    data: { kind: string | string | string | string; value: string };
+    label: string;
+    lineID: string;
+  }
+
   export interface CachedExtraProfileDetails {
     badges: string[];
+    bookmarkedProblems: types.BookmarkProblem[];
     contests: types.UserProfileContests;
     createdContests: types.Contest[];
     createdCourses: types.Course[];
@@ -2731,6 +3102,25 @@ export namespace types {
     solvedProblems: types.Problem[];
     stats: types.UserProfileStats[];
     unsolvedProblems: types.Problem[];
+  }
+
+  export interface CarouselItem {
+    button_title: string;
+    carousel_item_id: number;
+    excerpt: string;
+    expiration_date?: Date;
+    image_url: string;
+    is_active: boolean;
+    link: string;
+    title: string;
+  }
+
+  export interface CarouselItemListPayload {
+    carouselItems: types.CarouselItem[];
+  }
+
+  export interface CarouselManagementPayload {
+    carouselItems: types.CarouselItem[];
   }
 
   export interface CaseResult {
@@ -2836,6 +3226,7 @@ export namespace types {
     columns: string[];
     difficulty: string;
     frequentTags: types.TagWithProblemCount[];
+    hideProblemTagsPreference: boolean;
     keyword: string;
     language: string;
     languages: string[];
@@ -2861,6 +3252,7 @@ export namespace types {
     currentEmail: string;
     currentName?: string;
     currentUsername: string;
+    ephemeralGraderEnabled: boolean;
     gravatarURL128: string;
     gravatarURL51: string;
     inContest: boolean;
@@ -2868,11 +3260,15 @@ export namespace types {
     isLoggedIn: boolean;
     isMainUserIdentity: boolean;
     isReviewer: boolean;
+    isSupportTeamMember: boolean;
     isUnder13User: boolean;
     lockDownImage: string;
+    maintenanceMessage?: types.MaintenanceMessage;
+    mentorCanChooseCoder: boolean;
     navbarSection: string;
     nextRegisteredContestForUser?: types.ContestListItem;
     omegaUpLockDown: boolean;
+    preferredLanguage: string;
     profileProgress: number;
     userClassname: string;
     userCountry: string;
@@ -2928,6 +3324,7 @@ export namespace types {
     alias: string;
     archived: boolean;
     available_languages: { [key: string]: string };
+    canSetRecommended: boolean;
     contest_for_teams: boolean;
     default_show_all_contestants_in_scoreboard: boolean;
     description: string;
@@ -2946,6 +3343,7 @@ export namespace types {
     points_decay_factor: number;
     problems?: types.ProblemsetProblem[];
     problemset_id: number;
+    recommended?: boolean;
     requests_user_information: string;
     rerun_id?: number;
     score_mode: string;
@@ -2990,6 +3388,7 @@ export namespace types {
     points_decay_factor: number;
     problems: types.ProblemsetProblem[];
     problemset_id: number;
+    recommended: boolean;
     requests_user_information: string;
     rerun_id?: number;
     score_mode: string;
@@ -3055,6 +3454,7 @@ export namespace types {
     privacyStatement: types.PrivacyStatement;
     requestsUserInformation: string;
     shouldShowModalToLoginWithRegisteredIdentity: boolean;
+    userBasicInformation: types.UserBasicInformation;
   }
 
   export interface ContestList {
@@ -3069,7 +3469,7 @@ export namespace types {
     contest_id: number;
     contestants: number;
     description: string;
-    duration?: number;
+    duration_minutes?: number;
     finish_time: Date;
     last_updated: Date;
     organizer: string;
@@ -3092,19 +3492,25 @@ export namespace types {
   }
 
   export interface ContestListPayload {
-    contests: types.TimeTypeContests;
-    countContests: { [key: string]: number };
-    isLogged: boolean;
+    contests: types.ContestListItem[];
+    countContests: number;
     query?: string;
+  }
+
+  export interface ContestListTabPayload {
+    number_of_results: number;
+    results: types.ContestListItem[];
   }
 
   export interface ContestListv2Payload {
     contests: types.ContestList;
     countContests: { current: number; future: number; past: number };
+    pageSize: number;
     query?: string;
   }
 
   export interface ContestNewPayload {
+    canSetRecommended?: boolean;
     hasVisitedSection?: boolean;
     languages: { [key: string]: string };
   }
@@ -3137,12 +3543,20 @@ export namespace types {
     problems: { [key: number]: null | types.ProblemDetails };
   }
 
+  export interface ContestProblemChangeLog {
+    change_type: string;
+    changedBy: string;
+    problemAlias: string;
+    timestamp: Date;
+  }
+
   export interface ContestPublicDetails {
     admission_mode: string;
     alias: string;
     default_show_all_contestants_in_scoreboard: boolean;
     description: string;
     director: string;
+    extra_note?: string;
     feedback: string;
     finish_time: Date;
     languages: string;
@@ -3288,6 +3702,8 @@ export namespace types {
 
   export interface CourseClarificationsPayload {
     clarifications: types.Clarification[];
+    is_admin: boolean;
+    is_teaching_assistant: boolean;
     length: number;
     page: number;
     pagerItems: types.PageItem[];
@@ -3305,21 +3721,27 @@ export namespace types {
     archived: boolean;
     assignments: types.CourseAssignment[];
     clarifications: types.Clarification[];
+    clarificationsPage: number;
+    clarificationsPageSize: number;
+    clarificationsPagerItems: types.PageItem[];
     description: string;
     finish_time?: Date;
     is_admin: boolean;
     is_curator: boolean;
+    is_teaching_assistant: boolean;
     languages?: string[];
     level?: string;
     name: string;
     needs_basic_information: boolean;
     objective?: string;
+    recommended: boolean;
     requests_user_information: string;
     school_id?: number;
     school_name?: string;
     show_scoreboard: boolean;
     start_time: Date;
     student_count?: number;
+    teaching_assistant_enabled: boolean;
     unlimited_duration: boolean;
   }
 
@@ -3481,6 +3903,40 @@ export namespace types {
     teachingAssistant: types.FilteredCourse[];
   }
 
+  export interface CronJob {
+    description?: string;
+    enabled: boolean;
+    name: string;
+    schedule?: string;
+  }
+
+  export interface CronRun {
+    duration_seconds?: number;
+    error_text?: string;
+    finished_at?: Date;
+    hostname?: string;
+    name: string;
+    phases: types.CronRunPhase[];
+    rows_affected?: number;
+    run_id: number;
+    started_at?: Date;
+    status: string;
+  }
+
+  export interface CronRunPhase {
+    duration: number;
+    error_class?: string;
+    phase: string;
+    status: string;
+  }
+
+  export interface CronsDetailsPayload {
+    jobs: types.CronJob[];
+    problemHealthFindings: types.ProblemHealthFinding[];
+    recommendationModelRuns: types.RecommendationModelRun[];
+    runs: types.CronRun[];
+  }
+
   export interface CurrentSession {
     apiTokenId?: number;
     api_tokens: types.ApiToken[];
@@ -3493,6 +3949,7 @@ export namespace types {
     is_admin: boolean;
     is_under_13_user: boolean;
     loginIdentity?: dao.Identities;
+    mentor_can_choose_coder: boolean;
     user?: dao.Users;
     user_verification_deadline?: Date;
     valid: boolean;
@@ -3518,6 +3975,7 @@ export namespace types {
 
   export interface ExtraProfileDetails {
     badges: string[];
+    bookmarkedProblems: types.BookmarkProblem[];
     contests: types.UserProfileContests;
     createdContests: types.Contest[];
     createdCourses: types.Course[];
@@ -3542,6 +4000,17 @@ export namespace types {
     progress?: number;
     school_name?: string;
     start_time: Date;
+  }
+
+  export interface FollowUser {
+    classname: string;
+    name?: string;
+    username: string;
+  }
+
+  export interface FullIDEPayload {
+    acceptedLanguages: string[];
+    preferredLanguage?: string;
   }
 
   export interface GraderStatus {
@@ -3658,6 +4127,7 @@ export namespace types {
   }
 
   export interface IndexPayload {
+    carouselItems: types.CarouselItem[];
     coderOfTheMonthData: {
       all?: types.UserProfile;
       female?: types.UserProfile;
@@ -3748,18 +4218,40 @@ export namespace types {
 
   export interface LoginDetailsPayload {
     facebookUrl?: string;
+    githubClientId?: string;
+    githubState?: string;
     hasVisitedSection?: boolean;
     statusError?: string;
     validateRecaptcha: boolean;
     verifyEmailSuccessfully?: string;
   }
 
+  export interface MaintenanceMessage {
+    message: string;
+    type: string;
+  }
+
+  export interface MaintenanceModeStatus {
+    enabled: boolean;
+    message_en?: string;
+    message_es?: string;
+    message_pt?: string;
+    type: string;
+  }
+
   export interface MergedScoreboardEntry {
+    classname: string;
     contests: { [key: string]: { penalty: number; points: number } };
     name?: string;
     place?: number;
     total: { penalty: number; points: number };
     username: string;
+  }
+
+  export interface MessageLanguages {
+    en: string;
+    es: string;
+    pt: string;
   }
 
   export interface NavbarProblemsetProblem {
@@ -3771,6 +4263,21 @@ export namespace types {
     maxScore: number | number;
     myBestScore?: number;
     text: string;
+  }
+
+  export interface NominationContents {
+    before_ac?: boolean;
+    difficulty?: number;
+    level?: string;
+    original?: string;
+    quality?: number;
+    quality_seal?: boolean;
+    rationale?: string;
+    reason?: string;
+    source?: string;
+    statements?: { [key: string]: { markdown: string } };
+    tag?: string[];
+    tags?: { [key: string]: string };
   }
 
   export interface NominationListItem {
@@ -3829,6 +4336,12 @@ export namespace types {
     url?: string;
   }
 
+  export interface OperationsDashboardPayload {
+    accessLevel: string;
+    maintenanceMode: types.MaintenanceModeStatus;
+    maintenancePredefinedTemplates: types.PredefinedTemplate[];
+  }
+
   export interface PageItem {
     class: string;
     label: string;
@@ -3846,6 +4359,13 @@ export namespace types {
     school_name?: string;
     state_id?: string;
     username: string;
+  }
+
+  export interface PredefinedTemplate {
+    id: string;
+    message: types.MessageLanguages;
+    title: types.MessageLanguages;
+    type: string;
   }
 
   export interface PrivacyPolicyDetailsPayload {
@@ -3894,6 +4414,7 @@ export namespace types {
     languages: string[];
     letter?: string;
     limits: types.SettingLimits;
+    nextExecutionTimestamp?: Date;
     nextSubmissionTimestamp?: Date;
     nominationStatus: types.NominationStatus;
     order: string;
@@ -3923,15 +4444,19 @@ export namespace types {
     clarifications?: types.Clarification[];
     hasVisitedSection?: boolean;
     histogram: types.Histogram;
+    isBookmarked?: boolean;
     levelTags?: string[];
     nominationStatus?: types.NominationStatus;
     problem: types.ProblemInfo;
     problemLevel?: string;
     publicTags?: string[];
+    reviewedProblemLevel?: string;
+    reviewedPublicTags?: string[];
+    reviewedQualitySeal?: boolean;
     runs?: types.Run[];
     selectedPrivateTags?: string[];
     selectedPublicTags?: string[];
-    solutionStatus?: string;
+    solutionStatus: string;
     solvers: types.BestSolvers[];
     totalRuns?: number;
     user: types.UserInfoForProblem;
@@ -3941,6 +4466,7 @@ export namespace types {
     admins: types.ProblemAdmin[];
     alias: string;
     allowUserAddTags: boolean;
+    cdp?: types.CDP;
     emailClarifications: boolean;
     extraWallTime: number;
     groupAdmins: types.ProblemGroupAdmin[];
@@ -4012,6 +4538,16 @@ export namespace types {
     role: string;
   }
 
+  export interface ProblemHealthFinding {
+    alias: string;
+    check_type: string;
+    detail?: string;
+    first_detected_at: Date;
+    problem_id: number;
+    severity: string;
+    title: string;
+  }
+
   export interface ProblemInfo {
     accepts_submissions: boolean;
     alias: string;
@@ -4021,6 +4557,7 @@ export namespace types {
     languages: string[];
     letter?: string;
     limits: types.SettingLimits;
+    nextExecutionTimestamp?: Date;
     nextSubmissionTimestamp?: Date;
     points: number;
     preferred_language?: string;
@@ -4033,6 +4570,7 @@ export namespace types {
     statement: types.ProblemStatement;
     title: string;
     visibility: number;
+    warningReasons?: string[];
   }
 
   export interface ProblemListCollectionPayload {
@@ -4044,6 +4582,7 @@ export namespace types {
   export interface ProblemListItem {
     accepted: number;
     alias: string;
+    can_be_removed?: boolean;
     difficulty?: number;
     difficulty_histogram: number[];
     points: number;
@@ -4060,6 +4599,7 @@ export namespace types {
   }
 
   export interface ProblemListPayload {
+    attemptedProblemAliases: string[];
     column: string;
     columns: string[];
     keyword: string;
@@ -4071,6 +4611,7 @@ export namespace types {
     pagerItems: types.PageItem[];
     problems: types.ProblemListItem[];
     selectedTags: string[];
+    solvedProblemAliases: string[];
     tagData: { name?: string }[];
     tags: string[];
   }
@@ -4091,8 +4632,16 @@ export namespace types {
     tried: boolean;
   }
 
+  export interface ProblemRequestData {
+    contestAlias?: string;
+    preventProblemsetOpen: boolean;
+    problemAlias: string;
+    problemsetId?: number;
+    statementType: string;
+  }
+
   export interface ProblemSettings {
-    Cases: { Cases: { Name: string; Weight: number }[]; Name: string }[];
+    Cases: types.SettingsCaseGroup[];
     Interactive?: {
       Interfaces: {
         [key: string]: { [key: string]: types.InteractiveInterface };
@@ -4258,6 +4807,55 @@ export namespace types {
     score: number;
   }
 
+  export interface RecommendationModelRun {
+    created_at: Date;
+    dataset_size: number;
+    map_score: number;
+    model_run_id: number;
+    output_path?: string;
+    published: boolean;
+    rng_seed?: number;
+    skip_reason?: string;
+  }
+
+  export interface RoleAssignment {
+    acl_id: number;
+    name: string;
+    resource_alias?: string;
+    resource_type: string;
+  }
+
+  export interface RoleAssignmentsResponse {
+    assignments: types.RoleAssignment[];
+    total_rows: number;
+  }
+
+  export interface RoleDetails {
+    permissions: types.RolePermission[];
+    role: types.RoleSummary;
+  }
+
+  export interface RolePermission {
+    description: string;
+    name: string;
+    permission_id: number;
+    resource_type: string;
+  }
+
+  export interface RoleSummary {
+    description: string;
+    groups_count: number;
+    name: string;
+    permissions_count: number;
+    role_id: number;
+    users_count: number;
+  }
+
+  export interface RolesCatalogPayload {
+    accessLevel: string;
+    roles: types.RoleSummary[];
+  }
+
   export interface Run {
     alias: string;
     classname: string;
@@ -4277,6 +4875,7 @@ export namespace types {
     status_memory?: string;
     status_runtime?: string;
     submit_delay: number;
+    suggestions?: number;
     time: Date;
     type?: string;
     username: string;
@@ -4551,6 +5150,7 @@ export namespace types {
 
   export interface ScoreboardRankingProblem {
     alias: string;
+    first_solved?: number;
     penalty: number;
     pending?: number;
     percent: number;
@@ -4577,6 +5177,16 @@ export namespace types {
     memory_limit: string;
     overall_wall_time_limit: string;
     time_limit: string;
+  }
+
+  export interface SettingsCase {
+    Name: string;
+    Weight: number;
+  }
+
+  export interface SettingsCaseGroup {
+    Cases: types.SettingsCase[];
+    Name: string;
   }
 
   export interface Signature {
@@ -4692,9 +5302,21 @@ export namespace types {
   export interface SubmissionsListPayload {
     includeUser: boolean;
     submissions: types.Submission[];
+    username?: string;
+  }
+
+  export interface SupportDetailsPayload {
+    maintenanceMode: types.MaintenanceModeStatus;
+    maintenancePredefinedTemplates: types.PredefinedTemplate[];
+    roleNamesWithDescription: types.UserRole[];
   }
 
   export interface Tag {
+    name: string;
+  }
+
+  export interface TagDistribution {
+    count: number;
     name: string;
   }
 
@@ -4710,8 +5332,9 @@ export namespace types {
     maxNumberOfContestants: number;
     teamGroup: {
       alias: string;
+      archived: boolean;
       description?: string;
-      name?: string;
+      name: string;
       numberOfContestants: number;
     };
     teamsMembers: types.TeamMember[];
@@ -4733,6 +5356,7 @@ export namespace types {
 
   export interface TeamsGroup {
     alias: string;
+    archived: boolean;
     create_time: Date;
     description?: string;
     name: string;
@@ -4746,8 +5370,35 @@ export namespace types {
     [key: string]: types.ContestListItem[];
   }
 
+  export interface UserBasicInformation {
+    country?: string;
+    school?: number;
+    state?: string;
+  }
+
+  export interface UserCompareData {
+    contestsCount?: number;
+    profile: types.UserProfileInfo;
+    solvedProblemsCount?: number;
+  }
+
+  export interface UserComparePayload {
+    user1?: types.UserCompareData;
+    user2?: types.UserCompareData;
+    username1?: string;
+    username2?: string;
+  }
+
+  export interface UserDependent {
+    classname: string;
+    name?: string;
+    parent_email_verification_deadline?: Date;
+    parent_verified?: boolean;
+    username: string;
+  }
+
   export interface UserDependentsPayload {
-    dependents: { email?: string; name?: string; username: string }[];
+    dependents: types.UserDependent[];
   }
 
   export interface UserDetailsPayload {
@@ -4758,6 +5409,15 @@ export namespace types {
     systemRoles: string[];
     username: string;
     verified: boolean;
+  }
+
+  export interface UserDocsPayload {
+    docs: { [key: string]: types.UserDocument[] };
+  }
+
+  export interface UserDocument {
+    name: string;
+    url: string;
   }
 
   export interface UserInfoForProblem {
@@ -4832,6 +5492,7 @@ export namespace types {
       problems_solved?: number;
       rank?: number;
     };
+    readme?: string;
     scholar_degree?: string;
     school?: string;
     school_id?: number;
@@ -4869,6 +5530,15 @@ export namespace types {
     rank: number;
   }
 
+  export interface UserRankTableLoggedOutPayload {
+    isLogged: boolean;
+    lastUpdated?: Date;
+    length: number;
+    page: number;
+    pagerItems: types.PageItem[];
+    ranking: types.UserRank;
+  }
+
   export interface UserRankTablePayload {
     availableFilters: { country?: string; school?: string; state?: string };
     filter: string;
@@ -4882,6 +5552,7 @@ export namespace types {
   }
 
   export interface UserRole {
+    description?: string;
     name: string;
   }
 
@@ -4893,12 +5564,57 @@ export namespace types {
 
   export interface VerificationParentalTokenDetailsPayload {
     hasParentalVerificationToken: boolean;
+    message: string;
+  }
+
+  export interface ViewUnavailablePayload {
+    description: string;
   }
 }
 
 // API messages
 export namespace messages {
+  // ACL
+  export type ACLUserOwnedAclReportRequest = { [key: string]: any };
+  export type ACLUserOwnedAclReportResponse = {
+    acls: {
+      acl_id: number;
+      alias: string;
+      type: string;
+      users: {
+        role_description: string;
+        role_id: number;
+        role_name: string;
+        user_id: number;
+        username: string;
+      }[];
+    }[];
+  };
+
   // Admin
+  export type AdminGetCronRunRequest = { [key: string]: any };
+  export type _AdminGetCronRunServerResponse = any;
+  export type AdminGetCronRunResponse = { run?: types.CronRun };
+  export type AdminGetCronsRequest = { [key: string]: any };
+  export type _AdminGetCronsServerResponse = any;
+  export type AdminGetCronsResponse = {
+    jobs: types.CronJob[];
+    problemHealthFindings: types.ProblemHealthFinding[];
+    recommendationModelRuns: types.RecommendationModelRun[];
+    runs: types.CronRun[];
+  };
+  export type AdminGetMaintenanceModeRequest = { [key: string]: any };
+  export type AdminGetMaintenanceModeResponse = types.MaintenanceModeStatus;
+  export type AdminGetRoleAssignmentsRequest = { [key: string]: any };
+  export type AdminGetRoleAssignmentsResponse = types.RoleAssignmentsResponse;
+  export type AdminGetRoleDetailsRequest = { [key: string]: any };
+  export type AdminGetRoleDetailsResponse = types.RoleDetails;
+  export type AdminGetRolesRequest = { [key: string]: any };
+  export type AdminGetRolesResponse = { roles: types.RoleSummary[] };
+  export type AdminGetSystemSettingsRequest = { [key: string]: any };
+  export type AdminGetSystemSettingsResponse = {
+    settings: { ephemeralGraderEnabled: boolean };
+  };
   export type AdminPlatformReportStatsRequest = { [key: string]: any };
   export type AdminPlatformReportStatsResponse = {
     report: {
@@ -4913,6 +5629,25 @@ export namespace messages {
       };
     };
   };
+  export type AdminRerunCronRequest = { [key: string]: any };
+  export type AdminRerunCronResponse = { queued: boolean };
+  export type AdminSetCronJobEnabledRequest = { [key: string]: any };
+  export type AdminSetCronJobEnabledResponse = {};
+  export type AdminSetMaintenanceModeRequest = { [key: string]: any };
+  export type AdminSetMaintenanceModeResponse = {};
+  export type AdminUpdateSystemSettingsRequest = { [key: string]: any };
+  export type AdminUpdateSystemSettingsResponse = {};
+
+  // AiEditorial
+  export type AiEditorialGenerateRequest = { [key: string]: any };
+  export type AiEditorialGenerateResponse = { job_id?: string };
+  export type AiEditorialReviewRequest = { [key: string]: any };
+  export type AiEditorialReviewResponse = {};
+  export type AiEditorialStatusRequest = { [key: string]: any };
+  export type _AiEditorialStatusServerResponse = any;
+  export type AiEditorialStatusResponse = { job?: types.AiEditorialJobDetails };
+  export type AiEditorialUpdateJobRequest = { [key: string]: any };
+  export type AiEditorialUpdateJobResponse = {};
 
   // Authorization
   export type AuthorizationProblemRequest = { [key: string]: any };
@@ -4938,6 +5673,17 @@ export namespace messages {
   export type BadgeUserListRequest = { [key: string]: any };
   export type _BadgeUserListServerResponse = any;
   export type BadgeUserListResponse = { badges: types.Badge[] };
+
+  // CarouselItems
+  export type CarouselItemsCreateRequest = { [key: string]: any };
+  export type CarouselItemsCreateResponse = {};
+  export type CarouselItemsDeleteRequest = { [key: string]: any };
+  export type CarouselItemsDeleteResponse = {};
+  export type CarouselItemsListRequest = { [key: string]: any };
+  export type _CarouselItemsListServerResponse = any;
+  export type CarouselItemsListResponse = types.CarouselItemListPayload;
+  export type CarouselItemsUpdateRequest = { [key: string]: any };
+  export type CarouselItemsUpdateResponse = {};
 
   // Certificate
   export type CertificateGenerateContestCertificatesRequest = {
@@ -5024,9 +5770,13 @@ export namespace messages {
   };
   export type ContestListRequest = { [key: string]: any };
   export type _ContestListServerResponse = any;
-  export type ContestListResponse = {
-    number_of_results: number;
-    results: types.ContestListItem[];
+  export type ContestListResponse = types.ContestListTabPayload;
+  export type ContestListAllTabsRequest = { [key: string]: any };
+  export type _ContestListAllTabsServerResponse = any;
+  export type ContestListAllTabsResponse = {
+    current: types.ContestListTabPayload;
+    future: types.ContestListTabPayload;
+    past: types.ContestListTabPayload;
   };
   export type ContestListParticipatingRequest = { [key: string]: any };
   export type _ContestListParticipatingServerResponse = any;
@@ -5042,6 +5792,11 @@ export namespace messages {
   };
   export type ContestOpenRequest = { [key: string]: any };
   export type ContestOpenResponse = {};
+  export type ContestProblemChangeLogsRequest = { [key: string]: any };
+  export type _ContestProblemChangeLogsServerResponse = any;
+  export type ContestProblemChangeLogsResponse = {
+    logs: types.ContestProblemChangeLog[];
+  };
   export type ContestProblemClarificationsRequest = { [key: string]: any };
   export type _ContestProblemClarificationsServerResponse = any;
   export type ContestProblemClarificationsResponse = {
@@ -5294,6 +6049,10 @@ export namespace messages {
     nextPage?: number;
     progress: types.StudentProgressInCourse[];
   };
+  export type CourseToggleTeachingAssistantRequest = { [key: string]: any };
+  export type CourseToggleTeachingAssistantResponse = {
+    teaching_assistant_enabled: boolean;
+  };
   export type CourseUpdateRequest = { [key: string]: any };
   export type CourseUpdateResponse = {};
   export type CourseUpdateAssignmentRequest = { [key: string]: any };
@@ -5412,6 +6171,8 @@ export namespace messages {
   export type ProblemClarificationsResponse = {
     clarifications: types.Clarification[];
   };
+  export type ProblemConvertZipToCdpRequest = { [key: string]: any };
+  export type ProblemConvertZipToCdpResponse = { cdp: types.CDP };
   export type ProblemCreateRequest = { [key: string]: any };
   export type ProblemCreateResponse = {};
   export type ProblemDeleteRequest = { [key: string]: any };
@@ -5477,6 +6238,17 @@ export namespace messages {
     log: types.ProblemVersion[];
     published: string;
   };
+
+  // ProblemBookmark
+  export type ProblemBookmarkExistsRequest = { [key: string]: any };
+  export type ProblemBookmarkExistsResponse = { bookmarked: boolean };
+  export type ProblemBookmarkListRequest = { [key: string]: any };
+  export type ProblemBookmarkListResponse = {
+    problems: types.BookmarkProblem[];
+    total: number;
+  };
+  export type ProblemBookmarkToggleRequest = { [key: string]: any };
+  export type ProblemBookmarkToggleResponse = { bookmarked: boolean };
 
   // ProblemForfeited
   export type ProblemForfeitedGetCountsRequest = { [key: string]: any };
@@ -5604,6 +6376,12 @@ export namespace messages {
   export type RunDisqualifyResponse = {
     runs: { guid?: string; username?: string }[];
   };
+  export type RunExecuteRequest = { [key: string]: any };
+  export type _RunExecuteServerResponse = any;
+  export type RunExecuteResponse = { nextExecutionTimestamp: Date };
+  export type RunExecuteForIDERequest = { [key: string]: any };
+  export type _RunExecuteForIDEServerResponse = any;
+  export type RunExecuteForIDEResponse = { nextExecutionTimestamp: Date };
   export type RunGetSubmissionFeedbackRequest = { [key: string]: any };
   export type _RunGetSubmissionFeedbackServerResponse = any;
   export type RunGetSubmissionFeedbackResponse = types.SubmissionFeedback[];
@@ -5662,11 +6440,16 @@ export namespace messages {
   };
 
   // Submission
+  export type SubmissionListRequest = { [key: string]: any };
+  export type _SubmissionListServerResponse = any;
+  export type SubmissionListResponse = { submissions: types.Submission[] };
   export type SubmissionSetFeedbackRequest = { [key: string]: any };
   export type SubmissionSetFeedbackResponse = {
     submissionFeedback?: dao.SubmissionFeedback;
     submissionFeedbackThread?: dao.SubmissionFeedbackThread;
   };
+  export type SubmissionSetFeedbackListRequest = { [key: string]: any };
+  export type SubmissionSetFeedbackListResponse = {};
 
   // Tag
   export type TagFrequentTagsRequest = { [key: string]: any };
@@ -5682,14 +6465,8 @@ export namespace messages {
   export type TeamsGroupCreateRequest = { [key: string]: any };
   export type TeamsGroupCreateResponse = {};
   export type TeamsGroupDetailsRequest = { [key: string]: any };
-  export type TeamsGroupDetailsResponse = {
-    team_group: {
-      alias?: string;
-      create_time: number;
-      description?: string;
-      name?: string;
-    };
-  };
+  export type _TeamsGroupDetailsServerResponse = any;
+  export type TeamsGroupDetailsResponse = { team_group: types.TeamsGroup };
   export type TeamsGroupListRequest = { [key: string]: any };
   export type TeamsGroupListResponse = types.ListItem[];
   export type TeamsGroupRemoveMemberRequest = { [key: string]: any };
@@ -5731,6 +6508,12 @@ export namespace messages {
   export type UserCoderOfTheMonthListResponse = {
     coders: types.CoderOfTheMonthList;
   };
+  export type UserCompareRequest = { [key: string]: any };
+  export type _UserCompareServerResponse = any;
+  export type UserCompareResponse = {
+    user1?: types.UserCompareData;
+    user2?: types.UserCompareData;
+  };
   export type UserContestStatsRequest = { [key: string]: any };
   export type _UserContestStatsServerResponse = any;
   export type UserContestStatsResponse = {
@@ -5748,10 +6531,30 @@ export namespace messages {
   export type _UserExtraInformationServerResponse = any;
   export type UserExtraInformationResponse = {
     birth_date?: Date;
+    email?: string;
     last_login?: Date;
+    roles: string[];
     username: string;
     verified: boolean;
     within_last_day: boolean;
+  };
+  export type UserFollowRequest = { [key: string]: any };
+  export type UserFollowResponse = {};
+  export type UserFollowStatusRequest = { [key: string]: any };
+  export type UserFollowStatusResponse = {
+    followersCount: number;
+    followingCount: number;
+    isFollowing: boolean;
+  };
+  export type UserFollowersRequest = { [key: string]: any };
+  export type UserFollowersResponse = {
+    followers: types.FollowUser[];
+    totalRows: number;
+  };
+  export type UserFollowingRequest = { [key: string]: any };
+  export type UserFollowingResponse = {
+    following: types.FollowUser[];
+    totalRows: number;
   };
   export type UserGenerateGitTokenRequest = { [key: string]: any };
   export type UserGenerateGitTokenResponse = { token: string };
@@ -5783,23 +6586,45 @@ export namespace messages {
   export type UserProfileRequest = { [key: string]: any };
   export type _UserProfileServerResponse = any;
   export type UserProfileResponse = types.UserProfileInfo;
+  export type UserProfileStatisticsRequest = { [key: string]: any };
+  export type UserProfileStatisticsResponse = {
+    attempting: number;
+    difficulty: {
+      easy: number;
+      hard: number;
+      medium: number;
+      unlabelled: number;
+    };
+    solved: number;
+    tags: types.TagDistribution[];
+    tagsFull: types.TagDistribution[];
+  };
   export type UserRemoveExperimentRequest = { [key: string]: any };
   export type UserRemoveExperimentResponse = {};
   export type UserRemoveGroupRequest = { [key: string]: any };
   export type UserRemoveGroupResponse = {};
   export type UserRemoveRoleRequest = { [key: string]: any };
   export type UserRemoveRoleResponse = {};
+  export type UserReportReadmeRequest = { [key: string]: any };
+  export type UserReportReadmeResponse = {};
   export type UserRevokeAPITokenRequest = { [key: string]: any };
   export type UserRevokeAPITokenResponse = {};
+  export type UserSaveReadmeRequest = { [key: string]: any };
+  export type UserSaveReadmeResponse = {};
   export type UserSelectCoderOfTheMonthRequest = { [key: string]: any };
   export type UserSelectCoderOfTheMonthResponse = {};
   export type UserStatsRequest = { [key: string]: any };
-  export type UserStatsResponse = { runs: types.UserProfileStats[] };
+  export type UserStatsResponse = {
+    heatmap: { count: number; date: string }[];
+    runs: { date?: string; runs: number; verdict: string }[];
+  };
   export type UserStatusVerifiedRequest = { [key: string]: any };
   export type UserStatusVerifiedResponse = {
     username: string;
     verified: boolean;
   };
+  export type UserUnfollowRequest = { [key: string]: any };
+  export type UserUnfollowResponse = {};
   export type UserUpdateRequest = { [key: string]: any };
   export type UserUpdateResponse = {};
   export type UserUpdateBasicInfoRequest = { [key: string]: any };
@@ -5820,10 +6645,64 @@ export namespace messages {
 
 // Controller interfaces
 export namespace controllers {
+  export interface ACL {
+    userOwnedAclReport: (
+      params?: messages.ACLUserOwnedAclReportRequest,
+    ) => Promise<messages.ACLUserOwnedAclReportResponse>;
+  }
+
   export interface Admin {
+    getCronRun: (
+      params?: messages.AdminGetCronRunRequest,
+    ) => Promise<messages.AdminGetCronRunResponse>;
+    getCrons: (
+      params?: messages.AdminGetCronsRequest,
+    ) => Promise<messages.AdminGetCronsResponse>;
+    getMaintenanceMode: (
+      params?: messages.AdminGetMaintenanceModeRequest,
+    ) => Promise<messages.AdminGetMaintenanceModeResponse>;
+    getRoleAssignments: (
+      params?: messages.AdminGetRoleAssignmentsRequest,
+    ) => Promise<messages.AdminGetRoleAssignmentsResponse>;
+    getRoleDetails: (
+      params?: messages.AdminGetRoleDetailsRequest,
+    ) => Promise<messages.AdminGetRoleDetailsResponse>;
+    getRoles: (
+      params?: messages.AdminGetRolesRequest,
+    ) => Promise<messages.AdminGetRolesResponse>;
+    getSystemSettings: (
+      params?: messages.AdminGetSystemSettingsRequest,
+    ) => Promise<messages.AdminGetSystemSettingsResponse>;
     platformReportStats: (
       params?: messages.AdminPlatformReportStatsRequest,
     ) => Promise<messages.AdminPlatformReportStatsResponse>;
+    rerunCron: (
+      params?: messages.AdminRerunCronRequest,
+    ) => Promise<messages.AdminRerunCronResponse>;
+    setCronJobEnabled: (
+      params?: messages.AdminSetCronJobEnabledRequest,
+    ) => Promise<messages.AdminSetCronJobEnabledResponse>;
+    setMaintenanceMode: (
+      params?: messages.AdminSetMaintenanceModeRequest,
+    ) => Promise<messages.AdminSetMaintenanceModeResponse>;
+    updateSystemSettings: (
+      params?: messages.AdminUpdateSystemSettingsRequest,
+    ) => Promise<messages.AdminUpdateSystemSettingsResponse>;
+  }
+
+  export interface AiEditorial {
+    generate: (
+      params?: messages.AiEditorialGenerateRequest,
+    ) => Promise<messages.AiEditorialGenerateResponse>;
+    review: (
+      params?: messages.AiEditorialReviewRequest,
+    ) => Promise<messages.AiEditorialReviewResponse>;
+    status: (
+      params?: messages.AiEditorialStatusRequest,
+    ) => Promise<messages.AiEditorialStatusResponse>;
+    updateJob: (
+      params?: messages.AiEditorialUpdateJobRequest,
+    ) => Promise<messages.AiEditorialUpdateJobResponse>;
   }
 
   export interface Authorization {
@@ -5848,6 +6727,21 @@ export namespace controllers {
     userList: (
       params?: messages.BadgeUserListRequest,
     ) => Promise<messages.BadgeUserListResponse>;
+  }
+
+  export interface CarouselItems {
+    create: (
+      params?: messages.CarouselItemsCreateRequest,
+    ) => Promise<messages.CarouselItemsCreateResponse>;
+    delete: (
+      params?: messages.CarouselItemsDeleteRequest,
+    ) => Promise<messages.CarouselItemsDeleteResponse>;
+    list: (
+      params?: messages.CarouselItemsListRequest,
+    ) => Promise<messages.CarouselItemsListResponse>;
+    update: (
+      params?: messages.CarouselItemsUpdateRequest,
+    ) => Promise<messages.CarouselItemsUpdateResponse>;
   }
 
   export interface Certificate {
@@ -5935,6 +6829,9 @@ export namespace controllers {
     list: (
       params?: messages.ContestListRequest,
     ) => Promise<messages.ContestListResponse>;
+    listAllTabs: (
+      params?: messages.ContestListAllTabsRequest,
+    ) => Promise<messages.ContestListAllTabsResponse>;
     listParticipating: (
       params?: messages.ContestListParticipatingRequest,
     ) => Promise<messages.ContestListParticipatingResponse>;
@@ -5944,6 +6841,9 @@ export namespace controllers {
     open: (
       params?: messages.ContestOpenRequest,
     ) => Promise<messages.ContestOpenResponse>;
+    problemChangeLogs: (
+      params?: messages.ContestProblemChangeLogsRequest,
+    ) => Promise<messages.ContestProblemChangeLogsResponse>;
     problemClarifications: (
       params?: messages.ContestProblemClarificationsRequest,
     ) => Promise<messages.ContestProblemClarificationsResponse>;
@@ -6145,6 +7045,9 @@ export namespace controllers {
     studentsProgress: (
       params?: messages.CourseStudentsProgressRequest,
     ) => Promise<messages.CourseStudentsProgressResponse>;
+    toggleTeachingAssistant: (
+      params?: messages.CourseToggleTeachingAssistantRequest,
+    ) => Promise<messages.CourseToggleTeachingAssistantResponse>;
     update: (
       params?: messages.CourseUpdateRequest,
     ) => Promise<messages.CourseUpdateResponse>;
@@ -6265,6 +7168,9 @@ export namespace controllers {
     clarifications: (
       params?: messages.ProblemClarificationsRequest,
     ) => Promise<messages.ProblemClarificationsResponse>;
+    convertZipToCdp: (
+      params?: messages.ProblemConvertZipToCdpRequest,
+    ) => Promise<messages.ProblemConvertZipToCdpResponse>;
     create: (
       params?: messages.ProblemCreateRequest,
     ) => Promise<messages.ProblemCreateResponse>;
@@ -6336,6 +7242,18 @@ export namespace controllers {
     ) => Promise<messages.ProblemVersionsResponse>;
   }
 
+  export interface ProblemBookmark {
+    exists: (
+      params?: messages.ProblemBookmarkExistsRequest,
+    ) => Promise<messages.ProblemBookmarkExistsResponse>;
+    list: (
+      params?: messages.ProblemBookmarkListRequest,
+    ) => Promise<messages.ProblemBookmarkListResponse>;
+    toggle: (
+      params?: messages.ProblemBookmarkToggleRequest,
+    ) => Promise<messages.ProblemBookmarkToggleResponse>;
+  }
+
   export interface ProblemForfeited {
     getCounts: (
       params?: messages.ProblemForfeitedGetCountsRequest,
@@ -6400,6 +7318,12 @@ export namespace controllers {
     disqualify: (
       params?: messages.RunDisqualifyRequest,
     ) => Promise<messages.RunDisqualifyResponse>;
+    execute: (
+      params?: messages.RunExecuteRequest,
+    ) => Promise<messages.RunExecuteResponse>;
+    executeForIDE: (
+      params?: messages.RunExecuteForIDERequest,
+    ) => Promise<messages.RunExecuteForIDEResponse>;
     getSubmissionFeedback: (
       params?: messages.RunGetSubmissionFeedbackRequest,
     ) => Promise<messages.RunGetSubmissionFeedbackResponse>;
@@ -6445,9 +7369,15 @@ export namespace controllers {
   }
 
   export interface Submission {
+    list: (
+      params?: messages.SubmissionListRequest,
+    ) => Promise<messages.SubmissionListResponse>;
     setFeedback: (
       params?: messages.SubmissionSetFeedbackRequest,
     ) => Promise<messages.SubmissionSetFeedbackResponse>;
+    setFeedbackList: (
+      params?: messages.SubmissionSetFeedbackListRequest,
+    ) => Promise<messages.SubmissionSetFeedbackListResponse>;
   }
 
   export interface Tag {
@@ -6520,6 +7450,9 @@ export namespace controllers {
     coderOfTheMonthList: (
       params?: messages.UserCoderOfTheMonthListRequest,
     ) => Promise<messages.UserCoderOfTheMonthListResponse>;
+    compare: (
+      params?: messages.UserCompareRequest,
+    ) => Promise<messages.UserCompareResponse>;
     contestStats: (
       params?: messages.UserContestStatsRequest,
     ) => Promise<messages.UserContestStatsResponse>;
@@ -6538,6 +7471,18 @@ export namespace controllers {
     extraInformation: (
       params?: messages.UserExtraInformationRequest,
     ) => Promise<messages.UserExtraInformationResponse>;
+    follow: (
+      params?: messages.UserFollowRequest,
+    ) => Promise<messages.UserFollowResponse>;
+    followStatus: (
+      params?: messages.UserFollowStatusRequest,
+    ) => Promise<messages.UserFollowStatusResponse>;
+    followers: (
+      params?: messages.UserFollowersRequest,
+    ) => Promise<messages.UserFollowersResponse>;
+    following: (
+      params?: messages.UserFollowingRequest,
+    ) => Promise<messages.UserFollowingResponse>;
     generateGitToken: (
       params?: messages.UserGenerateGitTokenRequest,
     ) => Promise<messages.UserGenerateGitTokenResponse>;
@@ -6574,6 +7519,9 @@ export namespace controllers {
     profile: (
       params?: messages.UserProfileRequest,
     ) => Promise<messages.UserProfileResponse>;
+    profileStatistics: (
+      params?: messages.UserProfileStatisticsRequest,
+    ) => Promise<messages.UserProfileStatisticsResponse>;
     removeExperiment: (
       params?: messages.UserRemoveExperimentRequest,
     ) => Promise<messages.UserRemoveExperimentResponse>;
@@ -6583,9 +7531,15 @@ export namespace controllers {
     removeRole: (
       params?: messages.UserRemoveRoleRequest,
     ) => Promise<messages.UserRemoveRoleResponse>;
+    reportReadme: (
+      params?: messages.UserReportReadmeRequest,
+    ) => Promise<messages.UserReportReadmeResponse>;
     revokeAPIToken: (
       params?: messages.UserRevokeAPITokenRequest,
     ) => Promise<messages.UserRevokeAPITokenResponse>;
+    saveReadme: (
+      params?: messages.UserSaveReadmeRequest,
+    ) => Promise<messages.UserSaveReadmeResponse>;
     selectCoderOfTheMonth: (
       params?: messages.UserSelectCoderOfTheMonthRequest,
     ) => Promise<messages.UserSelectCoderOfTheMonthResponse>;
@@ -6595,6 +7549,9 @@ export namespace controllers {
     statusVerified: (
       params?: messages.UserStatusVerifiedRequest,
     ) => Promise<messages.UserStatusVerifiedResponse>;
+    unfollow: (
+      params?: messages.UserUnfollowRequest,
+    ) => Promise<messages.UserUnfollowResponse>;
     update: (
       params?: messages.UserUpdateRequest,
     ) => Promise<messages.UserUpdateResponse>;

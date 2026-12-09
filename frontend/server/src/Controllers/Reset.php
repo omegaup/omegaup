@@ -86,11 +86,7 @@ class Reset extends \OmegaUp\Controllers\Controller {
 
         self::validateCreateRequest($r);
 
-        \OmegaUp\Validators::validateStringNonEmpty(
-            $r['email'],
-            'email'
-        );
-        $email = $r['email'];
+        $email = $r->ensureString('email');
 
         $lastRequest = \OmegaUp\DAO\Identities::getExtraInformation($email);
 
@@ -135,7 +131,7 @@ class Reset extends \OmegaUp\Controllers\Controller {
     /**
      * Updates the password of a given user, this is the second and last step
      * in order to reset the password. This operation is done if and only if
-     * the correct parameters are suplied.
+     * the correct parameters are supplied.
      *
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      *
@@ -199,8 +195,6 @@ class Reset extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        $user->reset_digest = null;
-        $user->reset_sent_at = null;
         if (is_null($user->main_identity_id)) {
             throw new \OmegaUp\Exceptions\InvalidParameterException(
                 'invalidUser'
@@ -216,7 +210,20 @@ class Reset extends \OmegaUp\Controllers\Controller {
             $r['password']
         );
 
-        \OmegaUp\DAO\Identities::update($identity);
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
+
+            \OmegaUp\DAO\Identities::update($identity);
+
+            $user->reset_digest = null;
+            $user->reset_sent_at = null;
+            \OmegaUp\DAO\Users::update($user);
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
+        }
 
         /** @psalm-suppress TypeDoesNotContainType IS_TEST may be defined as true in tests. */
         return [
@@ -246,7 +253,7 @@ class Reset extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        // Support doesn't need wait to resest passwords
+        // Support doesn't need wait to reset passwords
         if (
             !is_null($r->identity) &&
             \OmegaUp\Authorization::isSupportTeamMember(

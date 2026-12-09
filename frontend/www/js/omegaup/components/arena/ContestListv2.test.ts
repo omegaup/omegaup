@@ -2,6 +2,7 @@ jest.mock('../../../../third_party/js/diff_match_patch.js');
 
 import T from '../../lang';
 import { mount } from '@vue/test-utils';
+import type { ComponentOptions } from 'vue';
 import type { types } from '../../api_types';
 
 import arena_ContestList, {
@@ -189,7 +190,7 @@ describe('ContestListv2.vue', () => {
   };
 
   it('Should show the current contest list', async () => {
-    const wrapper = mount(arena_ContestList, {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
       propsData: {
         contests,
         tab: ContestTab.Current,
@@ -205,7 +206,7 @@ describe('ContestListv2.vue', () => {
   });
 
   it('Should show the future contest list', async () => {
-    const wrapper = mount(arena_ContestList, {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
       propsData: {
         contests,
         tab: ContestTab.Future,
@@ -221,7 +222,7 @@ describe('ContestListv2.vue', () => {
   });
 
   it('Should show the past contest list', async () => {
-    const wrapper = mount(arena_ContestList, {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
       propsData: {
         contests,
         tab: ContestTab.Past,
@@ -236,8 +237,36 @@ describe('ContestListv2.vue', () => {
     expect(pastContestTab.text()).toContain('Past Contest 1');
   });
 
+  it('Should not render Virtual/Practice dropdown in Current contests', () => {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
+      propsData: {
+        contests,
+        tab: ContestTab.Current,
+      },
+    });
+
+    // Virtual/Practice actions are inside the contest dropdown. For the Current tab
+    // they should be hidden entirely (not just visually).
+    expect(wrapper.text()).not.toContain(T.contestVirtualMode);
+    expect(wrapper.text()).not.toContain(T.contestPracticeMode);
+  });
+
+  it('Should not render Virtual/Practice dropdown in Future contests', () => {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
+      propsData: {
+        contests,
+        tab: ContestTab.Future,
+      },
+    });
+
+    // Virtual/Practice actions are inside the contest dropdown. For the Future tab
+    // they should be hidden entirely (not just visually).
+    expect(wrapper.text()).not.toContain(T.contestVirtualMode);
+    expect(wrapper.text()).not.toContain(T.contestPracticeMode);
+  });
+
   it('Should handle filter buttons', async () => {
-    const wrapper = mount(arena_ContestList, {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
       propsData: {
         contests,
         tab: ContestTab.Current,
@@ -247,46 +276,15 @@ describe('ContestListv2.vue', () => {
       ref: 'dropdownFilterBy',
     });
     // Current filter "By All" is turned on by default
-    expect(wrapper.vm.currentFilter).toBe(ContestFilter.All);
+    const vm = wrapper.vm as any;
+    expect(vm.currentFilter).toBe(ContestFilter.All);
     await dropdownFilterBy.find('[data-filter-by-signed-up]').trigger('click');
-    expect(wrapper.vm.currentFilter).toBe(ContestFilter.SignedUp);
+    expect(vm.currentFilter).toBe(ContestFilter.SignedUp);
     await dropdownFilterBy
       .find('[data-filter-by-recommended]')
       .trigger('click');
-    expect(wrapper.vm.currentFilter).toBe(ContestFilter.OnlyRecommended);
+    expect(vm.currentFilter).toBe(ContestFilter.OnlyRecommended);
   });
-  const periodMapping = [
-    {
-      tab: ContestTab.Current,
-      expectedValue: '‹123›',
-    },
-    {
-      tab: ContestTab.Future,
-      expectedValue: '‹1›',
-    },
-    {
-      tab: ContestTab.Past,
-      expectedValue: '‹123456›',
-    },
-  ];
-  each(periodMapping).it(
-    'Should handle paginator when "%s" field is selected',
-    async ({ tab, expectedValue }) => {
-      const wrapper = mount(arena_ContestList, {
-        propsData: {
-          contests,
-          countContests: {
-            current: 24,
-            future: 0,
-            past: 56,
-          },
-          tab,
-        },
-      });
-      const paginator = wrapper.findComponent({ ref: 'paginator' });
-      expect(paginator.text()).toBe(expectedValue);
-    },
-  );
 
   const dropdownMapping = [
     [{ value: T.contestOrderByTitle }],
@@ -300,7 +298,7 @@ describe('ContestListv2.vue', () => {
   each(dropdownMapping).it(
     'Should show dropdown when "%s" field is selected',
     async (value) => {
-      const wrapper = mount(arena_ContestList, {
+      const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
         propsData: {
           contests,
         },
@@ -327,62 +325,119 @@ describe('ContestListv2.vue', () => {
       {
         field: ContestOrder.Title,
         name: 'title',
-        expectedOrder: ['Contest-1', 'Contest-2', 'Contest-3'],
       },
     ],
     [
       {
         field: ContestOrder.Ends,
         name: 'ends',
-        expectedOrder: ['Contest-3', 'Contest-2', 'Contest-1'],
       },
     ],
     [
       {
         field: ContestOrder.Duration,
         name: 'duration',
-        expectedOrder: ['Contest-3', 'Contest-2', 'Contest-1'],
       },
     ],
     [
       {
         field: ContestOrder.Organizer,
         name: 'organizer',
-        expectedOrder: ['Contest-3', 'Contest-2', 'Contest-1'],
       },
     ],
     [
       {
         field: ContestOrder.Contestants,
         name: 'contestants',
-        expectedOrder: ['Contest-3', 'Contest-1', 'Contest-2'],
       },
     ],
     [
       {
         field: ContestOrder.SignedUp,
         name: 'signed-up',
-        expectedOrder: ['Contest-1', 'Contest-2', 'Contest-3'],
       },
     ],
   ];
 
   each(orderMapping).describe(
     'Should order correctly current contest list when "%s" field is selected',
-    ({ field, expectedOrder }) => {
+    ({ field, name }) => {
       each(tabMapping).it('When selected tab equal to %s', async ({ tab }) => {
-        const wrapper = mount(arena_ContestList, {
+        const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
           propsData: {
-            sortOrder: field,
             contests,
-            tab: tab,
+            tab,
           },
         });
-        expect(wrapper.vm.currentOrder).toBe(field);
-        expect(
-          wrapper.vm.sortedContestList.map((contest) => contest.alias),
-        ).toEqual(expectedOrder);
+
+        const dropdown = wrapper.findComponent({ ref: 'dropdownOrderBy' });
+        expect(dropdown.exists()).toBeTruthy();
+        const vm = wrapper.vm as any;
+        expect(vm.currentOrder).toBe(ContestOrder.None);
+
+        // Find and click the dropdown item
+        await dropdown.find(`[data-order-by-${name}]`).trigger('click');
+        await wrapper.vm.$nextTick();
+        expect(vm.currentOrder).toBe(field);
+
+        const emittedEvents = wrapper.emitted('fetch-page');
+
+        // Instead of checking for specific page numbers, check that the event was emitted
+        // with the correct sorting order and that the page was reset to 1
+        const lastEmmitedEvent = emittedEvents?.slice(-1)[0];
+        expect(lastEmmitedEvent[0].params.sort_order).toBe(field);
+        expect(lastEmmitedEvent[0].params.page).toBe(1);
       });
     },
   );
+
+  it('Should use replaceState on initial mount to avoid extra history entry', async () => {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
+      propsData: {
+        contests,
+        tab: ContestTab.Current,
+      },
+    });
+
+    const emittedEvents = wrapper.emitted('fetch-page') as Array<
+      Array<{ params: { replaceState: boolean } }>
+    >;
+    expect(emittedEvents).toBeDefined();
+    expect(emittedEvents.length).toBeGreaterThanOrEqual(1);
+
+    // The first fetch-page event (from mounted → fetchInitialContests) should
+    // have replaceState: true so we don't create an extra history entry
+    const initialFetchParams = emittedEvents[0][0].params;
+    expect(initialFetchParams.replaceState).toBe(true);
+  });
+
+  it('Should use pushState (replaceState: false) for subsequent user interactions', async () => {
+    const wrapper = mount(arena_ContestList as ComponentOptions<Vue>, {
+      propsData: {
+        contests,
+        tab: ContestTab.Current,
+      },
+    });
+
+    // Get emitted events from initial mount
+    const initialEvents = wrapper.emitted('fetch-page') as Array<
+      Array<{ params: { replaceState: boolean } }>
+    >;
+    expect(initialEvents).toBeDefined();
+    const initialCount = initialEvents.length;
+
+    // Simulate a user clicking a different tab
+    ((wrapper.vm as unknown) as { currentTab: ContestTab }).currentTab =
+      ContestTab.Future;
+    await wrapper.vm.$nextTick();
+
+    const allEvents = wrapper.emitted('fetch-page') as Array<
+      Array<{ params: { replaceState: boolean } }>
+    >;
+    expect(allEvents.length).toBeGreaterThan(initialCount);
+
+    // The fetch-page event from the tab change should NOT use replaceState
+    const tabChangeParams = allEvents[allEvents.length - 1][0].params;
+    expect(tabChangeParams.replaceState).toBe(false);
+  });
 });

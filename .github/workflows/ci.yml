@@ -1,18 +1,48 @@
 name: CI
 
 on:
+  workflow_call: # make this workflow reusable
   pull_request: {}
   push:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  verify-action-hashes:
+    name: Verify Action Hashes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 0
+
+      - name: Install yq
+        run: |
+          wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          chmod +x /usr/local/bin/yq
+
+      - name: Install jq
+        run: |
+          sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Run verification
+        run: |
+          ./hack/gha-reversemap.sh verify-mapusage
+
   php:
     runs-on: ubuntu-22.04
+    needs: verify-action-hashes
 
     services:
       mysql:
-        image: mysql:8.0.23
+        image: mysql:8.4.10@sha256:8dbcf531a03aade657e181b9cf2f1d1803ce621a1d55610cb44cb531ab7d7db6
         ports:
           - 13306:13306
         env:
@@ -38,14 +68,20 @@ jobs:
           RABBITMQ_DEFAULT_PASS: 'omegaup'
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           submodules: recursive
           fetch-depth: 0
 
-      - uses: actions/setup-python@v2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: '3.8'
+          python-version: '3.11'
+
+      - name: Add mysql as alias to localhost
+        run: |
+          cat << EOF | sudo tee --append /etc/hosts
+          127.0.0.1 mysql
+          EOF
 
       - name: Add rabbitmq as alias to localhost
         run: |
@@ -124,6 +160,8 @@ jobs:
             validate --all < /dev/null
 
       - name: Run tests
+        env:
+          MYSQL_TCP_PORT: 13306
         timeout-minutes: 20
         run: ./stuff/mysql_types.sh
 
@@ -141,58 +179,90 @@ jobs:
             --show-info=false
 
       - name: Upload code coverage
-        run: |
-          curl -Os https://uploader.codecov.io/v0.1.0_5313/linux/codecov
-          echo 'a229148bfbb9b802a95b4c78501b19630a17784696eb0b5182b40f0e1c0a4b6e  codecov' | shasum -a 256 -c
-          chmod +x codecov
-          ./codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          flags: php
+          fail_ci_if_error: true
 
       - name: Upload artifacts
         if: ${{ always() }}
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: test-logs
+          name: frontend-test-logs-${{ github.run_attempt }}
           path: frontend/tests/runfiles/*/*.log
+
+      - name: Upload PHPUnit results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: phpunit-results-${{ github.run_attempt }}
+          path: |
+            frontend/tests/runfiles/phpunit-junit.xml
+            coverage.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload inefficient queries
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inefficient-queries
+          path: stuff/inefficient_queries.csv
+          if-no-files-found: ignore
 
   javascript:
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           submodules: recursive
 
-      - name: Install yarn dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ca-certificates curl gnupg
-          sudo mkdir -p /etc/apt/keyrings
-          curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-          NODE_MAJOR=18
-          echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-          sudo apt-get update
-          sudo apt-get install nodejs -y
-          sudo apt-get update
-          sudo apt-get install -y build-essential
-          sudo apt-get install -y python3
-          yarn global add node-gyp
-          yarn install
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Activate pinned pnpm
+        run: corepack prepare --activate
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Run JavaScript tests
-        run: yarn test:coverage
+        run: |
+          set -o pipefail
+          pnpm test:coverage 2>&1 | tee jest-output.log
 
       - name: Upload code coverage
-        run: |
-          curl -Os https://uploader.codecov.io/v0.1.0_5313/linux/codecov
-          echo 'a229148bfbb9b802a95b4c78501b19630a17784696eb0b5182b40f0e1c0a4b6e  codecov' | shasum -a 256 -c
-          chmod +x codecov
-          ./codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          flags: javascript
+          fail_ci_if_error: true
+
+      - name: Upload JavaScript test artifacts
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: javascript-test-results-${{ github.run_attempt }}
+          path: |
+            jest-output.log
+            coverage/
+          if-no-files-found: ignore
+          retention-days: 7
 
   lint:
     runs-on: ubuntu-22.04
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           submodules: recursive
 
@@ -211,21 +281,20 @@ jobs:
           define('OMEGAUP_LOG_FILE', 'php://stderr');
           EOF
 
-      - name: Install yarn dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ca-certificates curl gnupg
-          sudo mkdir -p /etc/apt/keyrings
-          curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-          NODE_MAJOR=18
-          echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-          sudo apt-get update
-          sudo apt-get install nodejs -y
-          sudo apt-get update
-          sudo apt-get install -y build-essential
-          sudo apt-get install -y python3
-          yarn global add node-gyp
-          yarn install
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Activate pinned pnpm
+        run: corepack prepare --activate
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Install composer dependencies
         run: composer install --prefer-dist --no-progress
@@ -263,10 +332,12 @@ jobs:
             . /opt/omegaup/stuff/venv/bin/activate && \
             python3 -m pip install wheel && \
             python3 -m pip install -r /opt/omegaup/stuff/requirements.txt"
-          ./stuff/lint.sh --diagnostics-output=github validate --all < /dev/null
+          set -o pipefail
+          ./stuff/lint.sh --diagnostics-output=github validate --all < /dev/null 2>&1 | tee lint-output.log
 
       - name: Run Psalm
         run: |
+          set -o pipefail
           find frontend/ \
             -name *.php \
             -and -not -wholename 'frontend/server/libs/third_party/*' \
@@ -277,7 +348,7 @@ jobs:
           | xargs ./vendor/bin/psalm \
             --output-format=github \
             --long-progress \
-            --show-info=false
+            --show-info=false 2>&1 | tee psalm-output.log
 
       - name: Find unused translation strings
         run: ./stuff/unused_translation_strings.py
@@ -285,117 +356,79 @@ jobs:
       - name: Validate generated Python API syntax
         run: php frontend/server/cmd/APITool.php --file api.py | yapf > /dev/null
 
+      - name: Upload lint artifacts
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lint-logs-${{ github.run_attempt }}
+          path: |
+            lint-output.log
+            psalm-output.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   cypress:
+    name: cypress (${{ matrix.name }})
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            name: contest-group
+            specs: 'cypress/e2e/contest.cy.ts,cypress/e2e/problem_collection.cy.ts,cypress/e2e/group.cy.ts'
+          - shard: 2
+            name: courses
+            specs: 'cypress/e2e/course_2Part.cy.ts,cypress/e2e/course.cy.ts,cypress/e2e/certificate.cy.ts,cypress/e2e/navigation.cy.ts'
+          - shard: 3
+            name: ide-basics
+            specs: 'cypress/e2e/ide.cy.ts,cypress/e2e/basic_commands.cy.ts'
+          - shard: 4
+            name: problem-creator
+            specs: 'cypress/e2e/problem_creator.cy.ts'
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           submodules: recursive
 
-      - name: Install wait-for-it
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Activate pinned pnpm
+        run: corepack prepare --activate
+
+      - name: Start frontend build in background
         run: |
-          sudo apt-get update -y && sudo apt-get install -y wait-for-it
+          rm -f /tmp/frontend-build.exit /tmp/frontend-build.log
+          setsid nohup bash -c '
+            pnpm install --frozen-lockfile && pnpm build
+            echo $? > /tmp/frontend-build.exit
+          ' > /tmp/frontend-build.log 2>&1 < /dev/null &
 
-      - name: Download the Docker containers
+      - name: Prepare Environment
+        uses: ./.github/actions/prepare-env
+        with:
+          install_host_python_deps: true
+
+      - name: Wait for frontend build
         run: |
-          docker-compose pull
-
-      - name: Start the Docker containers
-        run: |
-          docker-compose up --no-build --detach
-
-          # Add the container names as aliases to localhost
-          cat << EOF | sudo tee --append /etc/hosts
-          127.0.0.1 mysql grader runner gitserver broadcaster redis
-          EOF
-
-          # Wait for some of the containers
-          wait-for-it -t 30 mysql:13306
-          wait-for-it -t 30 gitserver:33861
-          wait-for-it -t 30 redis:6379
-
-          for i in $(seq 10); do
-            if [[ "$(mysql \
-                     -uomegaup -pomegaup --host=mysql --port=13306 --skip-column-names --batch \
-                     -e 'SELECT 1;' || echo 0)" == "1" ]]; then
-              break
-            fi
+          for i in $(seq 1 600); do
+            [ -f /tmp/frontend-build.exit ] && break
             sleep 1
           done
-
-      - name: Create default configuration files
-        run: |
-          cat > frontend/server/config.php <<EOF
-          <?php
-          define('OMEGAUP_ALLOW_PRIVILEGE_SELF_ASSIGNMENT', true);
-          define('OMEGAUP_CSP_LOG_FILE', '/tmp/csp.log');
-          define('OMEGAUP_DB_HOST', 'mysql:13306');
-          define('OMEGAUP_DB_NAME', 'omegaup');
-          define('OMEGAUP_DB_PASS', 'omegaup');
-          define('OMEGAUP_DB_USER', 'omegaup');
-          define('OMEGAUP_ENVIRONMENT', 'development');
-          define('OMEGAUP_LOG_FILE', '/tmp/omegaup.log');
-          define('OMEGAUP_ENABLE_SOCIAL_MEDIA_RESOURCES', false);
-          define('OMEGAUP_GITSERVER_URL', 'http://gitserver:33861');
-          define('OMEGAUP_GRADER_URL', 'https://grader:21680');
-          define('OMEGAUP_GITSERVER_SECRET_TOKEN', 'secret');
-          define('REDIS_HOST', 'redis');
-          define('REDIS_PASS', '');
-          define('TEMPLATE_CACHE_DIR', '/tmp');
-          define('OMEGAUP_CSRF_HOSTS', ['frontend', '127.0.0.1']);
-          EOF
-
-          cat > ~/.my.cnf << EOF
-          [client]
-          port=13306
-          host=mysql
-          protocol=tcp
-          user=root
-          password=omegaup
-          EOF
-
-      - name: Install Python dependencies
-        run: |
-          python3 -m pip install --user setuptools
-          python3 -m pip install --user wheel
-          python3 -m pip install --user \
-            -r stuff/requirements.txt
-
-      - name: Install composer dependencies
-        run: composer install --prefer-dist --no-progress
-
-      - name: Initialize database
-        run: |
-          mysql \
-            -e 'CREATE USER "omegaup"@"localhost" IDENTIFIED BY "omegaup";'
-          # Create directory to prevent --purge from failing.
-          sudo mkdir -p /var/lib/omegaup
-          sudo chown "$(id -u)":"$(id -g)" /var/lib/omegaup
-          docker-compose exec --user "$(id -u)":"$(id -g)" -T frontend bash -c "\
-            python3 -m venv /opt/omegaup/stuff/venv && \
-            python3 -m pip install wheel && \
-            python3 -m pip install -r /opt/omegaup/stuff/requirements.txt"
-          docker-compose exec -T frontend python3 stuff/bootstrap-environment.py --purge --verbose
-
-      - name: Install yarn dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ca-certificates curl gnupg
-          sudo mkdir -p /etc/apt/keyrings
-          curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-          NODE_MAJOR=18
-          echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-          sudo apt-get update
-          sudo apt-get install nodejs -y
-          sudo apt-get update
-          sudo apt-get install -y build-essential
-          sudo apt-get install -y python3
-          yarn global add node-gyp
-          yarn install
-
-      - name: Build webpack resources
-        run: yarn build
+          echo "::group::frontend build log"
+          cat /tmp/frontend-build.log
+          echo "::endgroup::"
+          [ "$(cat /tmp/frontend-build.exit 2>/dev/null)" = "0" ] \
+            || { echo "::error::frontend build failed or timed out"; exit 1; }
 
       - name: Wait for dependencies
         run: |
@@ -403,7 +436,7 @@ jobs:
 
       - name: Run Cypress tests
         run: |
-          ./node_modules/.bin/cypress run --browser chrome
+          ./node_modules/.bin/cypress run --browser chrome --spec '${{ matrix.specs }}'
 
       - name: Collect container logs
         if: ${{ always() }}
@@ -415,118 +448,38 @@ jobs:
           done
 
       - name: Upload cypress screenshot artifacts
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v2
+        if: ${{ always() && hashFiles('cypress/screenshots/**/*') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: test-logs
+          name: cypress-screenshots-shard-${{ matrix.shard }}-${{ github.run_attempt }}
           path: cypress/screenshots
 
       - name: Upload cypress videos artifacts
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v2
+        if: ${{ always() && hashFiles('cypress/videos/**/*') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: test-logs
+          name: cypress-videos-shard-${{ matrix.shard }}-${{ github.run_attempt }}
           path: cypress/videos
 
   python:
     runs-on: ubuntu-22.04
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Install wait-for-it
+      - name: Prepare Environment
+        uses: ./.github/actions/prepare-env
+
+      - name: Wait for RabbitMQ
         run: |
-          sudo apt-get update -y && sudo apt-get install -y wait-for-it
-
-      - name: Install retry
-        run: |
-          sudo apt-get update -y && sudo apt-get install -y retry
-
-      - name: Download the Docker containers
-        run: |
-          docker-compose pull
-
-      - name: Start the Docker containers
-        run: |
-          docker-compose up --no-build --detach
-
-          # Add the container names as aliases to localhost
-          cat << EOF | sudo tee --append /etc/hosts
-          127.0.0.1 rabbitmq mysql
-          EOF
-
-          # Wait for some of the containers
-          wait-for-it -t 30 mysql:13306
-          retry -t 5 -d 5 -- docker-compose exec -T rabbitmq rabbitmqctl await_startup
-
-          for i in $(seq 10); do
-            if [[ "$(mysql \
-                    -uomegaup -pomegaup --host=mysql --port=13306 --skip-column-names --batch \
-                    -e 'SELECT 1;' || echo 0)" == "1" ]]; then
-              break
-            fi
-            sleep 1
-          done
-
-      - name: Create default configuration files
-        run: |
-          cat > frontend/server/config.php <<EOF
-          <?php
-          define('OMEGAUP_ALLOW_PRIVILEGE_SELF_ASSIGNMENT', true);
-          define('OMEGAUP_CSP_LOG_FILE', '/tmp/csp.log');
-          define('OMEGAUP_DB_HOST', 'mysql:13306');
-          define('OMEGAUP_DB_NAME', 'omegaup');
-          define('OMEGAUP_DB_PASS', 'omegaup');
-          define('OMEGAUP_DB_USER', 'omegaup');
-          define('OMEGAUP_ENVIRONMENT', 'development');
-          define('OMEGAUP_LOG_FILE', '/tmp/omegaup.log');
-          define('OMEGAUP_ENABLE_SOCIAL_MEDIA_RESOURCES', false);
-          define('OMEGAUP_GITSERVER_URL', 'http://gitserver:33861');
-          define('OMEGAUP_GRADER_URL', 'https://grader:21680');
-          define('OMEGAUP_GITSERVER_SECRET_TOKEN', 'secret');
-          define('REDIS_HOST', 'redis');
-          define('REDIS_PASS', '');
-          define('TEMPLATE_CACHE_DIR', '/tmp');
-          EOF
-
-          cat > ~/.my.cnf << EOF
-          [client]
-          port=13306
-          host=mysql
-          protocol=tcp
-          user=root
-          password=omegaup
-          EOF
-
-      - name: Install composer dependencies
-        run: composer install --prefer-dist --no-progress
-
-      - name: Create database users
-        run: |
-          mysql -e 'CREATE USER "omegaup"@"localhost" IDENTIFIED BY "omegaup";'
-          mysql -e 'CREATE DATABASE IF NOT EXISTS `omegaup`;'
-          mysql -e 'GRANT ALL ON `omegaup`.* TO "omegaup"@"localhost";'
-
-      - name: Install Python dependencies
-        run: |
-          docker-compose exec --user "$(id -u)":"$(id -g)" -T frontend bash -c "\
-            python3 -m venv /opt/omegaup/stuff/venv && \
-            python3 -m pip install wheel && \
-            python3 -m pip install -r /opt/omegaup/stuff/requirements.txt"
-
-      - name: Bootstrap environment
-        run: |
-          # Create directory to prevent --purge from failing.
-          sudo mkdir -p /var/lib/omegaup
-          sudo chown "$(id -u)":"$(id -g)" /var/lib/omegaup
-          docker-compose exec -T frontend python3 stuff/bootstrap-environment.py --purge --verbose
+          retry -t 5 -d 5 -- docker compose exec -T rabbitmq rabbitmqctl await_startup
 
       - name: Run Python tests
         run: |
-          docker-compose exec -T frontend python3 -m pytest --verbose --timeout=20 ./stuff/
+          docker compose exec -T frontend python3 -m pytest --verbose --timeout=20 --ignore=./stuff/teaching_assistant/ ./stuff/
 
       - name: Collect container logs
         if: ${{ always() }}
@@ -539,7 +492,41 @@ jobs:
 
       - name: Upload artifacts
         if: ${{ always() }}
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: python-test-logs
           path: /tmp/container-logs/*.log
+
+  teaching-assistant:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          submodules: recursive
+
+      - name: Prepare Environment
+        uses: ./.github/actions/prepare-env
+        with:
+          install_host_python_deps: true
+          extra_python_requirements: stuff/teaching_assistant/requirements.txt
+
+      - name: Run pre setup for course mode
+        run: |
+          pytest stuff/teaching_assistant/test_ta_course_mode_pre.py -s
+
+      - name: Run the teaching assistant for course mode
+        env:
+          OMEGAUP_PASSWORD: teacher123
+          OMEGAUP_LLM_KEY: omegaup
+        run: |
+          cd stuff/teaching_assistant
+          python teaching_assistant.py --test_mode --skip-confirm --username teacher --student_name student --language English --course_alias course --ta_feedback_indicator AI-generated --submission_id_mode false --assignment_alias assignment --llm omegaup
+
+      - name: Run post check for course mode
+        run: |
+          pytest stuff/teaching_assistant/test_ta_course_mode_post.py --log-cli-level=INFO -s
+
+      - name: Run check for submission mode
+        run: |
+          pytest stuff/teaching_assistant/test_ta_submission_mode.py --log-cli-level=INFO -s

@@ -162,38 +162,88 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
      */
     final public static function isInsideSubmissionGap(
         \OmegaUp\DAO\VO\Submissions $submission,
-        ?int $problemsetId,
-        ?\OmegaUp\DAO\VO\Contests $contest,
         int $problemId,
-        int $identityId
+        int $identityId,
+        ?\OmegaUp\DAO\VO\Contests $contest = null
     ): bool {
+        $maxRetries = 3;
+        $retryCount = 0;
+        $waitMs = 100;
+
+        while ($retryCount < $maxRetries) {
+            try {
+                return self::isInsideSubmissionGapSingle(
+                    $submission,
+                    $problemId,
+                    $identityId,
+                    $contest
+                );
+            } catch (\mysqli_sql_exception $e) {
+                // Check if this is a deadlock or lock timeout error
+                $errorCode = $e->getCode();
+                $isDeadlock = in_array($errorCode, [1205, 1213]);
+
+                if (!$isDeadlock) {
+                    throw $e; // throw immediately for non-deadlock errors
+                }
+
+                $retryCount++;
+
+                if ($retryCount >= $maxRetries) {
+                    throw $e;
+                }
+
+                // Log the retry attempt if NewRelic is available
+                if (extension_loaded('newrelic')) {
+                    \newrelic_notice_error(
+                        "Submission gap deadlock retry attempt {$retryCount}/{$maxRetries}: " . $e->getMessage(),
+                        $e
+                    );
+                }
+
+                usleep($waitMs * 1000);
+                $waitMs *= 2;
+            }
+        }
+
+        throw new \RuntimeException(
+            'Maximum retry attempts exceeded for submission gap check'
+        );
+    }
+
+    /**
+     * Single attempt to check submission gap
+     */
+    private static function isInsideSubmissionGapSingle(
+        \OmegaUp\DAO\VO\Submissions $submission,
+        int $problemId,
+        int $identityId,
+        ?\OmegaUp\DAO\VO\Contests $contest = null
+    ): bool {
+        $problemsetId = $contest?->problemset_id;
         // Acquire row-level locks using `FOR UPDATE` so that multiple
         // concurrent queries cannot all obtain the same submission time and
         // incorrectly insert several submissions, thinking that they were all
         // within the submission gap.
-        if (is_null($problemsetId)) {
-            $sql = '
-                SELECT
-                    MAX(s.time)
-                FROM
-                    Submissions s
-                WHERE
-                    s.identity_id = ? AND s.problem_id = ?
-                FOR UPDATE;
-            ';
-            $val = [$identityId, $problemId];
-        } else {
-            $sql = '
-                SELECT
-                    MAX(s.time)
-                FROM
-                    Submissions s
-                WHERE
-                    s.identity_id = ? AND s.problem_id = ? AND s.problemset_id = ?
-                FOR UPDATE;
-            ';
-            $val = [$identityId, $problemId, $problemsetId];
+        $problemsetIdFilter = '';
+        $val = [$identityId, $problemId];
+
+        if (!is_null($problemsetId)) {
+            $problemsetIdFilter = 'AND s.problemset_id = ?';
+            $val[] = $problemsetId;
         }
+
+        $sql = "SELECT
+                    s.time
+                FROM
+                    Submissions s
+                WHERE
+                    s.identity_id = ? AND s.problem_id = ? {$problemsetIdFilter}
+                ORDER BY
+                    s.time DESC
+                LIMIT 1
+                FOR UPDATE;
+        ";
 
         /** @var \OmegaUp\Timestamp|null */
         $lastRunTime = \OmegaUp\MySQLConnection::getInstance()->GetOne(
@@ -237,20 +287,20 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
     }
 
     /**
-     * @return list<array{alias: string, classname: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}>
+     * @return list<array{alias: string, classname: string, guid: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}>
      */
     public static function getLatestSubmissions(
-        int $identityId = null,
+        ?int $identityId = null,
+        ?int $page = 1,
+        ?int $rowsPerPage = 100,
     ): array {
-        if (is_null($identityId)) {
-            $indexHint = 'USE INDEX(PRIMARY)';
-        } else {
-            $indexHint = '';
-        }
+        $rowsPerPage = min(100, max(1, intval($rowsPerPage)));
+        $limitDate = gmdate('Y-m-d H:i:s', time() - 24 * 3600);
         $sql = "
             SELECT
                 s.`time`,
                 i.username,
+                s.guid,
                 s.school_id,
                 sc.name as school_name,
                 p.alias,
@@ -261,7 +311,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
                 r.memory,
                 IFNULL(ur.classname, 'user-rank-unranked') AS classname
             FROM
-                Submissions s $indexHint
+                Submissions s
             INNER JOIN
                 Identities i ON i.identity_id = s.identity_id
             LEFT JOIN
@@ -279,7 +329,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
             LEFT JOIN
                 Contests c ON c.contest_id = ps.contest_id
             WHERE
-                TIMESTAMPDIFF(SECOND, s.time, NOW()) <= 24 * 3600
+                s.`time` >= ?
                 AND s.status = 'ready'
                 AND u.is_private = 0
                 AND p.visibility >= ?
@@ -292,9 +342,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
                     OR c.finish_time < s.time
                 )
         ";
-        $params = [
-            \OmegaUp\ProblemParams::VISIBILITY_PUBLIC,
-        ];
+        $params = [$limitDate, \OmegaUp\ProblemParams::VISIBILITY_PUBLIC];
 
         if (!is_null($identityId)) {
             $sql .= '
@@ -306,10 +354,12 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         $sql .= '
             ORDER BY
                 s.submission_id DESC
-            LIMIT 0, 100;
+            LIMIT ?, ?;
         ';
+        $params[] = max(0, $page - 1) * $rowsPerPage;
+        $params[] = intval($rowsPerPage);
 
-        /** @var list<array{alias: string, classname: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}> */
+        /** @var list<array{alias: string, classname: string, guid: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             $params

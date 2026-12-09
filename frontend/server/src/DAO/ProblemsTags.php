@@ -10,6 +10,7 @@ namespace OmegaUp\DAO;
  * {@link \OmegaUp\DAO\VO\ProblemsTags}.
  * @access public
  * @package docs
+ * @psalm-type TagDistribution=array{name: string, count: int}
  */
 class ProblemsTags extends \OmegaUp\DAO\Base\ProblemsTags {
     /**
@@ -76,6 +77,95 @@ class ProblemsTags extends \OmegaUp\DAO\Base\ProblemsTags {
             $results[] = $row['name'];
         }
         return $results;
+    }
+
+    /**
+     * Derive the capped tag distribution from the full one: the first
+     * $maxTags entries are kept as is, and the remaining tags are
+     * aggregated into a single 'Others' entry.
+     *
+     * @param list<TagDistribution> $allTags
+     *
+     * @return list<TagDistribution>
+     */
+    public static function capTagsDistribution(
+        array $allTags,
+        int $maxTags = 10
+    ): array {
+        if (count($allTags) <= $maxTags) {
+            return $allTags;
+        }
+
+        $topTags = array_slice($allTags, 0, $maxTags);
+        $othersCount = 0;
+        foreach (array_slice($allTags, $maxTags) as $tag) {
+            $othersCount += $tag['count'];
+        }
+
+        if ($othersCount > 0) {
+            $topTags[] = [
+                'name' => 'Others',
+                'count' => $othersCount,
+            ];
+        }
+
+        return $topTags;
+    }
+
+    /**
+     * Get the full tag distribution for problems solved by an identity:
+     * every public, non-meta tag with its solved count, sorted by count
+     * descending, then by tag name. The capped variant with the remaining
+     * tags grouped under 'Others' can be derived from this list with
+     * capTagsDistribution().
+     *
+     * @return list<TagDistribution>
+     */
+    public static function getTagsDistributionForSolvedProblems(
+        int $identityId
+    ): array {
+        $sql = "
+            SELECT
+                t.name,
+                COUNT(DISTINCT p.problem_id) AS count
+            FROM
+                Tags t
+            INNER JOIN
+                Problems_Tags pt ON pt.tag_id = t.tag_id
+            INNER JOIN
+                Problems p ON p.problem_id = pt.problem_id
+            INNER JOIN
+                Submissions s ON s.problem_id = p.problem_id
+            INNER JOIN
+                Identities i ON i.identity_id = s.identity_id
+            LEFT JOIN
+                Problems_Forfeited pf ON pf.problem_id = p.problem_id
+                    AND pf.user_id = i.user_id
+                    AND i.user_id IS NOT NULL
+            LEFT JOIN
+                ACLs a ON a.acl_id = p.acl_id
+                    AND a.owner_id = i.user_id
+                    AND i.user_id IS NOT NULL
+            WHERE
+                s.verdict = 'AC' AND s.type = 'normal' AND s.identity_id = ?
+                AND t.public = 1
+                AND t.name NOT LIKE 'problemRestricted%'
+                AND t.name NOT LIKE 'problemLevel%'
+                AND pf.problem_id IS NULL
+                AND a.acl_id IS NULL
+            GROUP BY
+                t.name
+            ORDER BY
+                count DESC, t.name ASC;
+        ";
+
+        /** @var list<array{count: int, name: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [$identityId]
+        );
+
+        return $rows;
     }
 
     public static function clearRestrictedTags(\OmegaUp\DAO\VO\Problems $problem): void {

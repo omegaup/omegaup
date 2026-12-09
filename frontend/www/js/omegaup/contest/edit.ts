@@ -17,6 +17,30 @@ OmegaUp.on('ready', () => {
       value: payload.teams_group.name,
     });
   }
+  // Valid tab hashes for the contest edit page
+  const validTabs = [
+    'new_form',
+    'problems',
+    'publish',
+    'contestants',
+    'groups',
+    'admins',
+    'links',
+    'clone',
+    'archive',
+    'certificates',
+  ];
+
+  // Handle browser back/forward button navigation for hash-based tabs
+  const onHashChange = () => {
+    const hash = window.location.hash.substring(1).split('#')[0];
+    if (validTabs.includes(hash)) {
+      contestEdit.initialTab = hash;
+    } else if (hash === '') {
+      contestEdit.initialTab = '';
+    }
+  };
+
   const contestEdit = new Vue({
     el: '#main-container',
     components: {
@@ -25,6 +49,7 @@ OmegaUp.on('ready', () => {
     data: () => ({
       admins: payload.admins,
       details: payload.details,
+      initialTab: window.location.hash?.substring(1) || '',
       groupAdmins: payload.group_admins,
       groups: payload.groups,
       problems: payload.problems,
@@ -36,10 +61,17 @@ OmegaUp.on('ready', () => {
       searchResultGroups: [] as types.ListItem[],
       teamsGroup: payload.teams_group,
       certificatesDetails: payload.certificatesDetails,
+      invalidParameterName: null as null | string,
     }),
     methods: {
-      arbitrateRequest: (username: string, resolution: boolean): void => {
-        const resolutionText = resolution ? T.wordAccepted : T.wordsDenied;
+      arbitrateRequest: (
+        username: string,
+        resolution: boolean,
+        resolutionText: null | string = null,
+      ): void => {
+        if (!resolutionText) {
+          resolutionText = resolution ? T.wordAccepted : T.wordsDenied;
+        }
         api.Contest.arbitrateRequest({
           contest_alias: payload.details.alias,
           username,
@@ -152,6 +184,7 @@ OmegaUp.on('ready', () => {
         props: {
           admins: this.admins,
           details: this.details,
+          initialTab: this.initialTab,
           groupAdmins: this.groupAdmins,
           groups: this.groups,
           problems: this.problems,
@@ -164,6 +197,7 @@ OmegaUp.on('ready', () => {
           teamsGroup: this.teamsGroup,
           originalContestAdmissionMode: payload.original_contest_admission_mode,
           certificatesDetails: this.certificatesDetails,
+          invalidParameterName: this.invalidParameterName,
         },
         on: {
           'update-search-result-problems': ({
@@ -276,9 +310,11 @@ OmegaUp.on('ready', () => {
                   };
                 }
                 this.details.title = data.title;
-                ui.success(`
-                  ${T.contestEditContestEdited} <a href="/arena/${contest.alias}/">${T.contestEditGoToContest}</a>
-                `);
+                ui.success(
+                  ui.formatString(T.contestEditContestEdited, {
+                    alias: contest.alias,
+                  }),
+                );
               })
               .catch(ui.apiError);
           },
@@ -393,9 +429,11 @@ OmegaUp.on('ready', () => {
               .then(() => {
                 contestEdit.details.admission_mode = admissionMode;
                 contestEdit.details.default_show_all_contestants_in_scoreboard = defaultShowAllContestantsInScoreboard;
-                ui.success(`
-                  ${T.contestEditContestEdited} <a href="/arena/${payload.details.alias}/">${T.contestEditGoToContest}</a>
-                `);
+                ui.success(
+                  ui.formatString(T.contestEditContestEdited, {
+                    alias: payload.details.alias,
+                  }),
+                );
                 this.refreshDetails();
                 if (admissionMode === 'registration') {
                   this.refreshRequests();
@@ -465,8 +503,14 @@ OmegaUp.on('ready', () => {
           'accept-request': ({ username }: { username: string }) => {
             this.arbitrateRequest(username, true);
           },
-          'deny-request': ({ username }: { username: string }) => {
-            this.arbitrateRequest(username, false);
+          'deny-request': ({
+            username,
+            resolutionText,
+          }: {
+            username: string;
+            resolutionText: null | string;
+          }) => {
+            this.arbitrateRequest(username, false, resolutionText);
           },
           'add-admin': (username: string) => {
             api.Contest.addAdmin({
@@ -640,4 +684,5 @@ OmegaUp.on('ready', () => {
       });
     },
   });
+  window.addEventListener('hashchange', onHashChange);
 });

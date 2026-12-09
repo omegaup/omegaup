@@ -2,7 +2,7 @@
   <b-card class="mb-2">
     <b-container>
       <b-row class="p-1 flex-column flex-sm-row" align-v="center">
-        <b-col class="col-md-5 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-5 col-sm-12 p-1 text-center">
           <b-card-text>
             <h5 class="m-0">
               <a :href="getContestURL(contest.alias)">{{ contest.title }}</a>
@@ -15,61 +15,67 @@
             </h5>
           </b-card-text>
         </b-col>
-        <b-col class="col-md-3 col-sm-12 p-1 text-center">
-          <b-card-text>
+        <b-col class="col-lg-3 col-sm-12 p-1 text-center">
+          <b-card-text class="d-flex justify-content-center align-items-center">
             <font-awesome-icon class="mr-1" icon="clipboard-list" />
-            {{ contest.organizer }}
+            <p class="m-0">{{ contest.organizer }}</p>
           </b-card-text>
         </b-col>
 
-        <b-col class="col-md-4 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-4 col-sm-12 p-1 text-center">
           <slot name="contest-button-scoreboard">
             <b-button
               ref="contestButtonScoreboard"
               :href="getContestScoreboardURL(contest.alias)"
               variant="success"
+              class="d-flex justify-content-center align-items-center mb-2"
             >
               <font-awesome-icon class="mr-1" icon="table" />
               {{ T.contestButtonScoreboard }}
             </b-button>
           </slot>
-
           <div class="d-flex align-items-center justify-content-center">
             <slot name="contest-enroll-status">
               <b-card-text
                 v-if="contest.participating"
                 ref="contestEnrollStatus"
-                class="contest-enroll-status"
+                class="contest-enroll-status d-flex justify-content-center align-items-center"
               >
                 <font-awesome-icon class="mr-1" icon="clipboard-check" />
-                {{ T.contestEnrollStatus }}
+                <p class="m-0">{{ T.contestEnrollStatus }}</p>
               </b-card-text>
             </slot>
           </div>
         </b-col>
       </b-row>
       <b-row class="p-1 flex-column flex-sm-row" align-v="center">
-        <b-col class="col-md-5 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-5 col-sm-12 p-1 text-center">
           <slot name="text-contest-date"></slot>
         </b-col>
-        <b-col class="col-md-3 col-sm-12 p-1 text-center">
-          <b-card-text>
+        <b-col class="col-lg-3 col-sm-12 p-1 text-center">
+          <b-card-text class="d-flex justify-content-center align-items-center">
             <font-awesome-icon class="mr-1" icon="stopwatch" />
-            {{
-              ui.formatString(T.contestDuration, {
-                duration: contestDuration,
-              })
-            }}
+            <p class="m-0">
+              {{
+                ui.formatString(T.contestDuration, {
+                  duration: contestDuration,
+                })
+              }}
+            </p>
           </b-card-text>
         </b-col>
         <b-col
-          class="col-md-4 col-sm-12 p-1 text-center d-flex justify-content-center"
+          class="col-lg-4 col-sm-12 p-1 text-center d-flex justify-content-center"
         >
-          <div class="d-flex align-items-center justify-content-center">
+          <div
+            class="d-flex flex-wrap align-items-center justify-content-center"
+          >
             <slot>
-              <b-card-text class="mr-3 m-0">
-                <font-awesome-icon icon="users" />
-                {{ contest.contestants }}
+              <b-card-text
+                class="mr-3 m-0 d-flex justify-content-center align-items-center"
+              >
+                <font-awesome-icon icon="users" class="m-1" />
+                <p class="m-0">{{ contest.contestants }}</p>
               </b-card-text>
             </slot>
             <slot name="contest-button-enter">
@@ -78,7 +84,7 @@
                 ref="contestButtonEnter"
                 :href="getContestURL(contest.alias)"
                 variant="primary"
-                class="button-style"
+                class="button-style d-flex justify-content-center align-items-center"
               >
                 <font-awesome-icon class="mr-1" icon="sign-in-alt" />
                 {{ T.contestButtonEnter }}
@@ -90,7 +96,7 @@
                 ref="contestButtonSeeDetails"
                 :href="getContestURL(contest.alias)"
                 variant="primary"
-                class="text-center"
+                class="d-flex align-items-center justify-content-center"
               >
                 <font-awesome-icon class="mr-1" icon="sign-in-alt" />
                 {{ T.contestButtonSeeDetails }}
@@ -98,17 +104,17 @@
             </slot>
           </div>
           <slot name="contest-dropdown">
-            <b-dropdown variant="primary">
+            <b-dropdown variant="primary" class="d-inline-block">
               <template #button-content>
                 <font-awesome-icon class="mr-1" icon="sign-in-alt" />
                 {{ T.contestButtonEnter }}
               </template>
-              <b-dropdown-item :href="getVirtualContestURL(contest.alias)">{{
-                T.contestVirtualMode
-              }}</b-dropdown-item>
-              <b-dropdown-item :href="getPracticeContestURL(contest.alias)">{{
-                T.contestPracticeMode
-              }}</b-dropdown-item>
+              <b-dropdown-item :href="getVirtualContestURL(contest.alias)">
+                {{ T.contestVirtualMode }}
+              </b-dropdown-item>
+              <b-dropdown-item :href="getPracticeContestURL(contest.alias)">
+                {{ T.contestPracticeMode }}
+              </b-dropdown-item>
             </b-dropdown>
           </slot>
         </b-col>
@@ -118,7 +124,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Prop, Component } from 'vue-property-decorator';
+import Vue, { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
 import * as time from '../../time';
 import * as ui from '../../ui';
@@ -138,40 +144,46 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'ContestCard',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class ContestCard extends Vue {
-  @Prop() contest!: types.ContestListItem;
-
-  T = T;
-  ui = ui;
-
-  get contestDuration(): string {
-    return time.formatContestDuration(
-      this.contest.start_time,
-      this.contest.finish_time,
-    );
-  }
-
-  getContestURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/`;
-  }
-
-  getContestScoreboardURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/#ranking`;
-  }
-
-  getVirtualContestURL(alias: string): string {
-    return `/contest/${encodeURIComponent(alias)}/virtual/`;
-  }
-
-  getPracticeContestURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/practice/`;
-  }
-}
+  props: {
+    contest: {
+      type: Object as PropType<types.ContestListItem>,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+    };
+  },
+  computed: {
+    contestDuration(): string {
+      return time.formatContestDuration(
+        this.contest.start_time,
+        this.contest.finish_time,
+      );
+    },
+  },
+  methods: {
+    getContestURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/`;
+    },
+    getContestScoreboardURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/#ranking`;
+    },
+    getVirtualContestURL(alias: string): string {
+      return `/contest/${encodeURIComponent(alias)}/virtual/`;
+    },
+    getPracticeContestURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/practice/`;
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
@@ -184,5 +196,11 @@ export default class ContestCard extends Vue {
 }
 .btn {
   color: $omegaup-white;
+  &.btn-success:hover {
+    color: $omegaup-white !important;
+  }
+  min-width: 120px;
+  width: 100%;
+  max-width: 200px;
 }
 </style>

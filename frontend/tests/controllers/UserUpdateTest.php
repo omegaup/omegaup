@@ -103,7 +103,7 @@ class UserUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNull($graduationDate);
         $this->assertSame($locale->language_id, $identityDb['language_id']);
 
-        // Double check language update with the appropiate API
+        // Double check language update with the appropriate API
         $identity = \OmegaUp\DAO\AuthTokens::getIdentityByToken(
             $token
         )['loginIdentity'];
@@ -289,7 +289,7 @@ class UserUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame($school->name, $schoolName);
 
         // Update user, adding a new school with null value in school_id should
-        // thow an exception
+        // throw an exception
         try {
             \OmegaUp\Controllers\User::apiUpdate(new \OmegaUp\Request([
                 'auth_token' => $login->auth_token,
@@ -330,6 +330,32 @@ class UserUpdateTest extends \OmegaUp\Test\ControllerTestCase {
                 'auth_token' => $login->auth_token,
                 //update username with existed username
                 'username' => $oldIdentity->username
+            ]));
+            $this->fail('Should not have been able to use duplicate username');
+        } catch (\OmegaUp\Exceptions\DuplicatedEntryInDatabaseException $e) {
+            $this->assertSame('usernameInUse', $e->getMessage());
+        }
+    }
+
+    /**
+     * Update profile username with username of an existing non-user identity
+     */
+    public function testDuplicateUsernameUpdateWithNonUserIdentity() {
+        $nonUserIdentity = new \OmegaUp\DAO\VO\Identities([
+            'username' => (
+                'identity_' . \OmegaUp\Test\Utils::createRandomString()
+            ),
+            'name' => \OmegaUp\Test\Utils::createRandomString(),
+            'password' => \OmegaUp\Test\Utils::createRandomString(),
+        ]);
+        \OmegaUp\DAO\Identities::create($nonUserIdentity);
+
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $login = self::login($identity);
+        try {
+            \OmegaUp\Controllers\User::apiUpdate(new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $nonUserIdentity->username,
             ]));
             $this->fail('Should not have been able to use duplicate username');
         } catch (\OmegaUp\Exceptions\DuplicatedEntryInDatabaseException $e) {
@@ -397,7 +423,7 @@ class UserUpdateTest extends \OmegaUp\Test\ControllerTestCase {
 
     /**
      * https://github.com/omegaup/omegaup/issues/997
-     * Superceded by https://github.com/omegaup/omegaup/issues/1228
+     * Superseded by https://github.com/omegaup/omegaup/issues/1228
      */
     public function testUpdateCountryWithNoStateData() {
         // Create the user to edit

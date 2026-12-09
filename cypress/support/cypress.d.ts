@@ -18,8 +18,9 @@ declare global {
 
     interface Chainable {
       login(loginOptions: LoginOptions): void;
+      chooseTypeaheadOption(rootSelector: string, query: string): void;
       logout(): void;
-      logoutUsingApi(): void,
+      logoutUsingApi(): void;
       loginAdmin(): void;
       register(loginOptions: LoginOptions): void;
       createProblem(problemOptions: ProblemOptions): void;

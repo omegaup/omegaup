@@ -5,6 +5,7 @@ import * as ui from '../ui';
 import T from '../lang';
 import Vue from 'vue';
 import course_Edit from '../components/course/Edit.vue';
+import { AdmissionMode } from '../components/common/Publish.vue';
 import Sortable from 'sortablejs';
 
 Vue.directive('Sortable', {
@@ -35,7 +36,7 @@ OmegaUp.on('ready', () => {
       initialTab: window.location.hash
         ? window.location.hash.substring(1)
         : 'course',
-      invalidParameterName: '',
+      invalidParameterName: null as null | string,
       token: '',
       searchResultUsers: searchResultEmpty,
       searchResultProblems: searchResultEmpty,
@@ -118,6 +119,7 @@ OmegaUp.on('ready', () => {
           searchResultProblems: this.searchResultProblems,
           searchResultGroups: this.searchResultGroups,
           searchResultSchools: this.searchResultSchools,
+          readOnly: !this.data.course.is_admin && !this.data.course.is_curator,
         },
         on: {
           'update-search-result-groups': (query: string) => {
@@ -327,7 +329,6 @@ OmegaUp.on('ready', () => {
                 if (assignment.assignment_type == 'lesson') {
                   ui.success(T.courseAssignmentLectureAdded);
                 } else {
-                  console.log(data.solutionStatus);
                   if (data.solutionStatus === 'not_found') {
                     ui.success(T.courseAssignmentProblemAdded);
                   } else {
@@ -390,15 +391,22 @@ OmegaUp.on('ready', () => {
               })
               .catch(ui.apiError);
           },
-          'update-admission-mode': (admissionMode: string) => {
+          'update-admission-mode': ({
+            admissionMode,
+            showInPublicCoursesList,
+          }: {
+            admissionMode: AdmissionMode;
+            showInPublicCoursesList: boolean;
+          }) => {
             courseEdit.data.course.admission_mode = admissionMode;
             api.Course.update({
               alias: courseAlias,
               admission_mode: admissionMode,
+              recommended: showInPublicCoursesList,
             })
               .then(() => {
                 ui.success(T.courseEditCourseEdited);
-                if (admissionMode === 'registration') {
+                if (admissionMode === AdmissionMode.Registration) {
                   this.refreshStudentList();
                 }
               })
@@ -475,7 +483,7 @@ OmegaUp.on('ready', () => {
               usernameOrEmail: username,
             })
               .then(() => {
-                ui.success(T.courseEditTeachingAssistantAddedSuccesfully);
+                ui.success(T.courseEditTeachingAssistantAddedSuccessfully);
                 this.refreshCourseAdminsAndTeachingAssistants();
               })
               .catch(ui.apiError);
@@ -498,7 +506,7 @@ OmegaUp.on('ready', () => {
             })
               .then(() => {
                 this.refreshCourseAdminsAndTeachingAssistants();
-                ui.success(T.courseEditTeachingAssistantRemovedSuccesfully);
+                ui.success(T.courseEditTeachingAssistantRemovedSuccessfully);
               })
               .catch(ui.apiError);
           },
@@ -558,7 +566,7 @@ OmegaUp.on('ready', () => {
                   ui.formatString(T.courseEditCourseClonedSuccessfully, {
                     course_alias: alias,
                   }),
-                  /*autoHide=*/ false,
+                  { autoHide: false },
                 );
               })
               .catch(ui.apiError);
@@ -622,10 +630,28 @@ OmegaUp.on('ready', () => {
               })
               .catch(ui.apiError);
           },
+          'invalid-languages': () => {
+            ui.error(T.courseNewFormLanguagesRequired);
+            this.invalidParameterName = 'languages';
+          },
+          'clear-language-error': () => {
+            if (this.invalidParameterName === 'languages') {
+              this.invalidParameterName = null;
+              ui.dismissNotifications();
+            }
+          },
         },
         ref: 'component',
       });
     },
   });
   const component = courseEdit.$refs.component as course_Edit;
+
+  // Handle browser back/forward navigation for hash-based tabs
+  const onHashChange = () => {
+    const hash = window.location.hash.substring(1).split('#')[0];
+    courseEdit.$data.initialTab = hash || 'course';
+  };
+
+  window.addEventListener('hashchange', onHashChange);
 });

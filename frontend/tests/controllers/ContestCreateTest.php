@@ -1,6 +1,4 @@
 <?php
-// phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-
 /**
  * ContestCreateTest
  */
@@ -72,7 +70,7 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
             $r['auth_token'] = $login->auth_token;
 
             try {
-                $response = \OmegaUp\Controllers\Contest::apiCreate($r);
+                \OmegaUp\Controllers\Contest::apiCreate($r);
                 $this->fail("Exception was expected. Parameter: {$key}");
             } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
                 $this->assertSame('parameterEmpty', $e->getMessage());
@@ -133,6 +131,56 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
             $this->fail('Should have failed');
         } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
             $this->assertSame('contestLengthTooLong', $e->getMessage());
+            $this->assertStringContainsString('31', $e->getErrorMessage());
+        }
+    }
+
+    /**
+     * Sys-admins can create contests up to 60 days
+     */
+    public function testCreateVeryLongContestAsSysAdmin() {
+        $contestData = \OmegaUp\Test\Factories\Contest::getRequest(
+            new \OmegaUp\Test\Factories\ContestParams(
+                ['admissionMode' => 'private']
+            )
+        );
+        $r = $contestData['request'];
+
+        ['identity' => $admin] = \OmegaUp\Test\Factories\User::createAdminUser();
+        $login = self::login($admin);
+        $r['auth_token'] = $login->auth_token;
+
+        // Exactly 60 days
+        $r['finish_time'] = $r['start_time'] + (60 * 60 * 24 * 60);
+
+        $response = \OmegaUp\Controllers\Contest::apiCreate($r);
+        $this->assertSame('ok', $response['status']);
+    }
+
+    /**
+     * Sys-admins still cannot exceed 60 days
+     */
+    public function testCreateTooLongContestAsSysAdmin() {
+        $contestData = \OmegaUp\Test\Factories\Contest::getRequest(
+            new \OmegaUp\Test\Factories\ContestParams(
+                ['admissionMode' => 'private']
+            )
+        );
+        $r = $contestData['request'];
+
+        ['identity' => $admin] = \OmegaUp\Test\Factories\User::createAdminUser();
+        $login = self::login($admin);
+        $r['auth_token'] = $login->auth_token;
+
+        // Longer than 60 days
+        $r['finish_time'] = $r['start_time'] + (60 * 60 * 24 * 61);
+
+        try {
+            \OmegaUp\Controllers\Contest::apiCreate($r);
+            $this->fail('Should have failed');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('contestLengthTooLong', $e->getMessage());
+            $this->assertStringContainsString('60', $e->getErrorMessage());
         }
     }
 
@@ -190,7 +238,7 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $r['auth_token'] = $login->auth_token;
 
         try {
-            $response = \OmegaUp\Controllers\Contest::apiCreate($r);
+            \OmegaUp\Controllers\Contest::apiCreate($r);
             $this->fail('Should have failed');
         } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
             $this->assertSame(
@@ -264,6 +312,34 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * Public contest with same start and finish time is not valid.
+     */
+    public function testCreateContestWithWrongDates() {
+        $currentTime = \OmegaUp\Time::get();
+
+        // Create a valid contest Request object
+        $contestData = \OmegaUp\Test\Factories\Contest::getRequest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => $currentTime,
+                'finishTime' => $currentTime,
+            ])
+        );
+        $r = $contestData['request'];
+        $contestDirector = $contestData['director'];
+
+        // Log in the user and set the auth token in the new request
+        $login = self::login($contestDirector);
+        $r['auth_token'] = $login->auth_token;
+
+        try {
+            \OmegaUp\Controllers\Contest::apiCreate($r);
+            $this->fail('Should have failed');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('contestNewInvalidStartTime', $e->getMessage());
+        }
+    }
+
+    /**
      * Creates a contest with window length, and review contestant
      * only can create run inside sumbission window
      */
@@ -289,7 +365,7 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
         );
 
         // Create a contestant
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         // Add contestant to contest
         \OmegaUp\Test\Factories\Contest::addUser($contest, $identity);
@@ -406,9 +482,6 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
             $contest
         );
 
-        // Create a contestant
-        $login = self::login($contest['director']);
-
         // Create a contest request
         $response = \OmegaUp\DAO\Contests::getByAlias(
             $contest['request']['alias']
@@ -449,6 +522,127 @@ class ContestCreateTest extends \OmegaUp\Test\ControllerTestCase {
             );
         } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
             $this->assertSame('U13CannotPerform', $e->getMessage());
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public function malformedProblemsProvider(): array {
+        return [
+            'string_entry' => ['["some_alias"]'],
+            'numeric_entry' => ['[123]'],
+            'null_entry' => ['[null]'],
+            'missing_problem' => ['[{"points": 100}]'],
+            'missing_points' => ['[{"problem": "some_alias"}]'],
+            'non_string_problem' => ['[{"problem": 123, "points": 100}]'],
+            'non_numeric_points' => ['[{"problem": "some_alias", "points": "non_numeric"}]'],
+            'numeric_string_points' => ['[{"problem": "some_alias", "points": "100"}]'],
+            'scientific_numeric_string_points' => ['[{"problem": "some_alias", "points": "1e3"}]'],
+        ];
+    }
+
+    /**
+     * @dataProvider malformedProblemsProvider
+     */
+    public function testCreateContestWithMalformedProblems(string $malformedProblems): void {
+        $contestData = \OmegaUp\Test\Factories\Contest::getRequest(new \OmegaUp\Test\Factories\ContestParams(
+            ['admissionMode' => 'private']
+        ));
+        $r = $contestData['request'];
+        $contestDirector = $contestData['director'];
+        $r['problems'] = $malformedProblems;
+
+        $login = self::login($contestDirector);
+        $r['auth_token'] = $login->auth_token;
+
+        try {
+            \OmegaUp\Controllers\Contest::apiCreate($r);
+            $this->fail('Expected InvalidParameterException was not thrown');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('invalidParameters', $e->getMessage());
+            $this->assertSame('problems', $e->parameter);
+            $this->assertSame(400, $e->getCode());
+        }
+    }
+
+    /**
+     * @dataProvider malformedProblemsProvider
+     */
+    public function testUpdateContestWithMalformedProblems(string $malformedProblems): void {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        $login = self::login($contestData['director']);
+        $r = new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+            'problems' => $malformedProblems,
+        ]);
+
+        try {
+            \OmegaUp\Controllers\Contest::apiUpdate($r);
+            $this->fail('Expected InvalidParameterException was not thrown');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('invalidParameters', $e->getMessage());
+            $this->assertSame('problems', $e->parameter);
+            $this->assertSame(400, $e->getCode());
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public function validProblemsProvider(): array {
+        return [
+            'integer_points' => ['[{"problem": "%s", "points": 100}]'],
+            'float_points' => ['[{"problem": "%s", "points": 100.5}]'],
+            'scientific_notation_float_points' => ['[{"problem": "%s", "points": 1e3}]'],
+        ];
+    }
+
+    /**
+     * @dataProvider validProblemsProvider
+     */
+    public function testCreateContestWithValidProblems(string $problemsTemplate): void {
+        $problem = \OmegaUp\Test\Factories\Problem::createProblem();
+        $contestData = \OmegaUp\Test\Factories\Contest::getRequest(new \OmegaUp\Test\Factories\ContestParams(
+            ['admissionMode' => 'private']
+        ));
+        $r = $contestData['request'];
+        $contestDirector = $contestData['director'];
+        $r['problems'] = sprintf($problemsTemplate, $problem['problem']->alias);
+
+        $login = self::login($contestDirector);
+        $r['auth_token'] = $login->auth_token;
+
+        try {
+            \OmegaUp\Controllers\Contest::apiCreate($r);
+            $this->fail('Expected ForbiddenAccessException was not thrown');
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            $this->assertSame('cannotAddProb', $e->getMessage());
+        }
+    }
+
+    /**
+     * @dataProvider validProblemsProvider
+     */
+    public function testUpdateContestWithValidProblems(string $problemsTemplate): void {
+        $problem = \OmegaUp\Test\Factories\Problem::createProblem();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        $login = self::login($contestData['director']);
+        $r = new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+            'problems' => sprintf(
+                $problemsTemplate,
+                $problem['problem']->alias
+            ),
+        ]);
+
+        try {
+            \OmegaUp\Controllers\Contest::apiUpdate($r);
+            $this->fail('Expected ForbiddenAccessException was not thrown');
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            $this->assertSame('cannotAddProb', $e->getMessage());
         }
     }
 }

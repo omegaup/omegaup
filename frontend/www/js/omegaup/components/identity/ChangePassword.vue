@@ -24,20 +24,18 @@
           <div class="form-group col-lg-4 col-md-6 col-sm-6">
             <label class="d-block">
               {{ T.userEditChangePasswordNewPassword }}
-              <input
+              <omegaup-password-input
                 v-model="newPassword"
-                class="form-control"
-                type="password"
+                autocomplete="new-password"
               />
             </label>
           </div>
           <div class="form-group col-lg-4 col-md-6 col-sm-6">
             <label class="d-block">
               {{ T.userEditChangePasswordRepeatNewPassword }}
-              <input
+              <omegaup-password-input
                 v-model="newPasswordRepeat"
-                class="form-control"
-                type="password"
+                autocomplete="new-password"
               />
             </label>
           </div>
@@ -64,17 +62,30 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import * as ui from '../../ui';
 import T from '../../lang';
+import omegaup_PasswordInput from '../common/PasswordInput.vue';
 
-@Component
-export default class IdentityChangePassword extends Vue {
-  @Prop() username!: string;
-
-  T = T;
-  ui = ui;
-  newPassword = '';
-  newPasswordRepeat = '';
-}
+export default defineComponent({
+  name: 'IdentityChangePassword',
+  components: {
+    'omegaup-password-input': omegaup_PasswordInput,
+  },
+  props: {
+    username: {
+      type: String,
+      required: true,
+    },
+  },
+  emits: ['emit-change-password', 'emit-cancel'],
+  data() {
+    return {
+      T,
+      ui,
+      newPassword: '',
+      newPasswordRepeat: '',
+    };
+  },
+});
 </script>

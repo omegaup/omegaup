@@ -37,7 +37,7 @@ class Utils {
      */
     public static function gradeRun(
         ?int $runId = null,
-        ?string $runGuid,
+        ?string $runGuid = null,
         float $points = 1,
         string $verdict = 'AC',
         ?int $submitDelay = null,
@@ -231,6 +231,8 @@ class Utils {
             'Course_Clone_Log',
             'Course_Identity_Request',
             'Course_Identity_Request_History',
+            'Cron_Run_Requests',
+            'Cron_Runs',
             'Emails',
             'Group_Roles',
             'Groups_Identities',
@@ -243,6 +245,7 @@ class Utils {
             'Notifications',
             'PrivacyStatement_Consent_Log',
             'Problems',
+            'Problem_Health_Checks',
             'Problem_Of_The_Week',
             'Problems_Forfeited',
             'Problems_Languages',
@@ -258,6 +261,7 @@ class Utils {
             'QualityNomination_Log',
             'QualityNomination_Reviewers',
             'QualityNominations',
+            'Recommendation_Model_Runs',
             'Runs',
             'Schools',
             'School_Of_The_Month',
@@ -265,6 +269,7 @@ class Utils {
             'Submission_Log',
             'Team_Groups',
             'Teams',
+            'Team_Users',
             'User_Roles',
             'User_Rank',
             'Users',
@@ -313,6 +318,15 @@ class Utils {
             // Make sure the contest_id and problemset_id never matches in tests.
             \OmegaUp\MySQLConnection::getInstance()->Execute(
                 'ALTER TABLE Contests auto_increment = 100000;'
+            );
+            // Make sure acl_id values in tests do not collide, matching production behavior.
+            // Any ACL with ID less than 65536 is meant to be reserved for certain parts of
+            // the system.
+            \OmegaUp\MySQLConnection::getInstance()->Execute(
+                'INSERT INTO ACLs (acl_id, owner_id) VALUES (1, 1);'
+            );
+            \OmegaUp\MySQLConnection::getInstance()->Execute(
+                'ALTER TABLE ACLs auto_increment = 65536;'
             );
             self::setUpDefaultDataConfig();
         } catch (\Exception $e) {
@@ -370,14 +384,15 @@ class Utils {
         }
     }
 
-    private static function commit(): void {
+    public static function commit(): void {
         \OmegaUp\MySQLConnection::getInstance()->CompleteTrans();
         \OmegaUp\MySQLConnection::getInstance()->StartTrans();
         self::$committed = true;
     }
 
     public static function runUpdateRanks(
-        string $runDate = null
+        string $runDate = null,
+        int $codersListCount = 100
     ): void {
         // Ensure all suggestions are written to the database before invoking
         // the external script.
@@ -403,11 +418,17 @@ class Utils {
             ('python3 ' .
              dirname(__DIR__, 2) . '/stuff/cron/update_ranks.py' .
              ' --verbose ' .
+             ' --update-school-of-the-month' .
+            ' --coders-list-count ' . escapeshellarg(
+                strval(
+                    $codersListCount
+                )
+            ) .
              ' --logfile ' . escapeshellarg(OMEGAUP_LOG_FILE) .
              $host_arg .
              ' --user ' . escapeshellarg(OMEGAUP_DB_USER) .
              ' --database ' . escapeshellarg(OMEGAUP_DB_NAME) .
-            ' --password ' . escapeshellarg(OMEGAUP_DB_PASS) .
+             ' --password ' . escapeshellarg(OMEGAUP_DB_PASS) .
             $date)
         );
     }
@@ -493,6 +514,12 @@ class Utils {
              ' --user ' . escapeshellarg(OMEGAUP_DB_USER) .
              ' --database ' . escapeshellarg(OMEGAUP_DB_NAME) .
              ' --password ' . escapeshellarg(OMEGAUP_DB_PASS) .
+            ' --rabbitmq-username ' . escapeshellarg(
+                OMEGAUP_RABBITMQ_USERNAME
+            ) .
+            ' --rabbitmq-password ' . escapeshellarg(
+                OMEGAUP_RABBITMQ_PASSWORD
+            ) .
              ' --test')
         );
     }

@@ -41,10 +41,10 @@ def check_inside_container() -> None:
         sys.stderr.write('\nYou can use the following command to run '
                          'it inside the container:\n\n')
         sys.stderr.write(
-            f'    docker-compose exec -T frontend {shlex.join(sys.argv)}\n')
+            f'    docker compose exec -T frontend {shlex.join(sys.argv)}\n')
         sys.stderr.write('\n')
         sys.exit(1)
-    result = subprocess.run(['docker-compose', 'exec', '-T', 'frontend'] +
+    result = subprocess.run(['docker', 'compose', 'exec', '-T', 'frontend'] +
                             sys.argv,
                             check=False)
     sys.exit(result.returncode)
@@ -79,18 +79,18 @@ def authentication(*,
                    port: Optional[int] = None) -> Sequence[str]:
     '''Computes the authentication arguments for mysql binaries.'''
     if config_file and os.path.isfile(config_file):
-        return ['--defaults-file=%s' % quote(config_file)]
+        return [f'--defaults-file={quote(config_file)}']
     assert username
-    args = ['--user=%s' % quote(username)]
+    args = [f'--user={quote(username)}']
     if password is not None:
         if password:
-            args.append('--password=%s' % quote(password))
+            args.append(f'--password={quote(password)}')
         else:
             args.append('--skip-password')
     if hostname is not None:
-        args.extend(['--protocol=TCP', '--host=%s' % quote(hostname)])
+        args.extend(['--protocol=TCP', f'--host={quote(hostname)}'])
         if port is not None:
-            args.extend(['--port=%d' % port])
+            args.extend([f'--port={port}'])
     return args
 
 
@@ -102,7 +102,7 @@ def mysql(query: str,
     '''Runs the MySQL commandline client with |query| as query.'''
     args = []
     if container_check and not inside_container():
-        args.extend(['docker-compose', 'exec', '-T', 'frontend'])
+        args.extend(['docker', 'compose', 'exec', '-T', 'frontend'])
     args += [_MYSQL_BINARY] + list(auth)
     if dbname:
         args.append(dbname)
@@ -124,7 +124,7 @@ def mysqldump(*,
     '''Runs the mysqldump commandline tool.'''
     args = []
     if container_check and not inside_container():
-        args.extend(['docker-compose', 'exec', '-T', 'frontend'])
+        args.extend(['docker', 'compose', 'exec', '-T', 'frontend'])
     args += [_MYSQLDUMP_BINARY] + list(auth)
     if dbname:
         args.append(dbname)
@@ -136,7 +136,7 @@ def mysqldump(*,
             '--create-options',
             '--single-transaction',
             '--routines',
-            '--default-character-set=utf8',
+            '--default-character-set=utf8mb4',
             '--result-file',
             outfile.name,
         ])

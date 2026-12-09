@@ -1,5 +1,5 @@
 <template>
-  <div class="card">
+  <div class="card" data-schools-rank>
     <h5
       class="card-header d-flex justify-content-between align-items-center school-rank-title"
     >
@@ -13,11 +13,30 @@
               highCount: page * length,
             })
       }}
-      <a href="https://blog.omegaup.com/ranking-de-escuelas-en-omegaup/"
-        ><font-awesome-icon :icon="['fas', 'question-circle']" />
-        {{ T.wordsRankingMeasurement }}</a
-      >
+
+      <a :href="SchoolRankingFeatureGuideURL">
+        <font-awesome-icon :icon="['fas', 'question-circle']" />
+        {{ T.wordsRankingMeasurement }}
+      </a>
     </h5>
+    <div v-if="!showHeader" class="card-body form-row">
+      <omegaup-common-typeahead
+        class="col col-md-4 pl-0 pr-2"
+        :existing-options="searchResultSchools"
+        :value.sync="searchedSchool"
+        :max-results="10"
+        @update-existing-options="
+          (query) => $emit('update-search-result-schools', query)
+        "
+      ></omegaup-common-typeahead>
+      <button
+        class="btn btn-primary form-control col-4 col-md-2"
+        type="button"
+        @click="onSubmit"
+      >
+        {{ T.searchSchool }}
+      </button>
+    </div>
     <table class="table mb-0">
       <thead>
         <tr>
@@ -31,7 +50,7 @@
           <th class="text-center" scope="row">
             {{ showHeader ? index + 1 : school.ranking || '' }}
           </th>
-          <td class="text-truncate text-center">
+          <td class="school-name-cell text-center">
             <omegaup-countryflag
               :country="school.country_id"
             ></omegaup-countryflag>
@@ -46,7 +65,7 @@
       </tbody>
     </table>
     <div v-if="showHeader" class="card-footer">
-      <a href="/rank/schools/">{{ T.wordsSeeGeneralRanking }}</a>
+      <a href="/rank/schools/">{{ T.rankSeeGeneralRanking }}</a>
     </div>
     <div v-else class="card-footer">
       <omegaup-common-paginator
@@ -57,7 +76,8 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 
 import { omegaup } from '../../omegaup';
 import { types } from '../../api_types';
@@ -65,35 +85,86 @@ import T from '../../lang';
 import * as ui from '../../ui';
 import CountryFlag from '../CountryFlag.vue';
 import common_Paginator from '../common/Paginator.vue';
+import common_Typeahead from '../common/Typeahead.vue';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import { getBlogUrl } from '../../urlHelper';
 
-@Component({
+export default defineComponent({
+  name: 'SchoolRank',
   components: {
     FontAwesomeIcon,
     'omegaup-countryflag': CountryFlag,
     'omegaup-common-paginator': common_Paginator,
+    'omegaup-common-typeahead': common_Typeahead,
   },
-})
-export default class SchoolRank extends Vue {
-  @Prop() page!: number;
-  @Prop() length!: number;
-  @Prop() showHeader!: boolean;
-  @Prop() totalRows!: number;
-  @Prop() rank!: omegaup.SchoolsRank[];
-  @Prop() pagerItems!: types.PageItem[];
-
-  T = T;
-  ui = ui;
-}
+  props: {
+    page: {
+      type: Number,
+      required: true,
+    },
+    length: {
+      type: Number,
+      required: true,
+    },
+    showHeader: {
+      type: Boolean,
+      required: true,
+    },
+    totalRows: {
+      type: Number,
+      required: true,
+    },
+    rank: {
+      type: Array as PropType<omegaup.SchoolsRank[]>,
+      required: true,
+    },
+    pagerItems: {
+      type: Array as PropType<types.PageItem[]>,
+      required: true,
+    },
+    searchResultSchools: {
+      type: Array as PropType<types.SchoolListItem[]>,
+      default: () => [],
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      searchedSchool: null as null | types.SchoolListItem,
+    };
+  },
+  computed: {
+    SchoolRankingFeatureGuideURL(): string {
+      // Use the key defined in blog-links-config.json
+      return getBlogUrl('SchoolRankingFeatureGuideURL');
+    },
+  },
+  methods: {
+    onSubmit(): void {
+      if (!this.searchedSchool) return;
+      window.location.href = `/schools/profile/${encodeURIComponent(
+        this.searchedSchool.key,
+      )}/`;
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
-// FIXME: This prevents wrapping a table cell when the name of the school is too long.
-// So, both tables (users rank and the current one) are perfectly aligned.
-// Another solution should  be taken in the future.
-.text-truncate {
-  max-width: 250px;
+
+.school-name-cell {
+  max-width: 200px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+@media (max-width: 768px) {
+  .school-name-cell {
+    max-width: 150px;
+  }
 }
 
 .table-width {
@@ -103,5 +174,14 @@ export default class SchoolRank extends Vue {
 
 .school-rank-title {
   font-size: 1.25rem;
+}
+
+[data-schools-rank] {
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+[data-schools-rank] .omegaup-typeahead .multiselect__tags {
+  padding: 0.35rem 0.25rem 0.7rem 0.25rem;
 }
 </style>

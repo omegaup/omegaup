@@ -1,8 +1,14 @@
 <template>
-  <div class="mt-2" data-runs>
+  <div
+    v-infinite-scroll="() => $emit('fetch-more-data')"
+    class="mt-2"
+    data-runs
+    infinite-scroll-disabled="isScrollDisabled"
+    infinite-scroll-distance="10"
+  >
     <slot name="title">
       <div class="card-header">
-        <h1 class="text-center">{{ T.wordsGlobalSubmissions }}</h1>
+        <h1 class="text-center">{{ T.latestSubmissionsTitle }}</h1>
       </div>
     </slot>
     <div
@@ -14,27 +20,27 @@
     >
       <div>
         <span class="font-weight-bold">{{ T.wordsSubmissions }}</span>
-        <div v-if="showPager">
-          <div class="pager-controls">
-            <button
-              data-button-page-previous
-              :disabled="filterOffset <= 0"
-              @click="filterOffset--"
-            >
-              &lt;
-            </button>
-            {{ currentPage }}
-            <button
-              data-button-page-next
-              :disabled="
-                totalRuns && Math.ceil(totalRuns / rowCount) == currentPage
-              "
-              @click="filterOffset++"
-            >
-              &gt;
-            </button>
-          </div>
+        <div v-if="showPager" class="pager-controls">
+          <button
+            data-button-page-previous
+            :disabled="filterOffset <= 0"
+            @click="filterOffset--"
+          >
+            &lt;
+          </button>
+          {{ currentPage }}
+          <button
+            data-button-page-next
+            :disabled="
+              totalRuns && Math.ceil(totalRuns / rowCount) == currentPage
+            "
+            @click="filterOffset++"
+          >
+            &gt;
+          </button>
+        </div>
 
+        <div v-if="shouldShowFilters">
           <div class="filters row">
             <label class="col-3 col-sm pr-0 font-weight-bold"
               >{{ T.wordsVerdict }}:
@@ -105,6 +111,7 @@
                 <option value="js">JavaScript (Node.js 16)</option>
                 <option value="kp">Karel (Pascal)</option>
                 <option value="kj">Karel (Java)</option>
+                <option value="rk">ReKarel</option>
                 <option value="cat">{{ T.wordsJustOutput }}</option>
               </select>
             </label>
@@ -121,14 +128,6 @@
                   "
                 ></omegaup-common-typeahead>
               </label>
-              <button
-                type="button"
-                class="close"
-                style="float: none"
-                @click="filterProblem = null"
-              >
-                &times;
-              </button>
             </template>
 
             <template v-if="showUser">
@@ -221,7 +220,22 @@
             </tr>
           </tfoot>
           <tbody>
-            <tr v-for="run in filteredRuns" :key="run.guid">
+            <tr v-if="filteredRuns.length === 0">
+              <td colspan="12">
+                <omegaup-common-empty-state
+                  icon="clipboard-list"
+                  :title="T.runsListEmptyTitle"
+                  :description="T.runsListEmptyDescription"
+                ></omegaup-common-empty-state>
+              </td>
+            </tr>
+            <tr
+              v-for="run in filteredRuns"
+              :key="run.guid"
+              :class="{
+                'run-loading': run.status !== 'ready',
+              }"
+            >
               <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
               <td>
                 <acronym :title="run.guid" data-run-guid>
@@ -236,8 +250,9 @@
                 <omegaup-user-username
                   :classname="run.classname"
                   :username="run.username"
-                  :country="run.country_id"
+                  :country="run.country"
                   :linkify="true"
+                  :href="'#runs'"
                   :emit-click-event="true"
                   @click="
                     (username) =>
@@ -268,12 +283,14 @@
                 </a>
               </td>
               <td v-if="showProblem" class="text-break-all">
+                <a href="#runs" @click="setFilterProblem(run.alias)">{{
+                  run.alias
+                }}</a>
                 <a
-                  href="#runs"
-                  @click.prevent="filterProblem.key = run.alias"
-                  >{{ run.alias }}</a
+                  problem-navigation-button
+                  :href="`/arena/problem/${run.alias}/`"
+                  class="ml-2"
                 >
-                <a :href="`/arena/problem/${run.alias}/`" class="ml-2">
                   <font-awesome-icon :icon="['fas', 'external-link-alt']" />
                 </a>
               </td>
@@ -282,6 +299,12 @@
                 data-run-status
                 class="text-center opacity-4 font-weight-bold"
               >
+                <font-awesome-icon
+                  v-if="run.status !== 'ready'"
+                  :icon="['fas', 'spinner']"
+                  spin
+                  class="mr-1"
+                />
                 <span class="mr-1">{{ status(run) }}</span>
                 <button
                   v-if="!!statusHelp(run)"
@@ -294,11 +317,6 @@
                 >
                   <font-awesome-icon :icon="['fas', 'question-circle']" />
                 </button>
-                <span
-                  v-if="run.submission_feedback_id !== null && showDisqualify"
-                  class="position-absolute top-0 end-0 badge badge-pill badge-danger"
-                  >1
-                </span>
               </td>
               <td v-if="showPoints" class="numeric">{{ points(run) }}</td>
               <td v-if="showPoints" class="numeric">{{ penalty(run) }}</td>
@@ -335,12 +353,15 @@
                     class="btn btn-secondary dropdown-toggle"
                     type="button"
                     data-toggle="dropdown"
+                    data-boundary="window"
                     aria-haspopup="true"
                     aria-expanded="false"
                   >
                     {{ T.arenaRunsActions }}
                   </button>
-                  <div class="dropdown-menu">
+                  <div
+                    class="dropdown-menu dropdown-menu-right runs-actions-menu"
+                  >
                     <button
                       v-if="showDetails"
                       data-runs-show-details-button
@@ -416,6 +437,13 @@
               </td>
               <td v-else></td>
             </tr>
+            <template v-if="loading">
+              <tr v-for="index in 3" :key="`loading-${index}`">
+                <td colspan="16">
+                  <div class="loading-line"></div>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -439,6 +467,7 @@
 
 <script lang="ts">
 import { Vue, Component, Prop, Watch, Emit } from 'vue-property-decorator';
+import infiniteScroll from 'vue-infinite-scroll';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as time from '../../time';
@@ -446,6 +475,7 @@ import user_Username from '../user/Username.vue';
 import common_Typeahead from '../common/Typeahead.vue';
 import arena_RunDetailsPopup from './RunDetailsPopup.vue';
 import omegaup_Overlay from '../Overlay.vue';
+import common_EmptyState from '../common/EmptyState.vue';
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -456,6 +486,7 @@ import {
   faSearchPlus,
   faExternalLinkAlt,
   faTimes,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 library.add(faQuestionCircle);
 library.add(faRedoAlt);
@@ -463,6 +494,7 @@ library.add(faBan);
 library.add(faSearchPlus);
 library.add(faExternalLinkAlt);
 library.add(faTimes);
+library.add(faSpinner);
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -497,6 +529,10 @@ export enum PopupDisplayed {
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
+    'omegaup-common-empty-state': common_EmptyState,
+  },
+  directives: {
+    infiniteScroll,
   },
 })
 export default class Runs extends Vue {
@@ -506,6 +542,7 @@ export default class Runs extends Vue {
   @Prop({ default: false }) showDetails!: boolean;
   @Prop({ default: false }) showDisqualify!: boolean;
   @Prop({ default: false }) showPager!: boolean;
+  @Prop({ default: null }) showFilters!: boolean | null;
   @Prop({ default: false }) showPoints!: boolean;
   @Prop({ default: false }) showProblem!: boolean;
   @Prop({ default: false }) showRejudge!: boolean;
@@ -526,6 +563,8 @@ export default class Runs extends Vue {
   @Prop() searchResultProblems!: types.ListItem[];
   @Prop() requestFeedback!: boolean;
   @Prop({ default: false }) inContest!: boolean;
+  @Prop({ default: false }) loading!: boolean;
+  @Prop({ default: false }) endOfResults!: boolean;
 
   PopupDisplayed = PopupDisplayed;
   T = T;
@@ -545,6 +584,14 @@ export default class Runs extends Vue {
 
   get currentPage(): number {
     return this.filterOffset + 1;
+  }
+
+  get isScrollDisabled(): boolean {
+    return this.loading || this.endOfResults;
+  }
+
+  get shouldShowFilters(): boolean {
+    return this.showFilters !== null ? this.showFilters : this.showPager;
   }
 
   get filteredRuns(): types.Run[] {
@@ -694,6 +741,15 @@ export default class Runs extends Vue {
     if (run.verdict == 'AC') {
       return 'status-ac';
     }
+    if (run.verdict == 'TLE') {
+      return 'status-tle';
+    }
+    if (run.verdict == 'MLE') {
+      return 'status-mle';
+    }
+    if (run.verdict == 'WA') {
+      return 'status-wa';
+    }
     if (run.verdict == 'CE') {
       return 'status-ce';
     }
@@ -714,7 +770,7 @@ export default class Runs extends Vue {
       return '';
     }
 
-    if (run.language == 'kj' || run.language == 'kp') {
+    if (run.language == 'kj' || run.language == 'kp' || run.language == 'rk') {
       if (run.verdict == 'RTE' || run.verdict == 'RE') {
         return T.verdictHelpKarelRTE;
       } else if (run.verdict == 'TLE' || run.verdict == 'TO') {
@@ -874,6 +930,10 @@ export default class Runs extends Vue {
     }
     this.$emit('update-search-result-users', { query });
   }
+
+  setFilterProblem(problemAlias: string): void {
+    this.filterProblem = { key: problemAlias, value: problemAlias };
+  }
 }
 </script>
 
@@ -931,8 +991,96 @@ export default class Runs extends Vue {
   background: var(--arena-runs-table-status-ac-background-color);
   color: var(--arena-runs-table-status-ac-font-color);
 }
+.status-wa {
+  background: var(--arena-runs-table-status-wa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-mle {
+  background: var(--arena-runs-table-status-mle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-tle {
+  background: var(--arena-runs-table-status-tle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
 .status-ce {
   background: var(--arena-runs-table-status-ce-background-color);
   color: var(--arena-runs-table-status-ce-font-color);
+}
+.status-pa {
+  background: var(--arena-runs-table-status-pa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-ole {
+  background: var(--arena-runs-table-status-ole-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-rte {
+  background: var(--arena-runs-table-status-rte-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-rfe {
+  background: var(--arena-runs-table-status-rfe-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.loading-line {
+  height: 49px;
+  background: var(
+    --arena-submissions-list-skeletonloader-final-background-color
+  );
+  border-radius: 8px;
+  animation: loading 1.5s infinite;
+}
+
+@keyframes loading {
+  0% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+tr.run-loading td {
+  animation: run-loading-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes run-loading-pulse {
+  0% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+
+.dropdown-menu.dropdown-menu-right.runs-actions-menu {
+  top: 0;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.runs-actions-menu .dropdown-item {
+  white-space: normal;
 }
 </style>

@@ -1,7 +1,6 @@
 import {
   LoginOptions,
   SchoolDetails,
-  TeamGroupOptions,
   UserInformation,
   UserPreferences,
 } from '../types';
@@ -13,52 +12,65 @@ export class ProfilePage {
     cy.get('a[href="/profile/#edit-basic-information"]').click();
     cy.get('[data-name]').type(userName);
     cy.get('[data-save-profile-changes-button]').click();
-    cy.get('#alert-close').click();
+    // Wait for success notification and dismiss it
+    cy.get('.alert[role="alert"]')
+      .should('be.visible')
+      .find('[data-alert-close]')
+      .click();
   }
-
-  createTeamGroup(teamGroupOptions: TeamGroupOptions): void {
+  updatePreferredLanguage(preferredLanguage: string): void {
     cy.get('[data-nav-user]').click();
-    cy.get('[data-nav-user-teams-groups]').click();
-    cy.get('[href="/teamsgroup/new/"]').click();
-
-    cy.get('[name="title"]').type(teamGroupOptions.groupTitle);
-    cy.get('[name="description"]').type(teamGroupOptions.groupDescription);
-    cy.get('[name="number-of-contestants"]')
-      .clear()
-      .type(teamGroupOptions.noOfContestants);
-
-    cy.get('[data-create-teams-group]').click();
+    cy.get('[data-nav-profile]').click();
+    cy.get('a[href="/profile/#edit-preferences"]').click();
+    cy.get('[data-preference-language]').select(preferredLanguage);
+    cy.get('[data-preference-save-button]').click();
+    // Wait for success notification and dismiss it
+    cy.get('.alert[role="alert"]')
+      .should('be.visible')
+      .find('[data-alert-close]')
+      .click();
+  }
+  updatePreferredProgrammingLanguage(preferredLanguage: string): void {
+    cy.get('[data-nav-user]').click();
+    cy.get('[data-nav-profile]').click();
+    cy.get('a[href="/profile/#edit-preferences"]').click();
+    cy.get('[data-preferred-language]').select(preferredLanguage);
+    cy.get('[data-preference-save-button]').click();
+    // Wait for success notification and dismiss it
+    cy.get('.alert[role="alert"]')
+      .should('be.visible')
+      .find('[data-alert-close]')
+      .click();
   }
 
-  uploadTeamGroups(): void {
-    cy.get('[href="#upload"]').click();
-    cy.get('[name="identities"]').attachFile('team_groups.csv');
+  navigateToMyProblemsPage(): void {
+    cy.get('[data-nav-user]').click();
+    cy.get('a[href="/profile/#created-content"]').click();
+    cy.get('a[href="/problem/mine/"]').click();
+  }
 
-    cy.get('td[aria-colindex="2"]').then((rawHTMLElements) => {
-      const teamNames: Array<string> = [];
-      Cypress.$.makeArray(rawHTMLElements).forEach((element) => {
-        cy.task('log', element.innerText);
-        teamNames.push(element.innerText);
-      });
+  verifyProblemIsVisible(problemAlias: string): void {
+    cy.get(`a[href="/arena/problem/${problemAlias}/"]`).should('be.visible');
+  }
 
-      cy.wrap(teamNames).as('teamNamesList');
+  verifyProblemIsNotVisible(problemAlias: string): void {
+    cy.get(`a[href="/arena/problem/${problemAlias}/"]`).should('not.exist');
+  }
+
+  deleteProblem(problemAlias: string): void {
+    cy.get(`[data-delete-problem="${problemAlias}"]`).click();
+    cy.get('.modal-footer>button.btn-danger').click();
+  }
+
+  deleteProblemsInBatch(problemAliases: string[]): void {
+    problemAliases.forEach((problemAlias) => {
+      cy.get(
+        `input[type="checkbox"][data-selected-problem="${problemAlias}"]`,
+      ).click();
     });
-
-    cy.get('[name="create-identities"]').click();
-    cy.get('#alert-close').click();
-    cy.waitUntil(() => {
-      return cy.get('#alert-close').should('not.be.visible');
-    });
-
-    cy.get('[href="#teams"]').click();
-    cy.get('@teamNamesList').then((textArray) => {
-      cy.get('[data-group-team-name]')
-        .should('have.length', textArray.length)
-        .then((rawHTMLElements) => {
-          return Cypress.$.makeArray(rawHTMLElements).map((el) => el.innerText);
-        })
-        .should('deep.equal', textArray);
-    });
+    cy.get('select[data-selected-problems]').select('2');
+    cy.get('[data-visibility-action]').click();
+    cy.get('.modal-footer>button.btn-danger').click();
   }
 
   changePassword(oldPassword: string, newPassword: string): void {
@@ -117,9 +129,7 @@ export class ProfilePage {
     cy.get('[data-nav-user]').click();
     cy.get('[data-nav-profile]').click();
     cy.get('a[href="/profile/#manage-schools"]').click();
-    cy.get('[data-school-name]').click();
-    cy.get('[data-school-name]').type(schoolDetails.name);
-    cy.get('.tags-input-typeahead-item-highlighted-default').first().click();
+    cy.chooseTypeaheadOption('[data-school-name]', schoolDetails.name);
     cy.get('[data-school-grade]').select(schoolDetails.grade);
     if (schoolDetails.enrolledStatus) {
       cy.get('[type="radio"]').check('true');
@@ -153,6 +163,12 @@ export class ProfilePage {
     cy.get('[data-identity-username]').type(identityLogin.username);
     cy.get('[data-identity-password]').type(identityLogin.password);
     cy.get('[data-add-identity-button]').click();
+
+    // Wait for success notification and dismiss it
+    cy.get('.alert[role="alert"]')
+      .should('be.visible')
+      .find('[data-alert-close]')
+      .click();
 
     cy.get('[data-added-identity-username]').should('have.length', 2);
     cy.get('[data-added-identity-username]')

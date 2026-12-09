@@ -37,7 +37,8 @@ abstract class TeamGroups {
                 `alias` = ?,
                 `name` = ?,
                 `description` = ?,
-                `number_of_contestants` = ?
+                `number_of_contestants` = ?,
+                `archived` = ?
             WHERE
                 (
                     `team_group_id` = ?
@@ -55,6 +56,7 @@ abstract class TeamGroups {
             $Team_Groups->name,
             $Team_Groups->description,
             intval($Team_Groups->number_of_contestants),
+            intval($Team_Groups->archived),
             intval($Team_Groups->team_group_id),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
@@ -82,7 +84,8 @@ abstract class TeamGroups {
                 `Team_Groups`.`alias`,
                 `Team_Groups`.`name`,
                 `Team_Groups`.`description`,
-                `Team_Groups`.`number_of_contestants`
+                `Team_Groups`.`number_of_contestants`,
+                `Team_Groups`.`archived`
             FROM
                 `Team_Groups`
             WHERE
@@ -125,6 +128,25 @@ abstract class TeamGroups {
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params);
         return $count > 0;
+    }
+
+    /**
+     * Contar todos los registros en `Team_Groups`.
+     *
+     * Este método obtiene el número total de filas de la tabla **sin cargar campos**,
+     * útil para pruebas donde sólo se valida el conteo.
+     *
+     * @return int Número total de registros.
+     */
+    final public static function countAll(): int {
+        $sql = '
+            SELECT
+                COUNT(*)
+            FROM
+                `Team_Groups`;';
+        /** @var int */
+        $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, []);
+        return intval($count);
     }
 
     /**
@@ -179,7 +201,7 @@ abstract class TeamGroups {
      *
      * @param ?int $pagina Página a ver.
      * @param int $filasPorPagina Filas por página.
-     * @param ?string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
+     * @param string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
      * @param string $tipoDeOrden 'ASC' o 'DESC' el default es 'ASC'
      *
      * @return list<\OmegaUp\DAO\VO\TeamGroups> Un arreglo que contiene objetos del tipo
@@ -188,10 +210,21 @@ abstract class TeamGroups {
     final public static function getAll(
         ?int $pagina = null,
         int $filasPorPagina = 100,
-        ?string $orden = null,
+        string $orden = 'team_group_id',
         string $tipoDeOrden = 'ASC'
     ): array {
-        $sql = '
+        $sanitizedOrder = \OmegaUp\MySQLConnection::getInstance()->escape(
+            $orden
+        );
+        \OmegaUp\Validators::validateInEnum(
+            $tipoDeOrden,
+            'order_type',
+            [
+                'ASC',
+                'DESC',
+            ]
+        );
+        $sql = "
             SELECT
                 `Team_Groups`.`team_group_id`,
                 `Team_Groups`.`acl_id`,
@@ -199,18 +232,13 @@ abstract class TeamGroups {
                 `Team_Groups`.`alias`,
                 `Team_Groups`.`name`,
                 `Team_Groups`.`description`,
-                `Team_Groups`.`number_of_contestants`
+                `Team_Groups`.`number_of_contestants`,
+                `Team_Groups`.`archived`
             FROM
                 `Team_Groups`
-        ';
-        if (!is_null($orden)) {
-            $sql .= (
-                ' ORDER BY `' .
-                \OmegaUp\MySQLConnection::getInstance()->escape($orden) .
-                '` ' .
-                ($tipoDeOrden == 'DESC' ? 'DESC' : 'ASC')
-            );
-        }
+            ORDER BY
+                `{$sanitizedOrder}` {$tipoDeOrden}
+        ";
         if (!is_null($pagina)) {
             $sql .= (
                 ' LIMIT ' .
@@ -255,8 +283,10 @@ abstract class TeamGroups {
                     `alias`,
                     `name`,
                     `description`,
-                    `number_of_contestants`
+                    `number_of_contestants`,
+                    `archived`
                 ) VALUES (
+                    ?,
                     ?,
                     ?,
                     ?,
@@ -277,6 +307,7 @@ abstract class TeamGroups {
             $Team_Groups->name,
             $Team_Groups->description,
             intval($Team_Groups->number_of_contestants),
+            intval($Team_Groups->archived),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
         $affectedRows = \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();

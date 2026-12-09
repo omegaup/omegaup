@@ -2,7 +2,7 @@
   <div class="mt-2" data-runs>
     <slot name="title">
       <div class="card-header">
-        <h1 class="text-center">{{ T.wordsGlobalSubmissions }}</h1>
+        <h1 class="text-center">{{ T.latestSubmissionsTitle }}</h1>
       </div>
     </slot>
     <div
@@ -116,6 +116,7 @@
                 <option value="js">JavaScript (Node.js 16)</option>
                 <option value="kp">Karel (Pascal)</option>
                 <option value="kj">Karel (Java)</option>
+                <option value="rk">ReKarel</option>
                 <option value="cat">{{ T.wordsJustOutput }}</option>
               </select>
             </label>
@@ -132,14 +133,6 @@
                   "
                 ></omegaup-common-typeahead>
               </label>
-              <button
-                type="button"
-                class="close"
-                style="float: none"
-                @click="filterProblem = null"
-              >
-                &times;
-              </button>
             </template>
 
             <template v-if="showUser">
@@ -228,21 +221,47 @@
                 <button
                   v-else-if="useNewSubmissionButton"
                   class="w-100"
-                  @click="$emit('new-submission')"
+                  :disabled="!canSubmit"
+                  :class="{ disabled: !canSubmit }"
+                  @click="onSubmit"
                 >
-                  {{ newSubmissionDescription }}
+                  <omegaup-countdown
+                    v-if="!canSubmit"
+                    :target-time="nextSubmissionTimestamp"
+                    :countdown-format="
+                      omegaup.CountdownFormat.WaitBetweenUploadsSeconds
+                    "
+                    @finish="now = Date.now()"
+                  ></omegaup-countdown>
+                  <span v-else>{{ newSubmissionDescription }}</span>
                 </button>
                 <a
-                  v-else
+                  v-else-if="canSubmit"
                   :href="newSubmissionUrl"
-                  @click="$emit('new-submission')"
+                  @click="onSubmit"
                   >{{ newSubmissionDescription }}</a
                 >
+                <div v-else>
+                  <omegaup-countdown
+                    :target-time="nextSubmissionTimestamp"
+                    :countdown-format="
+                      omegaup.CountdownFormat.WaitBetweenUploadsSeconds
+                    "
+                    @finish="now = Date.now()"
+                  ></omegaup-countdown>
+                </div>
               </td>
             </tr>
           </tfoot>
           <tbody>
-            <tr v-for="run in paginatedRuns" :key="run.guid">
+            <tr
+              v-for="run in paginatedRuns"
+              :key="run.guid"
+              :class="{
+                selected: createdGuid === run.guid && run.status === 'ready',
+                'run-loading': run.status !== 'ready',
+              }"
+            >
               <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
               <td v-show="showGUID">
                 <acronym :title="run.guid" data-run-guid>
@@ -323,11 +342,6 @@
                 >
                   <font-awesome-icon :icon="['fas', 'question-circle']" />
                 </button>
-                <span
-                  v-if="run.submission_feedback_id !== null && showDisqualify"
-                  class="position-absolute top-0 end-0 badge badge-pill badge-danger"
-                  >1
-                </span>
               </td>
               <td v-if="showPoints" class="numeric">{{ points(run) }}</td>
               <td v-if="showPoints" class="numeric">{{ penalty(run) }}</td>
@@ -339,7 +353,15 @@
               >
                 {{ percentage(run) }}
               </td>
-              <td class="numeric">{{ execution(run) }}</td>
+              <td class="numeric">
+                <font-awesome-icon
+                  v-if="run.status !== 'ready'"
+                  :icon="['fas', 'spinner']"
+                  spin
+                  class="mr-1"
+                />
+                {{ execution(run) }}
+              </td>
               <td class="numeric">
                 {{ output(run) }}
                 <br
@@ -377,10 +399,15 @@
                   @click="onRunDetails(run)"
                 >
                   <font-awesome-icon :icon="['fas', 'search-plus']" />
+                  <span
+                    v-if="run.suggestions && run.suggestions > 0"
+                    class="position-absolute badge badge-danger"
+                    >{{ run.suggestions }}
+                  </span>
                 </button>
                 <button
                   v-if="requestFeedback"
-                  class="details btn-outline-dark btn-sm"
+                  class="details btn-outline-dark btn-sm ml-1"
                   @click="$emit('request-feedback', run.guid)"
                 >
                   <font-awesome-icon
@@ -393,27 +420,36 @@
                 v-else-if="showDetails || showDisqualify || showRejudge"
                 :data-actions="run.guid"
               >
-                <div class="dropdown">
+                <div class="d-inline-block mr-2">
+                  <button
+                    class="details btn-outline-dark btn-sm"
+                    data-runs-show-details-button
+                    :data-run-details="run.guid"
+                    @click="onRunDetails(run)"
+                  >
+                    <font-awesome-icon :icon="['fas', 'search-plus']" />
+                    <span
+                      v-if="run.suggestions && run.suggestions > 0"
+                      class="position-absolute badge badge-danger"
+                      >{{ run.suggestions }}
+                    </span>
+                  </button>
+                </div>
+                <div class="dropdown d-inline-block">
                   <button
                     data-runs-actions-button
                     class="btn btn-secondary dropdown-toggle"
                     type="button"
                     data-toggle="dropdown"
+                    data-boundary="window"
                     aria-haspopup="true"
                     aria-expanded="false"
                   >
                     {{ T.arenaRunsActions }}
                   </button>
-                  <div class="dropdown-menu">
-                    <button
-                      v-if="showDetails"
-                      data-runs-show-details-button
-                      :data-run-details="run.guid"
-                      class="btn-link dropdown-item"
-                      @click="onRunDetails(run)"
-                    >
-                      {{ T.arenaRunsActionsDetails }}
-                    </button>
+                  <div
+                    class="dropdown-menu dropdown-menu-right runs-actions-menu"
+                  >
                     <button
                       v-if="showRejudge"
                       :data-actions-rejudge="run.guid"
@@ -483,6 +519,8 @@
 
 <script lang="ts">
 import { Vue, Component, Prop, Watch, Emit } from 'vue-property-decorator';
+import { omegaup } from '../../omegaup';
+import * as ui from '../../ui';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as time from '../../time';
@@ -490,6 +528,7 @@ import user_Username from '../user/Username.vue';
 import common_Typeahead from '../common/Typeahead.vue';
 import arena_RunDetailsPopup from './RunDetailsPopup.vue';
 import { DisqualificationType } from './Runs.vue';
+import omegaup_Countdown from '../Countdown.vue';
 import omegaup_Overlay from '../Overlay.vue';
 
 import { PaginationPlugin } from 'bootstrap-vue';
@@ -507,6 +546,7 @@ import {
   faCalendarAlt,
   faCheckCircle,
   faTimesCircle,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 
 library.add(faQuestionCircle);
@@ -520,6 +560,7 @@ library.add(faClock);
 library.add(faCalendarAlt);
 library.add(faCheckCircle);
 library.add(faTimesCircle);
+library.add(faSpinner);
 
 Vue.use(PaginationPlugin);
 
@@ -576,11 +617,12 @@ export enum PopupDisplayed {
     FontAwesomeIcon,
     'omegaup-arena-rundetails-popup': arena_RunDetailsPopup,
     'omegaup-overlay': omegaup_Overlay,
+    'omegaup-countdown': omegaup_Countdown,
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
   },
 })
-export default class Runs extends Vue {
+export default class RunsForCourses extends Vue {
   @Prop({ default: false }) isContestFinished!: boolean;
   @Prop({ default: true }) isProblemsetOpened!: boolean;
   @Prop({ default: false }) showContest!: boolean;
@@ -608,12 +650,15 @@ export default class Runs extends Vue {
   @Prop() requestFeedback!: boolean;
   @Prop({ default: 10 }) itemsPerPage!: number;
   @Prop({ default: false }) showGUID!: boolean;
+  @Prop({ default: null }) createdGuid!: null | string;
+  @Prop({ default: null }) nextSubmissionTimestamp!: null | Date;
 
   NumericOutputStatus = NumericOutputStatus;
   PopupDisplayed = PopupDisplayed;
   T = T;
   time = time;
   DisqualificationType = DisqualificationType;
+  omegaup = omegaup;
 
   filterLanguage: string = '';
   filterOffset: number = 0;
@@ -628,6 +673,7 @@ export default class Runs extends Vue {
   currentPage: number = 1;
   currentDataPage: number = 1;
   newFieldsLaunchDate: Date = new Date('2023-10-22');
+  now: number = Date.now();
 
   get totalRows(): number {
     if (this.totalRuns === undefined) {
@@ -641,6 +687,13 @@ export default class Runs extends Vue {
       return Math.ceil(this.totalRows / this.itemsPerPage);
     }
     return 1;
+  }
+
+  get canSubmit(): boolean {
+    if (!this.nextSubmissionTimestamp) {
+      return true;
+    }
+    return this.nextSubmissionTimestamp.getTime() <= this.now;
   }
 
   onPageClick(bvEvent: any, page: number): void {
@@ -822,7 +875,7 @@ export default class Runs extends Vue {
       return '';
     }
 
-    if (run.language == 'kj' || run.language == 'kp') {
+    if (run.language == 'kj' || run.language == 'kp' || run.language == 'rk') {
       if (run.verdict == 'RTE' || run.verdict == 'RE') {
         return T.verdictHelpKarelRTE;
       } else if (run.verdict == 'TLE' || run.verdict == 'TO') {
@@ -842,7 +895,7 @@ export default class Runs extends Vue {
     }
 
     if (run.status !== 'ready') {
-      return '—';
+      return this.status(run);
     }
 
     switch (run.execution) {
@@ -906,7 +959,18 @@ export default class Runs extends Vue {
     if (scorePercentage !== '100.00') {
       return '';
     }
-
+    if (run.verdict == 'AC') {
+      return 'status-ac';
+    }
+    if (run.verdict == 'TLE') {
+      return 'status-tle';
+    }
+    if (run.verdict == 'MLE') {
+      return 'status-mle';
+    }
+    if (run.verdict == 'WA') {
+      return 'status-wa';
+    }
     return 'status-ac';
   }
 
@@ -1028,6 +1092,41 @@ export default class Runs extends Vue {
     }
   }
 
+  @Watch('createdGuid')
+  onCreatedGuidChanged(newValue: null | string) {
+    if (!newValue) {
+      return;
+    }
+
+    const singleProblemRuns = document.getElementsByClassName(
+      'single-problem-runs',
+    );
+    if (singleProblemRuns.length === 0) {
+      return;
+    }
+    singleProblemRuns[0].scrollIntoView({ behavior: 'smooth' });
+    const selectedElements = document.getElementsByClassName('selected');
+    setTimeout(() => {
+      Array.from(selectedElements).forEach((element) => {
+        element.classList.remove('selected');
+      });
+    }, 10000);
+  }
+
+  onSubmit(): void {
+    if (!this.canSubmit && this.nextSubmissionTimestamp) {
+      ui.warning(
+        ui.formatString(T.arenaRunSubmitWaitBetweenUploads, {
+          submissionGap: Math.ceil(
+            (this.nextSubmissionTimestamp.getTime() - Date.now()) / 1000,
+          ),
+        }),
+      );
+      return;
+    }
+    this.$emit('new-submission');
+  }
+
   onRemoveFilter(filter: string): void {
     this.currentPage = 1;
     this.currentDataPage = 1;
@@ -1081,6 +1180,13 @@ export default class Runs extends Vue {
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 
+.selected {
+  background-color: var(--arena-runs-table-row-selected-background-color);
+  border: 2px solid var(--arena-runs-table-row-selected-border-color);
+  border-radius: 8px;
+  transition: background-color 10s ease, border-color 10s ease;
+}
+
 .text-break-all {
   word-break: break-all;
 }
@@ -1124,16 +1230,88 @@ export default class Runs extends Vue {
   background: var(--arena-runs-table-status-disqualified-background-color);
   color: var(--arena-runs-table-status-disqualified-font-color);
 }
+
 .status-je-ve {
   background: var(--arena-runs-table-status-je-ve-background-color);
   color: var(--arena-runs-table-status-je-ve-font-color);
 }
+
 .status-ac {
   background: var(--arena-runs-table-status-ac-background-color);
   color: var(--arena-runs-table-status-ac-font-color);
 }
+
+.status-wa {
+  background: var(--arena-runs-table-status-wa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.status-mle {
+  background: var(--arena-runs-table-status-mle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.status-tle {
+  background: var(--arena-runs-table-status-tle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
 .status-ce {
   background: var(--arena-runs-table-status-ce-background-color);
   color: var(--arena-runs-table-status-ce-font-color);
+}
+
+.status-pa {
+  background: var(--arena-runs-table-status-pa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.status-ole {
+  background: var(--arena-runs-table-status-ole-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.status-rte {
+  background: var(--arena-runs-table-status-rte-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.status-rfe {
+  background: var(--arena-runs-table-status-rfe-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+tr.run-loading td {
+  animation: run-loading-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes run-loading-pulse {
+  0% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+
+.dropdown-menu.dropdown-menu-right.runs-actions-menu {
+  top: 0;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.runs-actions-menu .dropdown-item {
+  white-space: normal;
 }
 </style>

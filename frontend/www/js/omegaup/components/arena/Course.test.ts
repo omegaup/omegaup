@@ -50,13 +50,19 @@ describe('Course.vue', () => {
     finish_time: new Date(),
     is_curator: true,
     is_admin: false,
+    is_teaching_assistant: false,
     name: 'Curso de prueba',
+    recommended: false,
     requests_user_information: 'no',
     school_name: '',
     show_scoreboard: false,
     start_time: new Date(),
     student_count: 1,
     unlimited_duration: false,
+    teaching_assistant_enabled: false,
+    clarificationsPage: 1,
+    clarificationsPageSize: 100,
+    clarificationsPagerItems: [],
   };
 
   const scoreboard: types.Scoreboard = {
@@ -210,6 +216,14 @@ describe('Course.vue', () => {
     verdict: 'AC',
   };
 
+  const breadcrumbStubs = {
+    'b-breadcrumb': {
+      template: '<div v-bind="$attrs"><slot /></div>',
+    },
+    'b-breadcrumb-item': {
+      template: '<span><slot /></span>',
+    },
+  };
   it('Should handle course in arena', async () => {
     const wrapper = mount(arena_Course, {
       propsData: {
@@ -226,6 +240,7 @@ describe('Course.vue', () => {
         users: [],
         scoreboard,
       },
+      stubs: breadcrumbStubs,
     });
 
     expect(wrapper.find('h2').text()).toContain(currentAssignment.name);
@@ -247,6 +262,7 @@ describe('Course.vue', () => {
         users: [] as types.ContestUser[],
         scoreboard,
       },
+      stubs: breadcrumbStubs,
     });
 
     await wrapper.setProps({ problem: null });
@@ -271,6 +287,7 @@ describe('Course.vue', () => {
         users: [] as types.ContestUser[],
         scoreboard,
       },
+      stubs: breadcrumbStubs,
     });
 
     await wrapper
@@ -304,6 +321,7 @@ describe('Course.vue', () => {
         scoreboard,
         showAllRuns: true,
       },
+      stubs: breadcrumbStubs,
     });
 
     await wrapper.find('a[href="#runs"]').trigger('click');

@@ -24,7 +24,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
     /**
      * @return list<\OmegaUp\DAO\VO\Courses>
      */
-    public static function findByName(string $name): array {
+    public static function findByExactName(string $name): array {
         $fields = \OmegaUp\DAO\DAO::getFields(
             \OmegaUp\DAO\VO\Courses::FIELD_NAMES,
             'c'
@@ -32,10 +32,9 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         $sql = "SELECT DISTINCT
                 {$fields}
                 FROM Courses c
-                WHERE c.name
-                LIKE CONCAT('%', ?, '%') LIMIT 10";
+                WHERE c.name = ? LIMIT 10";
 
-        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp}> */
+        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, recommended: bool, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, teaching_assistant_enabled: bool}> */
         $resultRows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$name]
@@ -281,63 +280,49 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
      * @return list<CourseCardPublic>
      */
     public static function getPublicCoursesForTab(): array {
-        $sql = '
-            SELECT
-                c.alias,
-                c.name,
-                c.level,
-                s.name as school_name,
-                IFNULL(
-                    (
-                        SELECT
-                            COUNT(*)
-                        FROM
-                            Groups_Identities gi
-                        WHERE
-                            gi.group_id = c.group_id
-                    ),
-                    0
-                ) AS studentCount,
-                IFNULL(
-                    (
-                        SELECT
-                            COUNT(*)
-                        FROM
-                            Assignments a
-                        WHERE
-                            a.course_id = c.course_id AND
-                            a.assignment_type = ?
-                    ),
-                    0
-                ) AS lessonCount,
-                0 AS alreadyStarted
-            FROM
-                Courses c
-            LEFT JOIN
-                Schools s ON c.school_id = s.school_id
-            WHERE
-                c.admission_mode = ? AND
-                c.finish_time IS NULL AND
-                c.archived = 0;';
+        $sql = 'SELECT
+                    c.alias,
+                    c.name,
+                    c.level,
+                    s.name AS school_name,
+                    COALESCE(student_count.total, 0) AS studentCount,
+                    COALESCE(lesson_count.total, 0) AS lessonCount,
+                    0 AS alreadyStarted
+                FROM
+                    Courses c
+                LEFT JOIN
+                    Schools s ON c.school_id = s.school_id
+                LEFT JOIN (
+                    SELECT group_id, COUNT(*) AS total
+                    FROM Groups_Identities
+                    GROUP BY group_id
+                ) student_count ON student_count.group_id = c.group_id
+                LEFT JOIN (
+                    SELECT course_id, assignment_type, COUNT(*) AS total
+                    FROM Assignments
+                    WHERE assignment_type = ?
+                    GROUP BY course_id
+                ) lesson_count ON lesson_count.course_id = c.course_id
+                WHERE
+                    c.admission_mode = ? AND
+                    c.recommended = ? AND
+                    c.archived = ?;';
 
-        /** @var list<array{alias: null|string, alreadyStarted: int, lessonCount: int, level: null|string, name: null|string, school_name: null|string, studentCount: int}> */
+        /** @var list<array{alias: string, alreadyStarted: int, lessonCount: int, level: null|string, name: string, school_name: null|string, studentCount: int}> */
         $rs =  \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [
-                /*assignment_type=*/'lesson',
-                \OmegaUp\Controllers\Course::ADMISSION_MODE_PUBLIC
+                \OmegaUp\Controllers\Course::ASSIGNMENT_TYPE_LESSON,
+                \OmegaUp\Controllers\Course::ADMISSION_MODE_PUBLIC,
+                /** recommended= */ 1,
+                /** archived= */ 0
             ]
         );
 
-        $results = [];
-        foreach ($rs as &$row) {
-            if (is_null($row['alias']) || is_null($row['name'])) {
-                continue;
-            }
+        return array_map(function ($row) {
             $row['alreadyStarted'] = boolval($row['alreadyStarted']);
-            $results[] = $row;
-        }
-        return $results;
+            return $row;
+        }, $rs);
     }
 
     /**
@@ -483,68 +468,56 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
     }
 
     /**
-     * Returns a list of students within a course with their score and progress
-     * by problem
+     * Returns a single student's score and progress by problem.
+     * Filters by identity_id to avoid fetching all students' data.
+     *
      * @return array{allProgress: list<array{classname: string, country_id: null|string, name: null|string, points: array<string, array<string, float>>, progress: array<string, array<string, float>>, score: array<string, array<string, float>>, username: string}>, problemTitles: array<string, string>}
      */
-    public static function getStudentsInCourseWithProgressPerAssignment(
+    public static function getSingleStudentProgressPerAssignment(
         int $courseId,
-        int $groupId
+        int $groupId,
+        int $identityId
     ): array {
         $sql = 'SELECT
                     i.username,
                     i.name,
                     i.country_id,
-                    pr.assignment_alias,
-                    pr.problem_alias,
-                    pr.problem_title,
-                    problem_points,
+                    a.alias AS assignment_alias,
+                    p.alias AS problem_alias,
+                    p.title AS problem_title,
+                    psp.points AS problem_points,
                     MAX(r.contest_score) AS problem_score,
                     IFNULL(ur.classname, "user-rank-unranked") AS classname
                 FROM
-                    Groups_Identities AS gi
-                CROSS JOIN
-                    (
-                        SELECT
-                            a.assignment_id,
-                            a.alias AS assignment_alias,
-                            a.problemset_id,
-                            p.problem_id,
-                            p.title AS problem_title,
-                            p.alias AS problem_alias,
-                            `psp`.`order`,
-                            psp.points AS problem_points
-                        FROM Assignments a
-                        INNER JOIN Problemsets ps
-                        ON a.problemset_id = ps.problemset_id
-                        INNER JOIN Problemset_Problems psp
-                        ON psp.problemset_id = ps.problemset_id
-                        INNER JOIN Problems p
-                        ON p.problem_id = psp.problem_id
-                        WHERE a.course_id = ?
-                        GROUP BY a.assignment_id, p.problem_id
-                    ) AS pr
-                INNER JOIN Identities i
-                    ON i.identity_id = gi.identity_id
+                    Assignments a
+                INNER JOIN
+                    Problemset_Problems psp ON psp.problemset_id = a.problemset_id
+                INNER JOIN
+                    Problems p ON p.problem_id = psp.problem_id
+                INNER JOIN
+                    Groups_Identities gi ON gi.group_id = ?
+                        AND gi.identity_id = ?
+                INNER JOIN
+                    Identities i ON i.identity_id = gi.identity_id
                 LEFT JOIN
                     User_Rank ur ON ur.user_id = i.user_id
-                LEFT JOIN Submissions s
-                    ON s.problem_id = pr.problem_id
-                    AND s.identity_id = i.identity_id
-                    AND s.problemset_id = pr.problemset_id
-                LEFT JOIN Runs r
-                    ON r.run_id = s.current_run_id
+                LEFT JOIN
+                    Submissions s ON s.problem_id = p.problem_id
+                        AND s.identity_id = i.identity_id
+                        AND s.problemset_id = a.problemset_id
+                LEFT JOIN
+                    Runs r ON r.run_id = s.current_run_id
                 WHERE
-                    gi.group_id = ?
+                    a.course_id = ?
                 GROUP BY
-                    i.identity_id, pr.assignment_id, pr.problem_id
+                    a.assignment_id, p.problem_id
                 ORDER BY
-                    `pr`.`order`;';
+                    psp.`order`';
 
         /** @var list<array{assignment_alias: string, classname: string, country_id: null|string, name: null|string, problem_alias: string, problem_points: float, problem_score: float|null, problem_title: string, username: string}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
-            [$courseId, $groupId]
+            [$groupId, $identityId, $courseId]
         );
 
         $allProgress = [];
@@ -567,7 +540,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             $problemAlias = $row['problem_alias'];
 
             if (!isset($problemTitles[$problemAlias])) {
-                $problemTitles[$problemAlias] =  $row['problem_title'];
+                $problemTitles[$problemAlias] = $row['problem_title'];
             }
 
             if (!isset($allProgress[$username]['progress'][$assignmentAlias])) {
@@ -592,19 +565,8 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             $allProgress[$username]['score'][$assignmentAlias][$problemAlias] = $row['problem_score'] ?: 0.0;
         }
 
-        usort(
-            $allProgress,
-            /**
-             * @param array{classname: string, country_id: null|string, name: string|null, points: array<string, array<string, float>>, progress: array<string, array<string, float>>, score: array<string, array<string, float>>, username: string} $a
-             * @param array{classname: string, country_id: null|string, name: string|null, points: array<string, array<string, float>>, progress: array<string, array<string, float>>, score: array<string, array<string, float>>, username: string} $b
-             */
-            fn (array $a, array $b) => strcasecmp(
-                !empty($a['name']) ? $a['name'] : $a['username'],
-                !empty($b['name']) ? $b['name'] : $b['username']
-            )
-        );
         return [
-            'allProgress' => $allProgress,
+            'allProgress' => array_values($allProgress),
             'problemTitles' => $problemTitles,
         ];
     }
@@ -693,6 +655,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         // Gets the students in a course between a certain range
         $sqlUsers = '
             SELECT
+                i.identity_id,
                 i.username,
                 i.name,
                 i.country_id,
@@ -705,9 +668,11 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
                 User_Rank ur ON ur.user_id = i.user_id
             WHERE
                 gi.group_id = ?
+            ORDER BY
+                COALESCE(i.name, i.username), i.username
             LIMIT ?, ?';
 
-        /** @var list<array{classname: string, country_id: null|string, name: null|string, username: string}> */
+        /** @var list<array{classname: string, country_id: null|string, identity_id: int, name: null|string, username: string}> */
         $courseUsers = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sqlUsers,
             [
@@ -722,119 +687,112 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         // - the problem they solved;
         // - the alias of the assignment of the problem;
         // - the max score the users got in the submission for the problem.
-        $sqlStudentsProgress = '
-            SELECT
-                students.username,
-                students.name,
-                students.country_id,
-                students.classname,
-                a.alias AS assignment_alias,
-                p.alias AS problem_alias,
-                IFNULL(
-                    MAX(r.contest_score),
-                    0.0
-                ) AS problem_score,
-                psp.is_extra_problem
-            FROM
-                (
-                    SELECT
-                        i.identity_id,
-                        i.username,
-                        i.name,
-                        i.country_id,
-                        IFNULL(ur.classname, "user-rank-unranked") AS classname
-                    FROM
-                        Groups_Identities AS gi
-                    INNER JOIN
-                        Identities i ON i.identity_id = gi.identity_id
-                    LEFT JOIN
-                        User_Rank ur ON ur.user_id = i.user_id
-                    WHERE
-                        gi.group_id = ?
-                    LIMIT ?, ?
-                ) AS students
-            INNER JOIN
-                Submissions s ON s.identity_id = students.identity_id
-            INNER JOIN
-                Runs r ON r.run_id = s.current_run_id
-            INNER JOIN
-                Problemset_Problems psp ON psp.problemset_id = s.problemset_id
-            INNER JOIN
-                Problems p ON p.problem_id = s.problem_id AND p.problem_id = psp.problem_id
-            INNER JOIN
-                Assignments a ON a.problemset_id = s.problemset_id
-            WHERE
-                a.course_id = ? AND a.assignment_type <> "lesson"
-            GROUP BY
-                students.identity_id, a.assignment_id, p.problem_id
-            HAVING
-                MAX(r.contest_score) IS NOT NULL
-            ORDER BY
-                students.name, a.`order`, psp.`order`
-        ';
-
         $studentsProgress = [];
-        /** @var list<array{assignment_alias: string, classname: string, country_id: null|string, is_extra_problem: bool, name: null|string, problem_alias: string, problem_score: float, username: string}> */
-        $rs  = \OmegaUp\MySQLConnection::getInstance()->GetAll(
-            $sqlStudentsProgress,
-            [
-                $groupId,
-                max(0, $page - 1) * $rowsPerPage,
-                $rowsPerPage,
-                $courseId,
-            ]
-        );
-        foreach ($rs as $row) {
-            $username = $row['username'];
-            $assignmentAlias = $row['assignment_alias'];
-            $problemAlias = $row['problem_alias'];
-            $problemScore = $row['problem_score'];
+        $identityIds = array_column($courseUsers, 'identity_id');
 
-            if (!isset($studentsProgress[$username])) {
-                $studentsProgress[$username] = [
-                    'username' => $username,
-                    'name' => $row['name'],
-                    'country_id' => $row['country_id'],
-                    'classname' => $row['classname'],
-                    'courseScore' => 0.0,
-                    'courseProgress' => 0.0,
-                    'assignments' => [],
-                ];
-            }
-
-            // Course score considers every problem in the course, including the extra problems.
-            $studentsProgress[$username]['courseScore'] += $problemScore;
-            $studentsProgress[$username]['courseProgress'] += $coursePoints !== 0.0 ? $problemScore / $coursePoints * 100 : 0.0;
-            // Ensure always to not surpass 100%
-            $studentsProgress[$username]['courseProgress'] = min(
-                100,
-                $studentsProgress[$username]['courseProgress']
-            );
-
-            if (
-                !isset(
-                    $studentsProgress[$username]['assignments'][$assignmentAlias]
+        if (!empty($identityIds)) {
+            $placeholders = implode(
+                ',',
+                array_fill(
+                    0,
+                    count(
+                        $identityIds
+                    ),
+                    '?'
                 )
-            ) {
-                $studentsProgress[$username]['assignments'][$assignmentAlias] = [
-                    'score' => 0.0,
-                    'progress' => 0.0,
-                    'problems' => [],
-                ];
-            }
-
-            // Assignment score considers the extra problems.
-            $studentsProgress[$username]['assignments'][$assignmentAlias]['score'] += $problemScore;
-            $studentsProgress[$username]['assignments'][$assignmentAlias]['progress'] += (
-                $assignmentsProblems[$assignmentAlias]['points'] !== 0.0 ? (
-                    $problemScore / $assignmentsProblems[$assignmentAlias]['points'] * 100
-                 ) : 0.0
             );
 
-            $studentsProgress[$username]['assignments'][$assignmentAlias]['problems'][$problemAlias] = [
-                'score' => $problemScore,
-                'progress' => $assignmentsProblems[$assignmentAlias]['problems'][$problemAlias]['points'] !== 0.0 ? $problemScore / $assignmentsProblems[$assignmentAlias]['problems'][$problemAlias]['points'] * 100 : 0.0,
-            ];
+            $sqlStudentsProgress = "
+                SELECT
+                    i.username,
+                    COALESCE(i.name, i.username) AS name,
+                    i.country_id,
+                    IFNULL(ur.classname, 'user-rank-unranked') AS classname,
+                    a.alias AS assignment_alias,
+                    p.alias AS problem_alias,
+                    IFNULL(MAX(r.contest_score), 0.0) AS problem_score,
+                    psp.is_extra_problem
+                FROM
+                    Submissions s
+                INNER JOIN
+                    Runs r ON r.run_id = s.current_run_id
+                INNER JOIN
+                    Problemset_Problems psp ON psp.problemset_id = s.problemset_id
+                INNER JOIN
+                    Problems p ON p.problem_id = s.problem_id AND p.problem_id = psp.problem_id
+                INNER JOIN
+                    Assignments a ON a.problemset_id = s.problemset_id
+                INNER JOIN
+                    Identities i ON i.identity_id = s.identity_id
+                LEFT JOIN
+                    User_Rank ur ON ur.user_id = i.user_id
+                WHERE
+                    s.identity_id IN ($placeholders)
+                    AND a.course_id = ?
+                    AND a.assignment_type <> 'lesson'
+                GROUP BY
+                    s.identity_id, a.assignment_id, p.problem_id
+                HAVING
+                    MAX(r.contest_score) IS NOT NULL
+                ORDER BY
+                    COALESCE(i.name, i.username), a.`order`, psp.`order`
+            ";
+
+            /** @var list<array{assignment_alias: string, classname: string, country_id: null|string, is_extra_problem: bool, name: string, problem_alias: string, problem_score: float, username: string}> */
+            $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+                $sqlStudentsProgress,
+                array_merge($identityIds, [$courseId])
+            );
+
+            foreach ($rs as $row) {
+                $username = $row['username'];
+                $assignmentAlias = $row['assignment_alias'];
+                $problemAlias = $row['problem_alias'];
+                $problemScore = $row['problem_score'];
+
+                if (!isset($studentsProgress[$username])) {
+                    $studentsProgress[$username] = [
+                        'username' => $username,
+                        'name' => $row['name'],
+                        'country_id' => $row['country_id'],
+                        'classname' => $row['classname'],
+                        'courseScore' => 0.0,
+                        'courseProgress' => 0.0,
+                        'assignments' => [],
+                    ];
+                }
+
+                $studentsProgress[$username]['courseScore'] += $problemScore;
+                $studentsProgress[$username]['courseProgress'] += $coursePoints !== 0.0 ? $problemScore / $coursePoints * 100 : 0.0;
+                $studentsProgress[$username]['courseProgress'] = min(
+                    100,
+                    $studentsProgress[$username]['courseProgress']
+                );
+
+                if (
+                    !isset(
+                        $studentsProgress[$username]['assignments'][$assignmentAlias]
+                    )
+                ) {
+                    $studentsProgress[$username]['assignments'][$assignmentAlias] = [
+                        'score' => 0.0,
+                        'progress' => 0.0,
+                        'problems' => [],
+                    ];
+                }
+
+                $studentsProgress[$username]['assignments'][$assignmentAlias]['score'] += $problemScore;
+                $studentsProgress[$username]['assignments'][$assignmentAlias]['progress'] += (
+                    $assignmentsProblems[$assignmentAlias]['points'] !== 0.0 ? (
+                        $problemScore / $assignmentsProblems[$assignmentAlias]['points'] * 100
+                    ) : 0.0
+                );
+
+                $studentsProgress[$username]['assignments'][$assignmentAlias]['problems'][$problemAlias] = [
+                    'score' => $problemScore,
+                    'progress' => $assignmentsProblems[$assignmentAlias]['problems'][$problemAlias]['points'] !== 0.0 ? $problemScore / $assignmentsProblems[$assignmentAlias]['problems'][$problemAlias]['points'] * 100 : 0.0,
+                ];
+            }
         }
 
         foreach ($courseUsers as $user) {
@@ -965,57 +923,99 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             \OmegaUp\DAO\VO\Courses::FIELD_NAMES,
             'c'
         );
+
+        $adminRole = \OmegaUp\Authorization::ADMIN_ROLE;
+        $taRole = \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE;
+
         $sql = "SELECT
-                    {$fields},
-                    ur.role_id AS user_role,
-                    gr.role_id AS group_role
-                FROM
-                    Courses AS c
-                INNER JOIN
-                    ACLs AS a ON a.acl_id = c.acl_id
-                INNER JOIN
-                    Identities AS ai ON a.owner_id = ai.user_id
-                LEFT JOIN
-                    User_Roles ur ON ur.acl_id = c.acl_id
-                LEFT JOIN
-                    Identities uri ON ur.user_id = uri.user_id
-                LEFT JOIN
-                    Group_Roles gr ON gr.acl_id = c.acl_id
-                LEFT JOIN
-                    Groups_Identities gi ON gi.group_id = gr.group_id
-                WHERE
-                    c.archived = 0 AND (
-                        ai.identity_id = ? OR
-                        (ur.role_id = ? AND uri.identity_id = ?) OR
-                        (gr.role_id = ? AND gi.identity_id = ?) OR
-                        (ur.role_id = ? AND uri.identity_id = ?) OR
-                        (gr.role_id = ? AND gi.identity_id = ?)
-                    )
+                {$fields},
+                acr.highest_role
+            FROM
+                (
+                SELECT
+                    admined_course_roles.course_id,
+                    IF(
+                        MAX(admined_course_roles.role_priority) = 1,
+                        ?,
+                        ?
+                    ) AS highest_role
+                FROM (
+                    SELECT
+                        c.course_id,
+                        3 AS role_priority
+                    FROM
+                        ACLs AS a
+                    INNER JOIN
+                        Identities AS i ON i.user_id = a.owner_id
+                    INNER JOIN
+                        Courses AS c ON c.acl_id = a.acl_id
+                    WHERE
+                        i.identity_id = ?
+                        AND c.archived = 0
+
+                    UNION ALL
+
+                    SELECT
+                        c.course_id,
+                        IF(ur.role_id = ?, 2, 1) AS role_priority
+                    FROM
+                        User_Roles AS ur
+                    INNER JOIN
+                        Identities AS i ON i.user_id = ur.user_id
+                    INNER JOIN
+                        Courses AS c ON c.acl_id = ur.acl_id
+                    WHERE
+                        i.identity_id = ?
+                        AND ur.role_id IN (?, ?)
+                        AND c.archived = 0
+
+                    UNION ALL
+
+                    SELECT
+                        c.course_id,
+                        IF(gr.role_id = ?, 2, 1) AS role_priority
+                    FROM
+                        Groups_Identities AS gi
+                    INNER JOIN
+                        Group_Roles AS gr ON gr.group_id = gi.group_id
+                    INNER JOIN
+                        Courses AS c ON c.acl_id = gr.acl_id
+                    WHERE
+                        gi.identity_id = ?
+                        AND gr.role_id IN (?, ?)
+                        AND c.archived = 0
+                ) AS admined_course_roles
                 GROUP BY
-                    c.course_id, user_role, group_role
-                ORDER BY
-                    c.course_id DESC
-                LIMIT
-                    ?, ?";
+                    admined_course_roles.course_id
+            ) AS acr
+            INNER JOIN
+                Courses AS c ON c.course_id = acr.course_id
+            ORDER BY
+                c.course_id DESC
+            LIMIT
+                ?, ?";
+
         $params = [
+            $taRole,
+            $adminRole,
             $identityId,
-            \OmegaUp\Authorization::ADMIN_ROLE,
+            $adminRole,
             $identityId,
-            \OmegaUp\Authorization::ADMIN_ROLE,
+            $adminRole,
+            $taRole,
+            $adminRole,
             $identityId,
-            \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE,
-            $identityId,
-            \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE,
-            $identityId,
+            $adminRole,
+            $taRole,
             max(0, $page - 1) * $pageSize,
             $pageSize,
         ];
-        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, group_role: int|null, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, user_role: int|null}> */
+
+        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, highest_role: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, recommended: bool, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, teaching_assistant_enabled: bool}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
 
         $courses = ['admin' => [], 'teachingAssistant' => []];
-        $courseAliasesForAdmin = [];
-        $courseAliasesForTeachingAssistant = [];
+
         foreach ($rs as $row) {
             $course = \OmegaUp\Controllers\Course::convertCourseToArray(
                 new \OmegaUp\DAO\VO\Courses([
@@ -1039,27 +1039,12 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
                     'start_time' => $row['start_time'],
                 ])
             );
-            if (
-                $row['user_role'] == \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE
-                || $row['group_role'] == \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE
-            ) {
-                if (
-                    in_array(
-                        $row['alias'],
-                        $courseAliasesForTeachingAssistant
-                    )
-                ) {
-                    continue;
-                }
-                $courseAliasesForTeachingAssistant[] = $course['alias'];
+
+            if ($row['highest_role'] === $taRole) {
                 $courses['teachingAssistant'][] = $course;
-                continue;
+            } else {
+                $courses['admin'][] = $course;
             }
-            if (in_array($row['alias'], $courseAliasesForAdmin)) {
-                continue;
-            }
-            $courseAliasesForAdmin[] = $course['alias'];
-            $courses['admin'][] = $course;
         }
 
         return $courses;
@@ -1211,7 +1196,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             $identityId,
         ];
 
-        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp}> */
+        /** @var list<array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, recommended: bool, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, teaching_assistant_enabled: bool}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
     }
 
@@ -1234,7 +1219,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
                     a.problemset_id = ?
                 LIMIT 1;";
 
-        /** @var array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp}|null */
+        /** @var array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, recommended: bool, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, teaching_assistant_enabled: bool}|null */
         $row = \OmegaUp\MySQLConnection::getInstance()->GetRow(
             $sql,
             [$problemset->problemset_id]
@@ -1253,7 +1238,7 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             'Courses'
         ) . ' FROM Courses WHERE (alias = ?) LIMIT 1;';
 
-        /** @var array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp}|null */
+        /** @var array{acl_id: int, admission_mode: string, alias: string, archived: bool, certificates_status: string, course_id: int, description: string, finish_time: \OmegaUp\Timestamp|null, group_id: int, languages: null|string, level: null|string, minimum_progress_for_certificate: int|null, name: string, needs_basic_information: bool, objective: null|string, recommended: bool, requests_user_information: string, school_id: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, teaching_assistant_enabled: bool}|null */
         $row = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, [$alias]);
         if (empty($row)) {
             return null;
@@ -1303,16 +1288,12 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         string $assignment_alias
     ): int {
         $sql = 'UPDATE Assignments a
-                JOIN (
-                    SELECT assignment_id, sum(psp.points) as max_points
-                    FROM Assignments a
-                    INNER JOIN Problemset_Problems psp
-                        ON a.problemset_id = psp.problemset_id
-                    GROUP BY a.assignment_id
-                ) q
-                ON a.assignment_id = q.assignment_id
-                SET a.max_points = q.max_points
-                WHERE alias = ? AND course_id = ?;';
+                SET a.max_points = (
+                    SELECT IFNULL(SUM(psp.points), 0.0)
+                    FROM Problemset_Problems psp
+                    WHERE psp.problemset_id = a.problemset_id
+                )
+                WHERE a.alias = ? AND a.course_id = ?;';
 
         $params = [$assignment_alias, $course->course_id];
 
@@ -1505,7 +1486,12 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         int $page,
         int $rowsPerPage
     ): array {
-        $sql = '(
+        $sql = 'WITH course_assignments AS (
+                    SELECT assignment_id, problemset_id
+                    FROM Assignments
+                    WHERE course_id = ?
+                )
+                (
             SELECT
                 i.username,
                 NULL AS alias,
@@ -1519,14 +1505,18 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             FROM
                 Problemset_Access_Log pal
             INNER JOIN
-                Identities i ON i.identity_id = pal.identity_id
-            LEFT JOIN
-                User_Rank ur ON ur.user_id = i.user_id
+                course_assignments a
+            ON
+                a.problemset_id = pal.problemset_id
             INNER JOIN
-                Assignments a ON a.problemset_id = pal.problemset_id
-            WHERE
-                a.course_id = ?
-        ) UNION (
+                Identities i
+            ON
+                i.identity_id = pal.identity_id
+            LEFT JOIN
+                User_Rank ur
+            ON
+                ur.user_id = i.user_id
+        ) UNION ALL (
             SELECT
                 i.username,
                 p.alias,
@@ -1540,18 +1530,16 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             FROM
                 Submission_Log sl
             INNER JOIN
+                course_assignments a ON a.problemset_id = sl.problemset_id
+            INNER JOIN
                 Identities i ON i.identity_id = sl.identity_id
-            LEFT JOIN
-                User_Rank ur ON ur.user_id = i.user_id
             INNER JOIN
                 Submissions s ON s.submission_id = sl.submission_id
             INNER JOIN
                 Problems p ON p.problem_id = s.problem_id
-            INNER JOIN
-                Assignments a ON a.problemset_id = sl.problemset_id
-            WHERE
-                a.course_id = ?
-        ) UNION (
+            LEFT JOIN
+                User_Rank ur ON ur.user_id = i.user_id
+        ) UNION ALL (
             SELECT
                 i.username,
                 c.alias,
@@ -1574,8 +1562,9 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
                 Courses c ON c.course_id = ccl.new_course_id
             WHERE
                 ccl.course_id = ?
-        ) ORDER BY
-            time DESC';
+        )';
+
+        $sqlOrder = ' ORDER BY time DESC';
 
         $sqlCount = "
             SELECT
@@ -1588,14 +1577,13 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
         /** @var int */
         $totalRows = \OmegaUp\MySQLConnection::getInstance()->GetOne(
             $sqlCount,
-            [$course->course_id, $course->course_id, $course->course_id]
+            [$course->course_id, $course->course_id]
         );
 
         /** @var list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int|null, name: null|string, time: \OmegaUp\Timestamp, username: string}> */
         $activity = \OmegaUp\MySQLConnection::getInstance()->GetAll(
-            $sql . $sqlLimit,
+            $sql . $sqlOrder . $sqlLimit,
             [
-                $course->course_id,
                 $course->course_id,
                 $course->course_id,
                 max(0, $page - 1) * $rowsPerPage,
@@ -1607,5 +1595,40 @@ class Courses extends \OmegaUp\DAO\Base\Courses {
             'activity' => $activity,
             'totalRows' => $totalRows,
         ];
+    }
+    /**
+     * @return list<\OmegaUp\DAO\VO\Groups>
+     */
+    public static function getCourseTeachingAssistantGroups(
+        \OmegaUp\DAO\VO\Courses $course
+    ) {
+        $fields = \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Groups::FIELD_NAMES,
+            'g'
+        );
+        $sql = "
+            SELECT
+                {$fields}
+            FROM
+                Group_Roles gr
+            INNER JOIN
+                `Groups_` AS g ON g.group_id = gr.group_id
+            WHERE
+                gr.role_id = ? AND gr.acl_id IN (?);";
+        $params = [
+            \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE,
+            $course->acl_id,
+        ];
+
+        /** @var list<array{acl_id: int, alias: string, create_time: \OmegaUp\Timestamp, description: null|string, group_id: int, name: string}> */
+        $row = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            $params
+        );
+        $groups = [];
+        foreach ($row as $group) {
+            $groups[] = new \OmegaUp\DAO\VO\Groups($group);
+        }
+        return $groups;
     }
 }

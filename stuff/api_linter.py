@@ -14,7 +14,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _which(program: str) -> str:
     '''Looks for |program| in $PATH. Similar to UNIX's `which` command.'''
-    for path in os.environ['PATH'].split(os.pathsep):
+    node_bin = os.path.join(_ROOT, 'node_modules', '.bin')
+    for path in [node_bin] + os.environ['PATH'].split(os.pathsep):
         exe_file = os.path.join(path.strip('"'), program)
         if os.path.isfile(exe_file) and os.access(exe_file, os.X_OK):
             return exe_file
@@ -68,7 +69,8 @@ def _generate_new_contents(contents_callback: Callable[[str], bytes]
     original_contents: Dict[str, bytes] = {}
     for path in ('frontend/www/js/omegaup/api.ts',
                  'frontend/www/js/omegaup/api_types.ts',
-                 'frontend/server/src/Controllers/README.md'):
+                 'frontend/server/src/Controllers/README.md',
+                 'frontend/www/docs/Controllers.md'):
         _generate_content_entry(
             new_contents,
             original_contents,

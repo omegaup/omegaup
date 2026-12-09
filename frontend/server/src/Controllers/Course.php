@@ -15,12 +15,12 @@ namespace OmegaUp\Controllers;
  * @psalm-type Clarification=array{answer: null|string, assignment_alias?: null|string, author: string, clarification_id: int, contest_alias?: null|string, message: string, problem_alias: string, public: bool, receiver: null|string, time: \OmegaUp\Timestamp}
  * @psalm-type CourseGroupAdmin=array{alias: string, name: string, role: string}
  * @psalm-type CourseAssignment=array{alias: string, assignment_type: string, description: string, finish_time: \OmegaUp\Timestamp|null, has_runs: bool, max_points: float, name: string, opened: bool, order: int, problemCount: int, problemset_id: int, publish_time_delay: int|null, scoreboard_url: string, scoreboard_url_admin: string, start_time: \OmegaUp\Timestamp}
- * @psalm-type CourseDetails=array{admission_mode: string, alias: string, archived: boolean, assignments: list<CourseAssignment>, clarifications: list<Clarification>, description: string, objective: string|null, level: string|null, finish_time: \OmegaUp\Timestamp|null, is_admin: bool, is_curator: bool, languages: list<string>|null, name: string, needs_basic_information: bool, requests_user_information: string, school_id: int|null, school_name: null|string, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, student_count?: int, unlimited_duration: bool}
+ * @psalm-type CourseDetails=array{admission_mode: string, alias: string, archived: boolean, assignments: list<CourseAssignment>, clarifications: list<Clarification>, clarificationsPage: int, clarificationsPageSize: int, clarificationsPagerItems: list<PageItem>, description: string, objective: string|null, level: string|null, finish_time: \OmegaUp\Timestamp|null, is_admin: bool, is_curator: bool, is_teaching_assistant: bool, languages: list<string>|null, name: string, needs_basic_information: bool, recommended: bool, requests_user_information: string, school_id: int|null, school_name: null|string, show_scoreboard: bool, start_time: \OmegaUp\Timestamp, student_count?: int, teaching_assistant_enabled: bool, unlimited_duration: bool}
  * @psalm-type RunMetadata=array{verdict: string, time: float, sys_time: int, wall_time: float, memory: int}
- * @psalm-type Run=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
+ * @psalm-type Run=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, suggestions?: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
  * @psalm-type ScoreboardRankingProblemDetailsGroup=array{cases: list<array{meta: RunMetadata}>}
- * @psalm-type ScoreboardRankingProblem=array{alias: string, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
+ * @psalm-type ScoreboardRankingProblem=array{alias: string, first_solved?: float, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
  * @psalm-type ScoreboardRankingEntry=array{classname: string, country: string, is_invited: bool, name: null|string, place?: int, problems: list<ScoreboardRankingProblem>, total: array{penalty: float, points: float}, username: string}
  * @psalm-type Scoreboard=array{finish_time: \OmegaUp\Timestamp|null, problems: list<array{alias: string, order: int}>, ranking: list<ScoreboardRankingEntry>, start_time: \OmegaUp\Timestamp, time: \OmegaUp\Timestamp, title: string}
  * @psalm-type ScoreboardEvent=array{classname: string, country: string, delta: float, is_invited: bool, total: array{points: float, penalty: float}, name: null|string, username: string, problem: array{alias: string, points: float, penalty: float}}
@@ -63,7 +63,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type Event=array{courseAlias?: string, courseName?: string, name: string, problem?: string}
  * @psalm-type ActivityEvent=array{classname: string, event: Event, ip: int|null, time: \OmegaUp\Timestamp, username: string}
  * @psalm-type ActivityFeedPayload=array{alias: string, events: list<ActivityEvent>, type: string, page: int, length: int, pagerItems: list<PageItem>}
- * @psalm-type CourseClarificationsPayload=array{page: int, length: int, pagerItems: list<PageItem>, clarifications: list<Clarification>}
+ * @psalm-type CourseClarificationsPayload=array{page: int, length: int, pagerItems: list<PageItem>, clarifications: list<Clarification>, is_admin: bool, is_teaching_assistant: bool}
  * @psalm-type CourseCardPublic=array{alias: string, alreadyStarted: bool, lessonCount: int, level: null|string, name: string, school_name: null|string, studentCount: int}
  * @psalm-type CourseCardEnrolled=array{alias: string, name: string, progress: float, school_name: null|string}
  * @psalm-type CourseCardFinished=array{alias: string, name: string}
@@ -80,7 +80,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type RunDetailsGroup=array{cases: list<CaseResult>, contest_score: float, group: string, max_score: float, score: float, verdict?: string}
  * @psalm-type RunDetailsV2=array{admin: bool, cases: ProblemCasesContents, compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, groups?: list<RunDetailsGroup>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, feedback?: string, judged_by?: string, logs?: string, show_diff: string, source?: string, source_link?: bool, source_name?: string, source_url?: string, feedback: null|SubmissionFeedback}
  * @psalm-type RunWithDetails=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, details: null|RunDetailsV2, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
- * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
+ * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextExecutionTimestamp?: \OmegaUp\Timestamp, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
  * @psalm-type ArenaCourseDetails=array{alias: string, assignments: list<CourseAssignment>, name: string, languages: list<string>|null}
  * @psalm-type ArenaCourseAssignment=array{alias: string, name: string, description: string, problemset_id: int}
  * @psalm-type ArenaCourseProblem=array{alias: string, letter: string, title: string}
@@ -92,6 +92,11 @@ class Course extends \OmegaUp\Controllers\Controller {
     const ADMISSION_MODE_PUBLIC = 'public';
     const ADMISSION_MODE_PRIVATE = 'private';
     const ADMISSION_MODE_REGISTRATION = 'registration';
+
+    // Assignment type constants
+    const ASSIGNMENT_TYPE_HOMEWORK = 'homework';
+    const ASSIGNMENT_TYPE_LESSON = 'lesson';
+    const ASSIGNMENT_TYPE_TEST = 'test';
 
     // Course level constants
     const COURSE_LEVEL_INTRODUCTORY = 'introductory';
@@ -219,11 +224,17 @@ class Course extends \OmegaUp\Controllers\Controller {
         $addedProblems = [];
         $problemsJson = $r->ensureOptionalString('problems');
         if (!empty($problemsJson)) {
-          /** @var list<array{alias: string, commit?: string, points?: int|float|string, is_extra_problem?: bool}> */
+            /** @var list<array{alias: string, commit?: string, is_extra_problem?: bool, points?: float|int|string}>|null */
             $problemsData = json_decode(
                 $problemsJson,
                 associative: true,
             );
+            if (!is_array($problemsData)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'problems'
+                );
+            }
             foreach ($problemsData as $problemData) {
                 if (!isset($problemData['alias'])) {
                     throw new \OmegaUp\Exceptions\InvalidParameterException(
@@ -298,6 +309,7 @@ class Course extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $level
      * @omegaup-request-param null|string $name
      * @omegaup-request-param bool|null $needs_basic_information
+     * @omegaup-request-param bool|null $recommended
      * @omegaup-request-param 'no'|'optional'|'required'|null $requests_user_information
      * @omegaup-request-param int $school_id
      * @omegaup-request-param bool|null $show_scoreboard
@@ -408,6 +420,7 @@ class Course extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $languages
      * @omegaup-request-param null|string $name
      * @omegaup-request-param bool|null $needs_basic_information
+     * @omegaup-request-param bool|null $recommended
      * @omegaup-request-param 'no'|'optional'|'required'|null $requests_user_information
      * @omegaup-request-param int $school_id
      * @omegaup-request-param bool|null $show_scoreboard
@@ -431,10 +444,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             'description',
             $isRequired
         );
-        \OmegaUp\Validators::validateOptionalStringNonEmpty(
-            $r['objective'],
+        $r->ensureOptionalString(
             'objective',
-            required: false // TODO: This should be $isRequired when the UI is ready
+            $isRequired,
+            fn (string $objective) => $objective !== ''
         );
 
         $r->ensureOptionalInt('start_time', null, null, !$isUpdate);
@@ -454,9 +467,11 @@ class Course extends \OmegaUp\Controllers\Controller {
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
-        // Show scoreboard, needs basic information and request user information are always optional
+        // Show scoreboard, needs basic information, recommended and request
+        // user information are always optional
         $r->ensureOptionalBool('needs_basic_information');
         $r->ensureOptionalBool('show_scoreboard');
+        $recommended = $r->ensureOptionalBool('recommended') ?? false;
         $r->ensureOptionalEnum(
             'requests_user_information',
             ['no', 'optional', 'required']
@@ -479,7 +494,7 @@ class Course extends \OmegaUp\Controllers\Controller {
             \OmegaUp\Validators::validateValidSubset(
                 $languagesSet,
                 'languages',
-                array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES)
+                array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES())
             );
         }
 
@@ -511,6 +526,7 @@ class Course extends \OmegaUp\Controllers\Controller {
         // Only curator can set public
         if (
             !\OmegaUp\Authorization::canCreatePublicCourse($r->identity)
+            && $recommended
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
@@ -525,6 +541,23 @@ class Course extends \OmegaUp\Controllers\Controller {
         $course = \OmegaUp\DAO\Courses::getByAlias($courseAlias);
         if (is_null($course)) {
             throw new \OmegaUp\Exceptions\NotFoundException('courseNotFound');
+        }
+        return $course;
+    }
+
+    private static function ensureIsCourseAdmin(
+        string $courseAlias,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): \OmegaUp\DAO\VO\Courses {
+        $course = self::validateCourseExists($courseAlias);
+
+        if (
+            !\OmegaUp\Authorization::isCourseAdmin(
+                $identity,
+                $course
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
         return $course;
     }
@@ -769,7 +802,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                         problemAlias: $problem['problem_alias'],
                         problemsetId: $problemset->problemset_id,
                         identity: $r->identity,
-                        validateVisibility: false, // visbility mode validation no needed when it is a clone
+                        shouldValidateVisibility: false, // visibility mode validation no needed when it is a clone
                         isExtraProblem: $problem['is_extra_problem'],
                         points: 100,
                         commit: null,
@@ -834,6 +867,9 @@ class Course extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
 
         $r->ensureMainUserIdentityIsOver13();
+
+        \OmegaUp\RateLimiter::assertWithinLimit($r->identity);
+
         $courseParams = self::convertRequestToCourseParams($r);
 
         if (is_null($courseParams->schoolId)) {
@@ -1000,7 +1036,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                         problemAlias: $addedProblem['alias'],
                         problemsetId: $problemset->problemset_id,
                         identity: $identity,
-                        validateVisibility: false,
+                        shouldValidateVisibility: true,
                         isExtraProblem: $addedProblem['is_extra_problem'] ?? false,
                         points: $addedProblem['points'],
                         commit: $addedProblem['commit'] ?? null,
@@ -1035,7 +1071,7 @@ class Course extends \OmegaUp\Controllers\Controller {
      * @param string $problemAlias
      * @param int $problemsetId
      * @param int $userId
-     * @param bool $validateVisibility validations no needed when it is a clone
+     * @param bool $shouldValidateVisibility validations no needed when it is a clone
      * @param ?string $commit
      * @param ?int $order = 1
      */
@@ -1043,7 +1079,7 @@ class Course extends \OmegaUp\Controllers\Controller {
         string $problemAlias,
         int $problemsetId,
         \OmegaUp\DAO\VO\Identities $identity,
-        bool $validateVisibility,
+        bool $shouldValidateVisibility,
         bool $isExtraProblem = false,
         ?float $points = 100,
         ?string $commit = null,
@@ -1060,6 +1096,11 @@ class Course extends \OmegaUp\Controllers\Controller {
             $commit
         );
 
+        $problemToAdd = \OmegaUp\DAO\Base\ProblemsetProblems::getByPK(
+            $problemsetId,
+            $problem->problem_id
+        );
+
         $assignedPoints = $points ?? 100.0;
         \OmegaUp\Controllers\Problemset::addProblem(
             $problemsetId,
@@ -1069,7 +1110,8 @@ class Course extends \OmegaUp\Controllers\Controller {
             $identity,
             $problem->languages === '' ? 0 : $assignedPoints,
             is_null($order) ? 1 : $order,
-            $validateVisibility,
+            $problemToAdd,
+            $shouldValidateVisibility,
             $isExtraProblem
         );
     }
@@ -1090,42 +1132,34 @@ class Course extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        $students = [];
-        $notificationContents = [];
+        $students = \OmegaUp\DAO\Courses::getStudentsInCourse(
+            $course->course_id,
+            $course->group_id
+        );
 
-            $students = \OmegaUp\DAO\Courses::getStudentsInCourse(
-                $course->course_id,
-                $course->group_id
+        if ($notificationType == \OmegaUp\DAO\Notifications::COURSE_ASSIGNMENT_PROBLEM_ADDED) {
+            $localizationString = new \OmegaUp\TranslationString(
+                'notificationCourseAssignmentProblemAdded'
             );
+        } else {
+            $localizationString = new \OmegaUp\TranslationString(
+                'notificationCourseAssignmentAdded'
+            );
+        }
 
-            $notificationContents = [
-                'type' => $notificationType,
-                'body' => [
-                    'localizationParams' => [
-                        'courseName' => $course->name,
-                    ],
-                    'url' => "/course/{$course->alias}/assignment/{$assignmentAlias}/",
-                    'iconUrl' => '/media/info.png',
-                ],
-            ];
-
-            if ($notificationType == \OmegaUp\DAO\Notifications::COURSE_ASSIGNMENT_PROBLEM_ADDED) {
-                $notificationContents['body']['localizationString'] = new \OmegaUp\TranslationString(
-                    'notificationCourseAssignmentProblemAdded'
-                );
-            } else {
-                $notificationContents['body']['localizationString'] = new \OmegaUp\TranslationString(
-                    'notificationCourseAssignmentAdded'
-                );
-            }
-            foreach ($students as $student) {
-                \OmegaUp\DAO\Notifications::create(
-                    new \OmegaUp\DAO\VO\Notifications([
-                        'user_id' => $student['user_id'],
-                        'contents' =>  json_encode($notificationContents),
-                    ])
-                );
-            }
+        $userIds = array_map(
+            fn (array $student) => $student['user_id'] ?? 0,
+            $students
+        );
+        \OmegaUp\Controllers\Notification::setCommonNotification(
+            $userIds,
+            $localizationString,
+            $notificationType,
+            "/course/{$course->alias}/assignment/{$assignmentAlias}/",
+            [
+                'courseName' => $course->name,
+            ]
+        );
     }
 
     /**
@@ -1133,16 +1167,16 @@ class Course extends \OmegaUp\Controllers\Controller {
      *
      * @return array{status: string}
      *
-     * @omegaup-request-param mixed $alias
-     * @omegaup-request-param mixed $assignment_type
+     * @omegaup-request-param string $alias
+     * @omegaup-request-param 'homework'|'lesson'|'test' $assignment_type
      * @omegaup-request-param string $course_alias
-     * @omegaup-request-param mixed $description
-     * @omegaup-request-param mixed $finish_time
-     * @omegaup-request-param mixed $name
+     * @omegaup-request-param string $description
+     * @omegaup-request-param \OmegaUp\Timestamp|null $finish_time
+     * @omegaup-request-param string $name
      * @omegaup-request-param int|null $order
      * @omegaup-request-param null|string $problems
-     * @omegaup-request-param mixed $publish_time_delay
-     * @omegaup-request-param mixed $start_time
+     * @omegaup-request-param int|null $publish_time_delay
+     * @omegaup-request-param \OmegaUp\Timestamp $start_time
      * @omegaup-request-param bool|null $unlimited_duration
      */
     public static function apiCreateAssignment(\OmegaUp\Request $r): array {
@@ -1153,11 +1187,38 @@ class Course extends \OmegaUp\Controllers\Controller {
             'course_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
+        $assignmentAlias = $r->ensureString(
+            'alias',
+            fn (string $alias) => \OmegaUp\Validators::alias(
+                $alias
+            )
+        );
+        $assignmentType = $r->ensureEnum(
+            'assignment_type',
+            ['homework', 'test', 'lesson']
+        );
+        $name = $r->ensureString('name');
+        $description = $r->ensureString('description');
         $order = $r->ensureOptionalInt('order');
         $course = self::validateCourseExists($courseAlias);
         [
             'addedProblems' => $addedProblems,
         ] = self::validateCreateAssignment($r, $course);
+        $startTime = $r->ensureTimestamp(
+            'start_time',
+            lowerBound: null,
+            upperBound: $course->finish_time?->time
+        );
+        $unlimitedDuration = $r->ensureOptionalBool(
+            'unlimited_duration'
+        ) ?? false;
+        $finishTime = $r->ensureOptionalTimestamp(
+            'finish_time',
+            lowerBound: null,
+            upperBound: $course->finish_time?->time,
+            required: !is_null($course->finish_time) || !$unlimitedDuration,
+        );
+        $publishTimeDelay = $r->ensureOptionalInt('publish_time_delay');
 
         if (is_null($course->course_id)) {
             throw new \OmegaUp\Exceptions\NotFoundException(
@@ -1173,13 +1234,13 @@ class Course extends \OmegaUp\Controllers\Controller {
             new \OmegaUp\DAO\VO\Assignments([
                 'course_id' => $course->course_id,
                 'acl_id' => $course->acl_id,
-                'name' => $r['name'],
-                'description' => $r['description'],
-                'alias' => $r['alias'],
-                'publish_time_delay' => $r['publish_time_delay'],
-                'assignment_type' => $r['assignment_type'],
-                'start_time' => $r['start_time'],
-                'finish_time' => $r['finish_time'],
+                'name' => $name,
+                'description' => $description,
+                'alias' => $assignmentAlias,
+                'publish_time_delay' => $publishTimeDelay,
+                'assignment_type' => $assignmentType,
+                'start_time' => $startTime,
+                'finish_time' => $finishTime,
                 'order' => $order ?? \OmegaUp\DAO\Assignments::getNextPositionOrder(
                     $course->course_id
                 ),
@@ -1190,8 +1251,12 @@ class Course extends \OmegaUp\Controllers\Controller {
 
         self::sendNotificationToStudent(
             $course,
-            $r['alias'],
+            $assignmentAlias,
             \OmegaUp\DAO\Notifications::COURSE_ASSIGNMENT_ADDED
+        );
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
         );
 
         return [
@@ -1351,6 +1416,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw $e;
         }
 
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
+
         return [
             'status' => 'ok',
         ];
@@ -1409,21 +1478,25 @@ class Course extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        \OmegaUp\Validators::validateStringOfLengthInRange(
-            $r['commit'],
+        $countProblems = \OmegaUp\DAO\ProblemsetProblems::countProblemsetProblems(
+            $problemset
+        );
+        $commit = $r->ensureOptionalString(
             'commit',
-            1,
-            40,
-            false
+            required: false,
+            validator: fn (string $commit) => \OmegaUp\Validators::objectId(
+                $commit
+            )
         );
         self::addProblemToAssignment(
             problemAlias: $problemAlias,
             problemsetId: $problemset->problemset_id,
             identity: $r->identity,
-            validateVisibility: true,
+            shouldValidateVisibility: true,
             isExtraProblem: $isExtraProblem,
             points: $r->ensureOptionalFloat('points') ?? 100.0,
-            commit: $r['commit']
+            commit: $commit,
+            order: $countProblems + 1,
         );
 
         \OmegaUp\DAO\Courses::updateAssignmentMaxPoints(
@@ -1476,9 +1549,9 @@ class Course extends \OmegaUp\Controllers\Controller {
             'assignment_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        \OmegaUp\Validators::validateStringNonEmpty(
-            $r['problems'],
-            'problems'
+        $aliases = $r->ensureJsonStringList(
+            'problems',
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $course = self::validateCourseExists($courseAlias);
         if (is_null($course->course_id)) {
@@ -1500,27 +1573,6 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException(
                 'problemsetNotFound'
             );
-        }
-
-        /** @var null|mixed */
-        $rawAliases = json_decode($r['problems'], true);
-        if (!is_array($rawAliases) || empty($rawAliases)) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalid',
-                'problems'
-            );
-        }
-
-        $aliases = [];
-        /** @var mixed $alias */
-        foreach ($rawAliases as $alias) {
-            if (!is_string($alias)) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'problems'
-                );
-            }
-            $aliases[] = $alias;
         }
 
         \OmegaUp\DAO\DAO::transBegin();
@@ -1547,7 +1599,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                 );
             }
             \OmegaUp\DAO\DAO::transEnd();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
         }
@@ -1571,9 +1623,9 @@ class Course extends \OmegaUp\Controllers\Controller {
             'course_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        \OmegaUp\Validators::validateStringNonEmpty(
-            $r['assignments'],
-            'assignments'
+        $aliases = $r->ensureJsonStringList(
+            'assignments',
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $course = self::validateCourseExists($courseAlias);
         if (is_null($course->course_id)) {
@@ -1584,27 +1636,6 @@ class Course extends \OmegaUp\Controllers\Controller {
 
         if (!\OmegaUp\Authorization::isCourseAdmin($r->identity, $course)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
-        }
-
-        /** @var null|mixed */
-        $rawAliases = json_decode($r['assignments'], true);
-        if (!is_array($rawAliases) || empty($rawAliases)) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalid',
-                'assignments'
-            );
-        }
-
-        $aliases = [];
-        /** @var mixed $alias */
-        foreach ($rawAliases as $alias) {
-            if (!is_string($alias)) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'assignments'
-                );
-            }
-            $aliases[] = $alias;
         }
 
         \OmegaUp\DAO\DAO::transBegin();
@@ -1631,7 +1662,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                 );
             }
             \OmegaUp\DAO\DAO::transEnd();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
         }
@@ -1935,6 +1966,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw $e;
         }
 
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
+
         return [
             'status' => 'ok',
         ];
@@ -2132,70 +2167,67 @@ class Course extends \OmegaUp\Controllers\Controller {
         $request->accepted = $r->ensureBool('resolution');
         $request->last_update = new \OmegaUp\Timestamp(\OmegaUp\Time::get());
 
-        \OmegaUp\DAO\CourseIdentityRequest::update($request);
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
 
-        // Save this action in the history
-        \OmegaUp\DAO\CourseIdentityRequestHistory::create(
-            new \OmegaUp\DAO\VO\CourseIdentityRequestHistory([
-                'identity_id' => $request->identity_id,
-                'course_id' => $course->course_id,
-                'time' => $request->last_update,
-                'admin_id' => intval($r->user->user_id),
-                'accepted' => $request->accepted,
-            ])
-        );
+            \OmegaUp\DAO\CourseIdentityRequest::update($request);
 
-        if (!is_null($targetIdentity->user_id)) {
-            \OmegaUp\DAO\Notifications::create(
-                new \OmegaUp\DAO\VO\Notifications([
-                    'user_id' => $targetIdentity->user_id,
-                    'contents' =>  json_encode(
-                        [
-                            'type' => (
-                                $request->accepted ?
-                                \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_ACCEPTED :
-                                \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_REJECTED
-                            ),
-                            'body' => [
-                                'localizationString' => (
-                                    $request->accepted ?
-                                    new \OmegaUp\TranslationString(
-                                        'notificationCourseRegistrationAccepted'
-                                    ) :
-                                    new \OmegaUp\TranslationString(
-                                        'notificationCourseRegistrationRejected'
-                                    )
-                                ),
-                                'localizationParams' => [
-                                    'courseName' => $course->name,
-                                ],
-                                'url' => "/course/{$course->alias}/",
-                                'iconUrl' => '/media/info.png',
-                            ],
-                        ]
-                    ),
+            // Save this action in the history
+            \OmegaUp\DAO\CourseIdentityRequestHistory::create(
+                new \OmegaUp\DAO\VO\CourseIdentityRequestHistory([
+                    'identity_id' => $request->identity_id,
+                    'course_id' => $course->course_id,
+                    'time' => $request->last_update,
+                    'admin_id' => intval($r->user->user_id),
+                    'accepted' => $request->accepted,
                 ])
             );
-        }
 
-        self::$log->info(
-            "Arbitrated course for user, username={$targetIdentity->username}, state={$request->accepted}"
-        );
+            if (!is_null($targetIdentity->user_id)) {
+                if ($request->accepted) {
+                    $localizationString = new \OmegaUp\TranslationString(
+                        'notificationCourseRegistrationAccepted'
+                    );
+                    $notificationType = \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_ACCEPTED;
+                } else {
+                    $localizationString = new \OmegaUp\TranslationString(
+                        'notificationCourseRegistrationRejected'
+                    );
+                    $notificationType = \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_REJECTED;
+                }
+                \OmegaUp\Controllers\Notification::setCommonNotification(
+                    [$targetIdentity->user_id],
+                    $localizationString,
+                    $notificationType,
+                    "/course/{$course->alias}/",
+                    [
+                        'courseName' => $course->name,
+                    ]
+                );
+            }
 
-        // If the request was accepted, we need to automatically add the student to the course
-        if (!$request->accepted) {
-            return ['status' => 'ok'];
-        }
+            self::$log->info(
+                "Arbitrated course for user, username={$targetIdentity->username}, state={$request->accepted}"
+            );
 
-        $groupIdentity = new \OmegaUp\DAO\VO\GroupsIdentities([
-            'group_id' => $course->group_id,
-            'identity_id' => $targetIdentity->identity_id,
-            'share_user_information' => $request->share_user_information,
-        ]);
-        if (!is_null($request->accept_teacher)) {
-            $groupIdentity->accept_teacher = $request->accept_teacher;
+            // If the request was accepted, we need to automatically add the student to the course
+            if ($request->accepted) {
+                $groupIdentity = new \OmegaUp\DAO\VO\GroupsIdentities([
+                    'group_id' => $course->group_id,
+                    'identity_id' => $targetIdentity->identity_id,
+                    'share_user_information' => $request->share_user_information,
+                ]);
+                if (!is_null($request->accept_teacher)) {
+                    $groupIdentity->accept_teacher = $request->accept_teacher;
+                }
+                \OmegaUp\DAO\GroupsIdentities::create($groupIdentity);
+            }
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
         }
-        \OmegaUp\DAO\GroupsIdentities::create($groupIdentity);
 
         return ['status' => 'ok'];
     }
@@ -2572,25 +2604,16 @@ class Course extends \OmegaUp\Controllers\Controller {
                 $resolvedIdentity->identity_id !== $r->identity->identity_id
                 && !is_null($resolvedIdentity->user_id)
             ) {
-                \OmegaUp\DAO\Notifications::create(
-                    new \OmegaUp\DAO\VO\Notifications([
-                        'user_id' => $resolvedIdentity->user_id,
-                        'contents' =>  json_encode(
-                            [
-                                'type' => \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_MANUAL,
-                                'body' => [
-                                    'localizationString' => new \OmegaUp\TranslationString(
-                                        'notificationCourseRegistrationManual'
-                                    ),
-                                    'localizationParams' => [
-                                        'courseName' => $course->name,
-                                    ],
-                                    'url' => "/course/{$course->alias}/",
-                                    'iconUrl' => '/media/info.png',
-                                ],
-                            ]
-                        ),
-                    ])
+                \OmegaUp\Controllers\Notification::setCommonNotification(
+                    [$resolvedIdentity->user_id],
+                    new \OmegaUp\TranslationString(
+                        'notificationCourseRegistrationManual'
+                    ),
+                    \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_MANUAL,
+                    "/course/{$course->alias}/",
+                    [
+                        'courseName' => $course->name,
+                    ]
                 );
             }
 
@@ -2599,6 +2622,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
         }
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
 
         return [
             'status' => 'ok',
@@ -2694,6 +2721,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             'group_id' => $course->group_id,
             'identity_id' => $resolvedIdentity->identity_id,
         ]));
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
 
         return [
             'status' => 'ok',
@@ -2846,25 +2877,14 @@ class Course extends \OmegaUp\Controllers\Controller {
             $resolvedUser->user_id !== $r->identity->user_id
             && !is_null($resolvedUser->user_id)
         ) {
-            \OmegaUp\DAO\Notifications::create(
-                new \OmegaUp\DAO\VO\Notifications([
-                    'user_id' => $resolvedUser->user_id,
-                    'contents' =>  json_encode(
-                        [
-                            'type' => \OmegaUp\DAO\Notifications::COURSE_ADMINISTRATOR_ADDED,
-                            'body' => [
-                                'localizationString' => new \OmegaUp\TranslationString(
-                                    'notificationCourseAddAdmin'
-                                ),
-                                'localizationParams' => [
-                                    'courseName' => $course->name,
-                                ],
-                                'url' => "/course/{$course->alias}/",
-                                'iconUrl' => '/media/info.png',
-                            ],
-                        ]
-                    ),
-                ])
+            \OmegaUp\Controllers\Notification::setCommonNotification(
+                [$resolvedUser->user_id],
+                new \OmegaUp\TranslationString('notificationCourseAddAdmin'),
+                \OmegaUp\DAO\Notifications::COURSE_ADMINISTRATOR_ADDED,
+                "/course/{$course->alias}/",
+                [
+                    'courseName' => $course->name,
+                ]
             );
         }
 
@@ -2914,7 +2934,7 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException('courseNotFound');
         }
 
-        // Only admin is alowed to make modifications
+        // Only admin is allowed to make modifications
         if (!\OmegaUp\Authorization::isCourseAdmin($r->identity, $course)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
@@ -3103,25 +3123,16 @@ class Course extends \OmegaUp\Controllers\Controller {
             $resolvedUser->user_id !== $r->identity->user_id
             && !is_null($resolvedUser->user_id)
         ) {
-            \OmegaUp\DAO\Notifications::create(
-                new \OmegaUp\DAO\VO\Notifications([
-                    'user_id' => $resolvedUser->user_id,
-                    'contents' =>  json_encode(
-                        [
-                            'type' => \OmegaUp\DAO\Notifications::COURSE_TEACHING_ASSISTANT_ADDED,
-                            'body' => [
-                                'localizationString' => new \OmegaUp\TranslationString(
-                                    'notificationCourseAddTeachingAssistant'
-                                ),
-                                'localizationParams' => [
-                                    'courseName' => $course->name,
-                                ],
-                                'url' => "/course/{$course->alias}/",
-                                'iconUrl' => '/media/info.png',
-                            ],
-                        ]
-                    ),
-                ])
+            \OmegaUp\Controllers\Notification::setCommonNotification(
+                [$resolvedUser->user_id],
+                new \OmegaUp\TranslationString(
+                    'notificationCourseAddTeachingAssistant'
+                ),
+                \OmegaUp\DAO\Notifications::COURSE_TEACHING_ASSISTANT_ADDED,
+                "/course/{$course->alias}/",
+                [
+                    'courseName' => $course->name,
+                ]
             );
         }
 
@@ -3316,7 +3327,7 @@ class Course extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * Request feedback
+     * Request feedback and its corresponding notification
      *
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
      *
@@ -3399,39 +3410,27 @@ class Course extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Controllers\Submission::createOrUpdateFeedback(
             $r->identity,
             $submission,
-            $course,
-            $courseSubmissionInfo,
             $feedback
         );
 
-        $getAllAdministrators = \OmegaUp\DAO\UserRoles::getCourseAdministrators(
+        $admins = \OmegaUp\DAO\UserRoles::getCourseAdministrators(
             $course
         );
-
-        foreach ($getAllAdministrators as $administrator) {
-            \OmegaUp\DAO\Notifications::create(
-                new \OmegaUp\DAO\VO\Notifications([
-                    'user_id' => $administrator['user_id'],
-                    'contents' =>  json_encode(
-                        [
-                            'type' => \OmegaUp\DAO\Notifications::COURSE_REQUEST_FEEDBACK,
-                            'body' => [
-                                'localizationString' => new \OmegaUp\TranslationString(
-                                    'notificationCourseRequestFeedback'
-                                ),
-                                'localizationParams' => [
-                                    'username' => $r->identity->username,
-                                    'assignmentName' => $assignment->name,
-                                    'courseName' => $course->name,
-                                ],
-                                'url' => "/course/{$course->alias}/assignment/{$assignmentAlias}/#runs/all/show-run:{$guid}",
-                                'iconUrl' => '/media/info.png',
-                            ],
-                        ]
-                    ),
-                ])
-            );
-        }
+        $userIds = array_map(
+            fn (array $admin) => $admin['user_id'] ?? 0,
+            $admins
+        );
+        \OmegaUp\Controllers\Notification::setCommonNotification(
+            $userIds,
+            new \OmegaUp\TranslationString('notificationCourseRequestFeedback'),
+            \OmegaUp\DAO\Notifications::COURSE_REQUEST_FEEDBACK,
+            "/course/{$course->alias}/assignment/{$assignmentAlias}/#runs/all/show-run:{$guid}",
+            [
+                'username' => $r->identity->username,
+                'assignmentName' => $assignment->name,
+                'courseName' => $course->name,
+            ]
+        );
         return [
             'status' => 'ok',
         ];
@@ -3521,6 +3520,8 @@ class Course extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param null|string $assignment_alias
      * @omegaup-request-param string $course_alias
+     * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $page_size
      */
     public static function getCourseDetailsForTypeScript(\OmegaUp\Request $r): array {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
@@ -3531,6 +3532,8 @@ class Course extends \OmegaUp\Controllers\Controller {
             // including courses with registration mode
             $r->identity = null;
         }
+        $clarificationsPage = $r->ensureOptionalInt('page') ?? 1;
+        $clarificationsPageSize = $r->ensureOptionalInt('page_size') ?? 100;
         $courseAlias = $r->ensureString(
             'course_alias',
             fn (string $courseAlias) => \OmegaUp\Validators::alias($courseAlias)
@@ -3559,7 +3562,9 @@ class Course extends \OmegaUp\Controllers\Controller {
             $r->user,
             $course,
             $group,
-            $assignmentAlias
+            $assignmentAlias,
+            $clarificationsPage,
+            $clarificationsPageSize
         );
     }
 
@@ -3725,7 +3730,7 @@ class Course extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @return array{entrypoint: string, templateProperties: array{title: \OmegaUp\TranslationString, payload: array<string, mixed>}}
+     * @return array{entrypoint: string, templateProperties: array{title: \OmegaUp\TranslationString, payload: array<string, string|null>}}
      */
     public static function getCoursesHomepageForTypeScript(\OmegaUp\Request $r): array {
         return [
@@ -3799,7 +3804,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                         $r->identity
                     ),
                     'is_admin' => true,
-                    'languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES,
+                    'languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES(),
                     'hasVisitedSection' => \OmegaUp\UITools::hasVisitedSection(
                         'has-visited-create-course'
                     ),
@@ -3861,9 +3866,10 @@ class Course extends \OmegaUp\Controllers\Controller {
         if (is_null($course->alias)) {
             throw new \OmegaUp\Exceptions\NotFoundException('courseNotFound');
         }
-        self::resolveGroup($course);
-
-        if (!\OmegaUp\Authorization::isCourseAdmin($identity, $course)) {
+        if (
+            !\OmegaUp\Authorization::isCourseAdmin($identity, $course) &&
+            !self::isTeachingAssistant($course, $identity)
+        ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
         $admins = \OmegaUp\DAO\UserRoles::getCourseAdmins($course);
@@ -3872,6 +3878,9 @@ class Course extends \OmegaUp\Controllers\Controller {
         }
 
         $teachingAssistants = \OmegaUp\DAO\UserRoles::getCourseTeachingAssistants(
+            $course
+        );
+        $groupsTeachingAssistants = \OmegaUp\DAO\GroupRoles::getCourseTeachingAssistants(
             $course
         );
         foreach ($teachingAssistants as &$teachingAssistant) {
@@ -3887,7 +3896,7 @@ class Course extends \OmegaUp\Controllers\Controller {
                 intval($course->course_id),
                 intval($course->group_id)
             ),
-            'allLanguages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES,
+            'allLanguages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES(),
             'identityRequests' => \OmegaUp\DAO\CourseIdentityRequest::getRequestsForCourseWithFirstAdmin(
                 intval($course->course_id)
             ),
@@ -3895,9 +3904,7 @@ class Course extends \OmegaUp\Controllers\Controller {
             'groupsAdmins' => \OmegaUp\DAO\GroupRoles::getCourseAdmins(
                 $course
             ),
-            'groupsTeachingAssistants' => \OmegaUp\DAO\GroupRoles::getCourseTeachingAssistants(
-                $course
-            ),
+            'groupsTeachingAssistants' => $groupsTeachingAssistants,
             'teachingAssistants' => \OmegaUp\DAO\UserRoles::getCourseTeachingAssistants(
                 $course
             ),
@@ -4090,7 +4097,7 @@ class Course extends \OmegaUp\Controllers\Controller {
             'course',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        \OmegaUp\Validators::validateStringNonEmpty($r['student'], 'student');
+        $student = $r->ensureString('student');
 
         $course = self::validateCourseExists($courseAlias);
 
@@ -4102,13 +4109,35 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
 
+        $resolvedIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
+            $student
+        );
+
+        if (is_null($resolvedIdentity->identity_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'userNotExist'
+            );
+        }
+
+        if (
+            !\OmegaUp\DAO\GroupsIdentities::existsByPK(
+                $course->group_id,
+                $resolvedIdentity->identity_id
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'courseStudentNotInCourse'
+            );
+        }
+
         ['allProgress' => $studentsProgress] = \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS,
-            $courseAlias,
-            function () use ($course) {
-                return \OmegaUp\DAO\Courses::getStudentsInCourseWithProgressPerAssignment(
+            "{$courseAlias}-{$student}",
+            function () use ($course, $resolvedIdentity) {
+                return \OmegaUp\DAO\Courses::getSingleStudentProgressPerAssignment(
                     $course->course_id,
-                    $course->group_id
+                    $course->group_id,
+                    $resolvedIdentity->identity_id
                 );
             },
             60 * 60 * 12 // 12 hours
@@ -4120,9 +4149,8 @@ class Course extends \OmegaUp\Controllers\Controller {
                         $course,
                         $r->identity
                     ),
-                    // TODO: Get progress only for the given student, rather than every student.
                     'students' => $studentsProgress,
-                    'student' => $r['student']
+                    'student' => $student
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleStudentsProgress'
@@ -4163,6 +4191,12 @@ class Course extends \OmegaUp\Controllers\Controller {
             $student
         );
 
+        if (is_null($resolvedIdentity->identity_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'userNotExist'
+            );
+        }
+
         if (
             !\OmegaUp\DAO\GroupsIdentities::existsByPK(
                 $course->group_id,
@@ -4195,11 +4229,12 @@ class Course extends \OmegaUp\Controllers\Controller {
 
         ['allProgress' => $studentsProgress] = \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS,
-            $courseAlias,
-            function () use ($course) {
-                return \OmegaUp\DAO\Courses::getStudentsInCourseWithProgressPerAssignment(
+            "{$courseAlias}-{$student}",
+            function () use ($course, $resolvedIdentity) {
+                return \OmegaUp\DAO\Courses::getSingleStudentProgressPerAssignment(
                     $course->course_id,
-                    $course->group_id
+                    $course->group_id,
+                    $resolvedIdentity->identity_id
                 );
             },
             60 * 60 * 12 // 12 hours
@@ -4211,7 +4246,6 @@ class Course extends \OmegaUp\Controllers\Controller {
                         $course,
                         $r->identity
                     ),
-                    // TODO: Get progress only for the given student, rather than every student.
                     'students' => $studentsProgress,
                     'student' => $student,
                     'problems' => $problems,
@@ -4293,6 +4327,20 @@ class Course extends \OmegaUp\Controllers\Controller {
             )
         ) {
             $filteredCourses['admin']['activeTab'] = 'past';
+        } elseif (
+            $filteredCourses['admin']['activeTab'] === ''
+            && !empty(
+                $filteredCourses['admin']['filteredCourses']['archived']['courses']
+            )
+        ) {
+            $filteredCourses['admin']['activeTab'] = 'archived';
+        } elseif (
+            $filteredCourses['admin']['activeTab'] === ''
+            && !empty(
+                $filteredCourses['admin']['filteredCourses']['teachingAssistant']['courses']
+            )
+        ) {
+            $filteredCourses['admin']['activeTab'] = 'teachingAssistant';
         }
         return [
             'templateProperties' => [
@@ -4638,10 +4686,14 @@ class Course extends \OmegaUp\Controllers\Controller {
             ],
             'entrypoint' => 'course_details',
         ];
-        if (
-            \OmegaUp\Authorization::isCourseAdmin($r->identity, $course)
-            && !$showAssignment
-        ) {
+
+        $isAdmin = \OmegaUp\Authorization::isCourseAdmin($r->identity, $course);
+        $isTeachingAssistant = self::isTeachingAssistant(
+            $course,
+            $r->identity
+        );
+
+        if (($isAdmin || $isTeachingAssistant) && !$showAssignment) {
             return $detailsResponse;
         }
         if (
@@ -4675,7 +4727,9 @@ class Course extends \OmegaUp\Controllers\Controller {
         ?\OmegaUp\DAO\VO\Users $currentUser,
         \OmegaUp\DAO\VO\Courses $course,
         \OmegaUp\DAO\VO\Groups $group,
-        string $assignmentAlias
+        string $assignmentAlias = '',
+        int $clarificationsPage = 1,
+        int $clarificationsPageSize = 100
     ): array {
         $assignment = self::validateCourseAssignmentAlias(
             $course,
@@ -4697,13 +4751,14 @@ class Course extends \OmegaUp\Controllers\Controller {
             )
         );
 
-        $isTeachingAssistant = \OmegaUp\Authorization::isTeachingAssistant(
-            $currentIdentity,
-            $course
+        $isTeachingAssistant = self::isTeachingAssistant(
+            $course,
+            $currentIdentity
         );
 
         if (
             !$isAdmin &&
+            !$isTeachingAssistant &&
             !\OmegaUp\DAO\GroupRoles::isContestant(
                 intval($currentIdentity->identity_id),
                 intval($assignment->acl_id)
@@ -4763,7 +4818,7 @@ class Course extends \OmegaUp\Controllers\Controller {
 
         $runs = [];
         $totalRuns = null;
-        if ($isAdmin) {
+        if ($isAdmin || $isTeachingAssistant) {
             [
                 'runs' => $runs,
                 'totalRuns' => $totalRuns,
@@ -4791,7 +4846,10 @@ class Course extends \OmegaUp\Controllers\Controller {
                     ),
                     'courseDetails' => self::getCommonCourseDetails(
                         $course,
-                        $currentIdentity
+                        $currentIdentity,
+                        $assignmentAlias,
+                        $clarificationsPage,
+                        $clarificationsPageSize
                     ),
                     'currentAssignment' => [
                         'name' => $assignment->name,
@@ -4971,8 +5029,8 @@ class Course extends \OmegaUp\Controllers\Controller {
                         course: $course,
                         isAdmin: $isAdmin,
                         currentIdentity: $r->identity,
-                        offset: null,
-                        rowcount: 100,
+                        page: 1,
+                        pageSize: 100,
                     )['clarifications'],
                     'problems' => $problemsResponseArray,
                     'runs' => [],
@@ -5284,27 +5342,17 @@ class Course extends \OmegaUp\Controllers\Controller {
             if (empty($admin['user_id']) || $admin['role'] === 'site-admin') {
                 continue;
             }
-
-            \OmegaUp\DAO\Notifications::create(
-                new \OmegaUp\DAO\VO\Notifications([
-                    'user_id' => $admin['user_id'],
-                    'contents' =>  json_encode(
-                        [
-                            'type' => \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_REQUEST,
-                            'body' => [
-                                'localizationString' => new \OmegaUp\TranslationString(
-                                    'notificationCourseRegistrationRequest'
-                                ),
-                                'localizationParams' => [
-                                    'username' => $r->identity->username,
-                                    'courseName' => $course->name,
-                                ],
-                                'url' => "/course/{$course->alias}/edit/#students",
-                                'iconUrl' => '/media/info.png',
-                            ],
-                        ]
-                    ),
-                ])
+            \OmegaUp\Controllers\Notification::setCommonNotification(
+                [$admin['user_id']],
+                new \OmegaUp\TranslationString(
+                    'notificationCourseRegistrationRequest'
+                ),
+                \OmegaUp\DAO\Notifications::COURSE_REGISTRATION_REQUEST,
+                "/course/{$course->alias}/edit/#students",
+                [
+                    'username' => $r->identity->username,
+                    'courseName' => $course->name,
+                ]
             );
         }
         return ['status' => 'ok'];
@@ -5328,6 +5376,22 @@ class Course extends \OmegaUp\Controllers\Controller {
         ];
     }
 
+    private static function isTeachingAssistant(
+        \OmegaUp\DAO\VO\Courses $course,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        $groupsTeachingAssistants = \OmegaUp\DAO\Courses::getCourseTeachingAssistantGroups(
+            $course,
+        );
+        return \OmegaUp\Authorization::isTeachingAssistant(
+            $identity,
+            $course
+        ) || \OmegaUp\Authorization::isMemberOfAnyGroup(
+            $identity,
+            $groupsTeachingAssistants
+        );
+    }
+
     /**
      * Returns course details common between admin & non-admin
      *
@@ -5335,10 +5399,25 @@ class Course extends \OmegaUp\Controllers\Controller {
      */
     private static function getCommonCourseDetails(
         \OmegaUp\DAO\VO\Courses $course,
-        ?\OmegaUp\DAO\VO\Identities $identity = null
+        ?\OmegaUp\DAO\VO\Identities $identity = null,
+        string $assignmentAlias = '',
+        int $clarificationsPage = 1,
+        int $clarificationsPageSize = 100
     ): array {
         $isAdmin = false;
         $isCurator = false;
+        $isTeachingAssistant = false;
+        if (is_null($course->group_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'courseNotFound'
+            );
+        }
+        $group = \OmegaUp\DAO\Groups::getByPK($course->group_id);
+        if (is_null($group) || is_null($group->group_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'courseGroupNotFound'
+            );
+        }
         if (!is_null($identity)) {
             $isAdmin = \OmegaUp\Authorization::isCourseAdmin(
                 $identity,
@@ -5347,6 +5426,37 @@ class Course extends \OmegaUp\Controllers\Controller {
             $isCurator = \OmegaUp\Authorization::canCreatePublicCourse(
                 $identity
             );
+            $isTeachingAssistant = self::isTeachingAssistant(
+                $course,
+                $identity
+            );
+        }
+
+        $clarifications = is_null($identity)
+                ? ['clarifications' => [], 'totalRows' => 0]
+                : \OmegaUp\DAO\Clarifications::getProblemsetClarifications(
+                    contest: null,
+                    course: $course,
+                    isAdmin: ($isAdmin || $isCurator || $isTeachingAssistant),
+                    currentIdentity: $identity,
+                    page: $clarificationsPage,
+                    pageSize: $clarificationsPageSize,
+                );
+
+        $clarificationsPagerItems = \OmegaUp\Pager::paginateWithUrl(
+            $clarifications['totalRows'],
+            $clarificationsPageSize,
+            $clarificationsPage,
+            "/course/{$course->alias}/assignment/{$assignmentAlias}",
+            adjacent: 5,
+            params: ['page_size' => strval($clarificationsPageSize)],
+        );
+
+        // This is necessary to stay at the same 'clarifications' URL fragment
+        foreach ($clarificationsPagerItems as &$item) {
+            if (isset($item['url'])) {
+                $item['url'] .= '#clarifications';
+            }
         }
 
         $result = [
@@ -5355,18 +5465,10 @@ class Course extends \OmegaUp\Controllers\Controller {
                 $isAdmin,
                 $identity
             ),
-            'clarifications' => (
-                is_null($identity)
-                ? []
-                : \OmegaUp\DAO\Clarifications::getProblemsetClarifications(
-                    contest: null,
-                    course: $course,
-                    isAdmin: ($isAdmin || $isCurator),
-                    currentIdentity: $identity,
-                    offset: null,
-                    rowcount: 100,
-                )['clarifications']
-            ),
+            'clarifications' => $clarifications['clarifications'],
+            'clarificationsPagerItems' => $clarificationsPagerItems,
+            'clarificationsPage' => $clarificationsPage,
+            'clarificationsPageSize' => $clarificationsPageSize,
             'name' => strval($course->name),
             'description' => strval($course->description),
             'objective' => $course->objective,
@@ -5384,26 +5486,20 @@ class Course extends \OmegaUp\Controllers\Controller {
             ) : null,
             'finish_time' => $course->finish_time,
             'is_admin' => $isAdmin,
+            'is_teaching_assistant' => $isTeachingAssistant,
             'is_curator' => $isCurator,
             'admission_mode' => $course->admission_mode,
             'needs_basic_information' => $course->needs_basic_information,
             'show_scoreboard' => boolval($course->show_scoreboard),
+            'recommended' => boolval($course->recommended),
             'requests_user_information' => $course->requests_user_information,
+            'teaching_assistant_enabled' => boolval(
+                $course->teaching_assistant_enabled
+            ),
             'unlimited_duration' => false,
         ];
 
-        if ($isAdmin) {
-            if (is_null($course->group_id)) {
-                throw new \OmegaUp\Exceptions\NotFoundException(
-                    'courseNotFound'
-                );
-            }
-            $group = \OmegaUp\DAO\Groups::getByPK($course->group_id);
-            if (is_null($group) || is_null($group->group_id)) {
-                throw new \OmegaUp\Exceptions\NotFoundException(
-                    'courseGroupNotFound'
-                );
-            }
+        if ($isAdmin || $isTeachingAssistant) {
             $result['student_count'] =
                 \OmegaUp\DAO\GroupsIdentities::GetMemberCountById(
                     $group->group_id
@@ -5527,7 +5623,7 @@ class Course extends \OmegaUp\Controllers\Controller {
     /**
      * Validates and authenticate token for operations when user can be logged
      * in or not. This is the only private function that receives Request as a
-     * parameter because it needs authenticate it wheter there is no token.
+     * parameter because it needs authenticate it whether there is no token.
      *
      * @throws \OmegaUp\Exceptions\NotFoundException
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
@@ -5593,7 +5689,7 @@ class Course extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        // hasToken is true, it means we do not autenticate request user
+        // hasToken is true, it means we do not authenticate request user
         return [
             'courseAdmin' => $courseAdmin,
             'hasToken' => true,
@@ -5763,7 +5859,6 @@ class Course extends \OmegaUp\Controllers\Controller {
 
             if (
                 is_null($identity)
-                || is_null($identity->user_id)
                 || is_null($identity->identity_id)
             ) {
                 $nominationStatus = [
@@ -5821,7 +5916,7 @@ class Course extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param string $assignment_alias
      * @omegaup-request-param string $course_alias
      * @omegaup-request-param 'EXECUTION_COMPILATION_ERROR'|'EXECUTION_FINISHED'|'EXECUTION_INTERRUPTED'|'EXECUTION_JUDGE_ERROR'|'EXECUTION_RUNTIME_ERROR'|'EXECUTION_RUNTIME_FUNCTION_ERROR'|'EXECUTION_VALIDATOR_ERROR'|null $execution
-     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language
+     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'rk'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language
      * @omegaup-request-param int|null $offset
      * @omegaup-request-param 'OUTPUT_CORRECT'|'OUTPUT_EXCEEDED'|'OUTPUT_INCORRECT'|'OUTPUT_INTERRUPTED'|null $output
      * @omegaup-request-param null|string $problem_alias
@@ -5868,7 +5963,9 @@ class Course extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        $languages = array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES);
+        $languages = array_keys(
+            \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES()
+        );
         // Get our runs
         return self::getAllRuns(
             $assignment->problemset_id,
@@ -6007,6 +6104,7 @@ class Course extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param string $languages
      * @omegaup-request-param null|string $name
      * @omegaup-request-param bool|null $needs_basic_information
+     * @omegaup-request-param bool|null $recommended
      * @omegaup-request-param 'no'|'optional'|'required'|null $requests_user_information
      * @omegaup-request-param int $school_id
      * @omegaup-request-param bool|null $show_scoreboard
@@ -6057,6 +6155,9 @@ class Course extends \OmegaUp\Controllers\Controller {
                 'transform' => fn (string $value): bool => boolval($value),
             ],
             'level',
+            'recommended' => [
+                'transform' => fn (string $value): bool => boolval($value),
+            ],
             'requests_user_information',
             'admission_mode',
         ];
@@ -6117,16 +6218,59 @@ class Course extends \OmegaUp\Controllers\Controller {
                     $r->user
                 );
             }
-        } catch (\Exception $e) {
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Throwable $e) {
             // Operation failed in the data layer, rollback transaction
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
         }
-        // TODO: Expire cache
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
 
         self::$log->info("Course updated (alias): {$courseAlias}");
         return [
             'status' => 'ok',
+        ];
+    }
+
+    /**
+     * Toggles the AI Teaching Assistant feature for a course
+     *
+     * @return array{status: string, teaching_assistant_enabled: bool}
+     *
+     * @omegaup-request-param string $course_alias
+     */
+    public static function apiToggleTeachingAssistant(\OmegaUp\Request $r): array {
+        \OmegaUp\Controllers\Controller::ensureNotInLockdown();
+
+        $r->ensureMainUserIdentity();
+        $courseAlias = $r->ensureString(
+            'course_alias',
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+
+        $course = self::ensureIsCourseAdmin($courseAlias, $r->identity);
+
+        $course->teaching_assistant_enabled = !$course->teaching_assistant_enabled;
+
+        try {
+            \OmegaUp\DAO\Courses::update($course);
+        } catch (\Exception $e) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'unableToUpdateTAEnabledField',
+            );
+        }
+
+        self::$log->info(
+            "Course AI TA toggled (alias): {$courseAlias}, enabled: " . ($course->teaching_assistant_enabled ? 'true' : 'false')
+        );
+
+        return [
+            'status' => 'ok',
+            'teaching_assistant_enabled' => $course->teaching_assistant_enabled,
         ];
     }
 
@@ -6142,10 +6286,10 @@ class Course extends \OmegaUp\Controllers\Controller {
     public static function apiClarifications(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
 
-        $offset = $r->ensureOptionalInt('offset');
-        $rowcount = $r->ensureOptionalInt('rowcount') ?? 1000;
-        if ($offset < 0) {
-            $offset = 0;
+        $page = $r->ensureOptionalInt('offset') ?? 1;
+        $pageSize = $r->ensureOptionalInt('rowcount') ?? 1000;
+        if ($page < 1) {
+            $page = 1;
         }
 
         $course = self::validateCourseExists(
@@ -6154,28 +6298,31 @@ class Course extends \OmegaUp\Controllers\Controller {
                 fn (string $alias) => \OmegaUp\Validators::alias($alias)
             )
         );
+        $group = self::resolveGroup($course);
 
         if (
             !\OmegaUp\Authorization::canViewCourse(
                 $r->identity,
                 $course,
-                self::resolveGroup($course)
+                $group
             )
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
+        $isAdmin = \OmegaUp\Authorization::isCourseAdmin($r->identity, $course);
+        $isTeachingAssistant = self::isTeachingAssistant(
+            $course,
+            $r->identity
+        );
 
         return [
             'clarifications' => \OmegaUp\DAO\Clarifications::getProblemsetClarifications(
                 contest: null,
                 course: $course,
-                isAdmin: \OmegaUp\Authorization::isCourseAdmin(
-                    $r->identity,
-                    $course
-                ),
+                isAdmin: $isAdmin || $isTeachingAssistant,
                 currentIdentity: $r->identity,
-                offset: $offset,
-                rowcount: $rowcount
+                page: $page,
+                pageSize: $pageSize
             )['clarifications'],
         ];
     }
@@ -6201,12 +6348,17 @@ class Course extends \OmegaUp\Controllers\Controller {
                 fn (string $alias) => \OmegaUp\Validators::alias($alias)
             )
         );
-
+        $group = self::resolveGroup($course);
+        $isAdmin = \OmegaUp\Authorization::isCourseAdmin($r->identity, $course);
+        $isTeachingAssistant = self::isTeachingAssistant(
+            $course,
+            $r->identity
+        );
         if (
             !\OmegaUp\Authorization::canViewCourse(
                 $r->identity,
                 $course,
-                self::resolveGroup($course)
+                $group
             )
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
@@ -6215,13 +6367,10 @@ class Course extends \OmegaUp\Controllers\Controller {
         $list = \OmegaUp\DAO\Clarifications::getProblemsetClarifications(
             contest: null,
             course: $course,
-            isAdmin: \OmegaUp\Authorization::isCourseAdmin(
-                $r->identity,
-                $course
-            ),
+            isAdmin: $isAdmin || $isTeachingAssistant,
             currentIdentity: $r->identity,
-            offset: $page,
-            rowcount: $pageSize
+            page: $page,
+            pageSize: $pageSize
         );
 
         return [
@@ -6235,10 +6384,12 @@ class Course extends \OmegaUp\Controllers\Controller {
                         $list['totalRows'],
                         $pageSize,
                         $page,
-                        "/course/{$course->alias}/clarifications/",
+                        "/course/{$course->alias}/clarification/",
                         adjacent: 2,
                         params: [],
                     ),
+                    'is_admin' => $isAdmin,
+                    'is_teaching_assistant' => $isTeachingAssistant,
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleCourseClarifications'

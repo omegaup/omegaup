@@ -21,15 +21,20 @@
             <th scope="col" class="align-middle text-nowrap">
               <span>{{ T.wordsTitle }}</span>
               <span
+                v-if="showProblemTags"
                 class="badge custom-badge custom-badge-quality mr-1 ml-1 p-2"
                 >{{ T.tagSourceLevel }}</span
               >
-              <span class="badge custom-badge custom-badge-owner mr-1 p-2">{{
-                T.tagSourceOwner
-              }}</span>
-              <span class="badge custom-badge custom-badge-voted p-2">{{
-                T.tagSourceVoted
-              }}</span>
+              <span
+                v-if="showProblemTags"
+                class="badge custom-badge custom-badge-owner mr-1 p-2"
+                >{{ T.tagSourceOwner }}</span
+              >
+              <span
+                v-if="showProblemTags"
+                class="badge custom-badge custom-badge-voted p-2"
+                >{{ T.tagSourceVoted }}</span
+              >
               <omegaup-common-sort-controls
                 column="title"
                 :column-type="omegaup.ColumnType.String"
@@ -99,13 +104,9 @@
             </th>
             <th scope="col" class="align-middle text-nowrap">
               <span>
-                <a
-                  data-toggle="tooltip"
-                  href="https://blog.omegaup.com/el-nuevo-ranking-de-omegaup/"
-                  rel="tooltip"
-                  :title="T.wordsPointsForRank"
-                  :data-original-title="T.wordsPointsForRankTooltip"
-                  ><img src="/media/question.png"
+                {{ T.wordsPointsForRank }}
+                <a v-tooltip="T.wordsPointsForRankTooltip"
+                  ><img src="/media/question.png" :alt="T.wordsPointsForRank"
                 /></a>
                 <omegaup-common-sort-controls
                   column="points"
@@ -205,7 +206,12 @@
               }}/{{ problem.submissions }})
             </td>
             <td v-if="loggedIn" class="text-right align-middle">
-              {{ problem.score.toFixed(2) }}
+              <span
+                :title="getProblemStatusTitle(problem)"
+                :class="['badge', getProblemStatusClass(problem)]"
+              >
+                {{ problem.score.toFixed(2) }}
+              </span>
             </td>
             <td class="text-right align-middle">
               {{ problem.points.toFixed(2) }}
@@ -259,6 +265,7 @@ export default class BaseList extends Vue {
   @Prop() problems!: omegaup.Problem[];
   @Prop() loggedIn!: boolean;
   @Prop() selectedTags!: string[];
+  @Prop({ default: () => [] }) excludedTags!: string[];
   @Prop() pagerItems!: types.PageItem[];
   @Prop() wizardTags!: omegaup.Tag[];
   @Prop() language!: string;
@@ -272,11 +279,43 @@ export default class BaseList extends Vue {
   @Prop() sortOrder!: string;
   @Prop() columnName!: string;
   @Prop() path!: string;
+  @Prop({ default: true }) showProblemTags!: boolean;
+  @Prop({ default: () => [] }) solvedProblemAliases!: string[];
+  @Prop({ default: () => [] }) attemptedProblemAliases!: string[];
 
   T = T;
   ui = ui;
   omegaup = omegaup;
   showFinderWizard = false;
+
+  get solvedProblemAliasesSet(): Set<string> {
+    return new Set(this.solvedProblemAliases);
+  }
+
+  get attemptedProblemAliasesSet(): Set<string> {
+    return new Set(this.attemptedProblemAliases);
+  }
+
+  getProblemStatusTitle(problem: omegaup.Problem): string {
+    if (this.solvedProblemAliasesSet.has(problem.alias)) {
+      return T.problemStatusSolved;
+    }
+    if (this.attemptedProblemAliasesSet.has(problem.alias)) {
+      return T.problemStatusAttempted;
+    }
+    return T.problemStatusUnattempted;
+  }
+
+  getProblemStatusClass(problem: omegaup.Problem): string {
+    if (this.solvedProblemAliasesSet.has(problem.alias)) {
+      return 'badge-success';
+    }
+    if (this.attemptedProblemAliasesSet.has(problem.alias)) {
+      return 'badge-warning';
+    }
+    return 'badge-secondary';
+  }
+
   QUALITY_TAGS = [
     T.qualityFormQualityVeryBad,
     T.qualityFormQualityBad,
@@ -293,10 +332,14 @@ export default class BaseList extends Vue {
   ];
 
   hrefForProblemTag(selectedTags: string[], problemTag: string): string {
-    if (!selectedTags) return `${this.path}?tag[]=${problemTag}`;
-    let tags = selectedTags.slice();
+    const tags = selectedTags ? selectedTags.slice() : [];
     if (!tags.includes(problemTag)) tags.push(problemTag);
-    return `${this.path}?tag[]=${tags.join('&tag[]=')}`;
+    const queryParameters: { [key: string]: string[] } = { tag: tags };
+    const excludedTags = this.excludedTags.filter((tag) => tag !== problemTag);
+    if (excludedTags.length > 0) {
+      queryParameters.excluded_tag = excludedTags;
+    }
+    return `${this.path}?${ui.buildURLQuery(queryParameters)}`;
   }
 }
 </script>
@@ -318,9 +361,6 @@ table {
   border-spacing: 0;
 }
 
-.table-responsive {
-  max-height: 80vh;
-}
 thead tr th {
   border: none;
 }

@@ -71,47 +71,28 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
         int $rowcount = 100
     ) {
         $sql = "SELECT
-                    sq.name,
-                    sq.username,
-                    SUM(sq.relevance) AS relevance
-                FROM (
-                    SELECT
-                        i.name,
-                        i.username,
-                        IFNULL(MATCH(name, username) AGAINST (? IN BOOLEAN MODE), 0) AS relevance
-                    FROM
-                        Identities i
-                    WHERE
-                        MATCH(name, username) AGAINST (? IN BOOLEAN MODE)
-                    UNION DISTINCT
-                    SELECT DISTINCT
-                        i.name,
-                        i.username,
-                        0 AS relevance
-                    FROM
-                        Identities i
-                    WHERE
-                        (
-                            i.username LIKE CONCAT('%', ?, '%') OR
-                            i.name LIKE CONCAT('%', ?, '%')
-                        ) AND
-                        i.username NOT REGEXP 'teams:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+'
-                ) AS sq
-            GROUP BY
-                username, name
+                    i.name,
+                    i.username,
+                    IFNULL(MATCH(name, username) AGAINST (? IN BOOLEAN MODE), 0) AS relevance
+                FROM
+                    Identities i
+                WHERE
+                    MATCH(name, username) AGAINST (? IN BOOLEAN MODE) AND
+                    i.username NOT REGEXP 'teams:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+'
             ORDER BY
                 relevance DESC
             LIMIT
                 ?;";
+        $escapedUsernameOrName = \OmegaUp\DAO\DAO::escapeBooleanModeQuery(
+            $usernameOrName
+        );
         $args = [
-            $usernameOrName,
-            $usernameOrName,
-            $usernameOrName,
-            $usernameOrName,
+            $escapedUsernameOrName,
+            $escapedUsernameOrName,
             $rowcount,
         ];
 
-        /** @var list<array{name: null|string, relevance: float|null, username: string}> $rs */
+        /** @var list<array{name: null|string, relevance: float, username: string}> $rs */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $args);
         $result = [];
         foreach ($rs as $user) {
@@ -229,14 +210,15 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
     }
 
     /**
-     * @return array{birth_date: \OmegaUp\Timestamp|null, last_login: \OmegaUp\Timestamp|null, username: string, verified: bool, within_last_day: bool}|null
+     * @return array{birth_date: \OmegaUp\Timestamp|null, email: null|string, last_login: \OmegaUp\Timestamp|null, username: string, verified: bool, within_last_day: bool}|null
      */
-    public static function getExtraInformation(string $email): ?array {
+    public static function getExtraInformation(string $usernameOrEmail): ?array {
         $sql = 'SELECT
                   u.reset_sent_at,
                   u.verified,
                   u.birth_date,
                   IFNULL(i.username, "") AS `username`,
+                  IFNULL(e.email, "") AS `email`,
                   (
                     SELECT
                       MAX(ill.time)
@@ -256,13 +238,16 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
                 ON
                   e.user_id = u.user_id
                 WHERE
-                  e.email = ?
+                  (i.username = ? OR e.email = ?)
                 ORDER BY
                   u.user_id DESC
                 LIMIT
                   0, 1';
-        /** @var array{birth_date: null|string, last_login: \OmegaUp\Timestamp|null, reset_sent_at: \OmegaUp\Timestamp|null, username: string, verified: bool}|null */
-        $rs = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, [$email]);
+        /** @var array{birth_date: null|string, email: string, last_login: \OmegaUp\Timestamp|null, reset_sent_at: \OmegaUp\Timestamp|null, username: string, verified: bool}|null */
+        $rs = \OmegaUp\MySQLConnection::getInstance()->GetRow(
+            $sql,
+            [$usernameOrEmail, $usernameOrEmail]
+        );
         if (empty($rs)) {
             return null;
         }
@@ -275,6 +260,7 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
             ),
             'verified' => $rs['verified'] == 1,
             'username' => $rs['username'],
+            'email' => $rs['email'],
             'birth_date' => \OmegaUp\DAO\DAO::fromMySQLTimestamp(
                 $rs['birth_date']
             ),
@@ -529,6 +515,8 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
         int $startTimestamp,
         int $endTimestamp
     ): array {
+        $start = \OmegaUp\DAO\DAO::toMySQLTimestamp($startTimestamp);
+        $end   = \OmegaUp\DAO\DAO::toMySQLTimestamp($endTimestamp);
         $sql = '
             SELECT
                 "total" AS gender,
@@ -536,7 +524,7 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
             FROM
                 Identity_Login_Log ill
             WHERE
-                ill.time BETWEEN FROM_UNIXTIME(?) AND FROM_UNIXTIME(?)
+                ill.time BETWEEN ? AND ?
             UNION
             SELECT
                 IFNULL(i.gender, "unknown") AS gender,
@@ -546,14 +534,14 @@ class Identities extends \OmegaUp\DAO\Base\Identities {
             INNER JOIN
                 Identities i ON i.identity_id = ill.identity_id
             WHERE
-                ill.time BETWEEN FROM_UNIXTIME(?) AND FROM_UNIXTIME(?)
+                ill.time BETWEEN ? AND ?
             GROUP BY
                 gender;
             ';
         /** @var array{gender: string, users: int}[] */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
-            [$startTimestamp, $endTimestamp, $startTimestamp, $endTimestamp]
+            [$start, $end, $start, $end]
         );
     }
 

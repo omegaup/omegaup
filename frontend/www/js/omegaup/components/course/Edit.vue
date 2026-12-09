@@ -2,7 +2,7 @@
   <div class="course-edit">
     <div class="page-header">
       <h1>
-        {{ T.wordsEditCourse }}
+        {{ readOnly ? T.omegaupTitleCourseDetails : T.wordsEditCourse }}
         <span
           data-course-name
           :class="{ 'text-secondary': data.course.archived }"
@@ -16,14 +16,14 @@
         </small>
       </h1>
     </div>
-    <ul class="nav nav-pills mt-4">
+    <ul v-if="!readOnly" class="nav nav-pills mt-4">
       <li class="nav-item" role="presentation">
         <a
           href="#course"
           class="nav-link"
           data-tab-course
           :class="{ active: showTab === 'course' }"
-          @click="showTab = 'course'"
+          @click.prevent="switchTab('course')"
           >{{ T.courseEdit }}</a
         >
       </li>
@@ -33,17 +33,17 @@
           class="nav-link"
           data-tab-content
           :class="{ active: showTab === 'content' }"
-          @click="onSelectAssignmentTab"
+          @click.prevent="switchTab('content')"
           >{{ T.wordsContent }}</a
         >
       </li>
-      <li class="nav-item" role="presentation">
+      <li class="nav-item" role="presentation" data-course-edit-admission-mode>
         <a
           href="#admission-mode"
           class="nav-link"
           data-tab-admission-mode
           :class="{ active: showTab === 'admission-mode' }"
-          @click="showTab = 'admission-mode'"
+          @click.prevent="switchTab('admission-mode')"
           >{{ T.contestNewFormAdmissionMode }}</a
         >
       </li>
@@ -53,7 +53,7 @@
           class="nav-link"
           data-tab-students
           :class="{ active: showTab === 'students' }"
-          @click="showTab = 'students'"
+          @click.prevent="switchTab('students')"
           >{{ T.courseEditStudents }}</a
         >
       </li>
@@ -63,7 +63,7 @@
           class="nav-link"
           data-tab-admins
           :class="{ active: showTab === 'admins' }"
-          @click="showTab = 'admins'"
+          @click.prevent="switchTab('admins')"
           >{{ T.courseEditAdmins }}</a
         >
       </li>
@@ -73,7 +73,7 @@
           class="nav-link"
           data-tab-clone
           :class="{ active: showTab === 'clone' }"
-          @click="showTab = 'clone'"
+          @click.prevent="switchTab('clone')"
           >{{ T.courseEditClone }}</a
         >
       </li>
@@ -83,7 +83,7 @@
           class="nav-link"
           data-tab-archive
           :class="{ active: showTab === 'archive' }"
-          @click="showTab = 'archive'"
+          @click.prevent="switchTab('archive')"
           >{{ T.courseEditArchive }}</a
         >
       </li>
@@ -96,11 +96,15 @@
           :course="data.course"
           :all-languages="data.allLanguages"
           :search-result-schools="searchResultSchools"
+          :read-only="readOnly"
+          :invalid-parameter-name="invalidParameterName"
           @emit-cancel="onCancel"
           @submit="(request) => $emit('submit-edit-course', request)"
           @update-search-result-schools="
             (query) => $emit('update-search-result-schools', query)
           "
+          @invalid-languages="$emit('invalid-languages')"
+          @clear-language-error="$emit('clear-language-error')"
         ></omegaup-course-form>
       </div>
 
@@ -170,21 +174,23 @@
             >
               {{ T.wordsCancel }}
             </button></template
-          ></omegaup-course-assignment-details
-        >
+          >
+        </omegaup-course-assignment-details>
       </div>
 
       <div
         v-if="showTab === 'admission-mode'"
+        data-admission-mode-tab
         class="tab-pane active"
         role="tabpanel"
       >
         <omegaup-course-admision-mode
-          :initial-admission-mode="data.course.admission_mode"
+          :admission-mode="data.course.admission_mode"
           :should-show-public-option="data.course.is_curator"
           :course-alias="data.course.alias"
-          @emit-update-admission-mode="
-            (admisionMode) => $emit('update-admission-mode', admisionMode)
+          :show-in-public-courses-list="data.course.recommended"
+          @update-admission-mode="
+            (request) => $emit('update-admission-mode', request)
           "
         ></omegaup-course-admision-mode>
       </div>
@@ -318,7 +324,7 @@ import { Vue, Component, Prop, Watch, Ref } from 'vue-property-decorator';
 import course_Form from './Form.vue';
 import course_AssignmentList from './AssignmentList.vue';
 import common_Archive from '../common/Archive.vue';
-import course_AssignmentDetails from './AssignmentDetails.vue';
+import CourseAssignmentDetails from './AssignmentDetails.vue';
 import course_AdmissionMode from './AdmissionMode.vue';
 import course_AddStudents from './AddStudents.vue';
 import common_Admins from '../common/Admins.vue';
@@ -345,6 +351,7 @@ const availableTabs = [
   'students',
   'admins',
   'clone',
+  'archive',
 ];
 const emptyAssignment: types.CourseAssignment = {
   problemset_id: 0,
@@ -368,7 +375,7 @@ const emptyAssignment: types.CourseAssignment = {
     'omegaup-course-form': course_Form,
     'omegaup-common-archive': common_Archive,
     'omegaup-course-assignment-list': course_AssignmentList,
-    'omegaup-course-assignment-details': course_AssignmentDetails,
+    'omegaup-course-assignment-details': CourseAssignmentDetails,
     'omegaup-course-admision-mode': course_AdmissionMode,
     'omegaup-course-add-students': course_AddStudents,
     'omegaup-common-admins': common_Admins,
@@ -380,7 +387,8 @@ const emptyAssignment: types.CourseAssignment = {
   },
 })
 export default class CourseEdit extends Vue {
-  @Ref('assignment-details') readonly assignmentDetails!: Vue;
+  @Ref('assignment-details')
+  readonly assignmentDetails!: CourseAssignmentDetails;
   @Prop() data!: types.CourseEditPayload;
   @Prop() invalidParameterName!: string;
   @Prop() initialTab!: string;
@@ -390,6 +398,7 @@ export default class CourseEdit extends Vue {
   @Prop() searchResultTeachingAssistants!: types.ListItem[];
   @Prop() searchResultGroupsTeachingAssistants!: types.ListItem[];
   @Prop() searchResultSchools!: types.SchoolListItem[];
+  @Prop() readOnly!: boolean;
 
   T = T;
   showTab = this.initialTab;
@@ -448,6 +457,21 @@ export default class CourseEdit extends Vue {
   onSelectAssignmentTab(): void {
     this.showTab = 'content';
     this.onResetAssignmentForm();
+  }
+
+  switchTab(tab: string): void {
+    if (
+      this.showTab === 'content' &&
+      this.assignmentDetails?.hasUnsavedChanges &&
+      !window.confirm(T.courseUnsavedChangesWarning)
+    ) {
+      return;
+    }
+    if (tab === 'content') {
+      this.onSelectAssignmentTab();
+      return;
+    }
+    this.showTab = tab;
   }
 
   onArchiveCourse(archive: boolean): void {
