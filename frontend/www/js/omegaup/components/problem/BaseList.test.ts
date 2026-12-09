@@ -130,13 +130,15 @@ describe('BaseList.vue', () => {
             class: 'active',
             label: '1',
             page: 1,
-            url: '/problem/collection/problemLevelBasic/?page=1&order_by=problem_id',
+            url:
+              '/problem/collection/problemLevelBasic/?page=1&order_by=problem_id',
           },
           {
             class: '',
             label: '2',
             page: 2,
-            url: '/problem/collection/problemLevelBasic/?page=2&order_by=problem_id',
+            url:
+              '/problem/collection/problemLevelBasic/?page=2&order_by=problem_id',
           },
         ],
         path: '/problem/collection/problemLevelBasic/',
@@ -151,4 +153,3 @@ describe('BaseList.vue', () => {
     expect(next?.url).toContain('page=2');
   });
 });
-
