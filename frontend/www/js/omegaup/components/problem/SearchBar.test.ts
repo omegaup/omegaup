@@ -83,10 +83,13 @@ describe('SearchBar.vue', () => {
 
       expect(removeTagLink.exists()).toBe(true);
 
-      const params = new URL(
-        removeTagLink.attributes('href'),
-        window.location.origin,
-      ).searchParams;
+      const href = removeTagLink.attributes('href');
+
+      if (href === undefined) {
+        throw new Error('Expected selected tag removal link to have an href');
+      }
+
+      const params = new URL(href, window.location.origin).searchParams;
 
       expect(params.get('some_tags')).toBe('true');
       expect(params.get('difficulty_range')).toBe('0,4');
