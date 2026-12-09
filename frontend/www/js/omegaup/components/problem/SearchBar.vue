@@ -1,74 +1,114 @@
 <template>
-  <div
-    class="card-header d-flex justify-content-between align-items-center container-lg"
-  >
-    <form
-      action="/problem/"
-      method="GET"
-      class="form-inline d-flex justify-content-start align-items-center flex-wrap form-mobile w-100"
-    >
-      <div class="form-group mr-2">
-        <omegaup-common-typeahead
-          data-problem-keyword-search
-          :only-existing-tags="false"
-          :max-results="10"
-          :existing-options="searchResultProblems"
-          :options="searchResultProblems"
-          :value.sync="currentKeyword"
-          :placeholder="T.wordsKeywordSearch"
-          @update-existing-options="
-            (query) => $emit('update-search-result-problems', query)
-          "
-        ></omegaup-common-typeahead>
-        <input type="hidden" name="query" :value="currentKeywordValue" />
-      </div>
-      <div class="form-group mr-2">
-        <label>
-          {{ T.wordsFilterByLanguage }}
-          <select
-            v-model="currentLanguage"
-            data-filter-language
-            name="language"
-            class="ml-2 form-control"
-          >
-            <option
-              v-for="language in languages"
-              :key="language"
-              :value="language"
-            >
-              {{ getLanguageText(language) }}
-            </option>
-          </select>
-        </label>
-      </div>
-      <div class="form-group mr-2">
-        <label class="ml-4 large:ml-0">
-          <input
-            v-model="currentOnlyQualitySeal"
-            name="only_quality_seal"
-            class="form-check-input"
-            type="checkbox"
-            :value="true"
-          />
-          {{ T.qualityFormQualityOnly }}
-        </label>
-      </div>
-      <input
-        data-filter-submit-button
-        class="btn btn-primary mr-2 button-mobile"
-        type="submit"
-        :value="T.wordsSearch"
-      />
-      <div v-if="tags.length !== 0" class="selected-tags-row">
-        <div v-for="tag in tags" :key="tag" class="selected-tag mr-1">
-          <input type="hidden" name="tag[]" :value="tag" />
-          <span class="badge badge-secondary m-1 p-2">{{
-            T[tag] ? T[tag] : tag
-          }}</span>
+  <div class="card-header container-lg">
+    <form action="/problem/" method="GET" class="problem-search-form w-100">
+      <!-- Primary filters row -->
+      <div class="problem-search-filters-row">
+        <div class="form-group problem-search-keyword">
+          <omegaup-common-typeahead
+            data-problem-keyword-search
+            :only-existing-tags="false"
+            :max-results="10"
+            :existing-options="searchResultProblems"
+            :options="searchResultProblems"
+            :value.sync="currentKeyword"
+            :placeholder="T.wordsKeywordSearch"
+            @update-existing-options="
+              (query) => $emit('update-search-result-problems', query)
+            "
+          ></omegaup-common-typeahead>
+          <input type="hidden" name="query" :value="currentKeywordValue" />
         </div>
-        <a class="remove-all-tags" href="/problem/">
-          <font-awesome-icon :icon="['fas', 'times']" />
-        </a>
+        <div class="form-group problem-search-filter problem-search-language">
+          <div class="problem-search-language-control">
+            <label for="problem-search-language" class="sr-only">
+              {{ T.wordsLanguage }}
+            </label>
+
+            <font-awesome-icon
+              :icon="['fas', 'globe']"
+              class="problem-search-language-icon text-muted"
+            />
+
+            <select
+              id="problem-search-language"
+              v-model="currentLanguage"
+              data-filter-language
+              name="language"
+              class="form-control"
+            >
+              <option value="" disabled>
+                {{ T.wordsLanguage }}
+              </option>
+
+              <option
+                v-for="language in languages"
+                :key="language"
+                :value="language"
+              >
+                {{ getLanguageText(language) }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group problem-search-filter problem-search-quality">
+          <div class="form-check problem-search-quality-control">
+            <input
+              id="problem-search-quality-only"
+              v-model="currentOnlyQualitySeal"
+              name="only_quality_seal"
+              class="form-check-input"
+              type="checkbox"
+              :value="true"
+            />
+            <label for="problem-search-quality-only" class="form-check-label">
+              {{ T.qualityFormQualityOnly }}
+            </label>
+          </div>
+        </div>
+
+        <button
+          data-filter-submit-button
+          class="btn btn-primary problem-search-submit"
+          type="submit"
+        >
+          <font-awesome-icon :icon="['fas', 'search']" class="mr-2" />
+          {{ T.wordsSearch }}
+        </button>
+      </div>
+
+      <!-- Selected tags row -->
+      <div v-if="tags.length !== 0" class="selected-tags-section">
+        <h6 class="selected-tags-title">
+          {{ T.problemSearchSelectedTags }}
+        </h6>
+
+        <div class="selected-tags-row">
+          <div v-for="tag in tags" :key="tag" class="selected-tag">
+            <input type="hidden" name="tag[]" :value="tag" />
+            <span class="badge badge-primary selected-tag-badge">
+              <span class="selected-tag-name">
+                {{ T[tag] ? T[tag] : tag }}
+              </span>
+
+              <a
+                :href="removeTagUrl(tag)"
+                :aria-label="
+                  T.wordsRemoveFilter + ': ' + (T[tag] ? T[tag] : tag)
+                "
+                :data-remove-tag="tag"
+                class="selected-tag-remove"
+              >
+                <font-awesome-icon :icon="['fas', 'times']" />
+              </a>
+            </span>
+          </div>
+
+          <a class="remove-all-tags btn btn-link p-0" href="/problem/">
+            <font-awesome-icon :icon="['fas', 'trash']" class="mr-2" />
+            {{ T.problemSearchClearAll }}
+          </a>
+        </div>
       </div>
     </form>
   </div>
@@ -82,8 +122,14 @@ import common_Typeahead from '../common/Typeahead.vue';
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import { faTimes } from '@fortawesome/free-solid-svg-icons';
-library.add(faTimes);
+import {
+  faGlobe,
+  faSearch,
+  faTimes,
+  faTrash,
+} from '@fortawesome/free-solid-svg-icons';
+
+library.add(faGlobe, faSearch, faTimes, faTrash);
 
 @Component({
   components: {
@@ -115,6 +161,24 @@ export default class ProblemSearchBar extends Vue {
   get currentKeywordValue(): null | string {
     return this.currentKeyword?.value ?? null;
   }
+
+  removeTagUrl(tag: string): string {
+    const params = new URLSearchParams(window.location.search);
+
+    const remainingTags = params
+      .getAll('tag[]')
+      .filter((selectedTag) => selectedTag !== tag);
+
+    params.delete('tag[]');
+
+    remainingTags.forEach((selectedTag) => {
+      params.append('tag[]', selectedTag);
+    });
+
+    const query = params.toString();
+
+    return query ? `/problem/?${query}` : '/problem/';
+  }
 }
 </script>
 
@@ -124,36 +188,177 @@ export default class ProblemSearchBar extends Vue {
     font-weight: bold;
   }
 }
-.selected-tags-row {
+
+.problem-search-form {
+  width: 100%;
+}
+
+.problem-search-filters-row {
   display: flex;
-  flex: 0 0 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  gap: 1rem;
+  width: 100%;
+}
+
+.problem-search-keyword {
+  flex: 2.2 1 0;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.problem-search-keyword .omegaup-typeahead {
   width: 100%;
   min-width: 0;
-  margin-top: 0.5rem;
 }
+
+.problem-search-filter {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.problem-search-language {
+  flex: 1.2 1 0;
+  min-width: 12rem;
+}
+
+.problem-search-quality {
+  flex: 1 1 0;
+  min-width: 11rem;
+}
+
+.problem-search-language-control {
+  position: relative;
+}
+
+.problem-search-language-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  z-index: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.problem-search-language .form-control {
+  width: 100%;
+  max-width: none;
+  padding-left: 2.25rem;
+}
+
+.problem-search-quality-control {
+  display: flex;
+  align-items: center;
+  min-height: calc(1.5em + 0.75rem + 2px);
+  padding-left: 0;
+}
+
+.problem-search-quality-control .form-check-input {
+  position: static;
+  margin: 0 0.5rem 0 0;
+}
+
+.problem-search-quality-control .form-check-label {
+  margin: 0;
+}
+
+.problem-search-submit {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.selected-tags-section {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--header-problem-card-color);
+}
+
+.selected-tags-title {
+  margin-bottom: 0.75rem;
+  font-weight: bold;
+}
+
+.selected-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
 .selected-tag {
   max-width: 100%;
   min-width: 0;
 }
-.selected-tag .badge {
+
+.selected-tag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.35rem;
+  font-size: 0.9rem;
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.selected-tag-name {
+  overflow-wrap: anywhere;
+}
+
+.selected-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-size: 0.85rem;
+}
+
+.selected-tag-remove:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.remove-all-tags {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 .card-header {
   border: 1px solid var(--header-problem-card-color);
   border-bottom: none;
   background-color: var(--header-problem-card-color-no-opacity);
 }
 
-@media (max-width: 576px) {
-  .button-mobile {
-    margin-left: 1rem;
+@media (max-width: 991.98px) {
+  .problem-search-filters-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
   }
-  .form-control {
-    margin-left: 0 !important;
+
+  .problem-search-keyword,
+  .problem-search-language,
+  .problem-search-quality {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .problem-search-submit {
+    width: 100%;
+  }
+}
+
+@media (max-width: 576px) {
+  .selected-tags-row {
+    align-items: flex-start;
+  }
+
+  .remove-all-tags {
+    margin-left: 0;
   }
 }
 </style>
