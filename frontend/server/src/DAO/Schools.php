@@ -281,4 +281,62 @@ class Schools extends \OmegaUp\DAO\Base\Schools {
             [$startTimestamp, $endTimestamp]
         );
     }
+
+    /**
+     * Searches schools by ID or name for administrative review.
+     *
+     * @return list<array{school_id: int, name: string, country_id: null|string, state_id: null|string, country_name: null|string, state_name: null|string}>
+     */
+    public static function searchForAdminReview(
+        string $query,
+        int $offset,
+        int $limit
+    ): array {
+        $query = trim($query);
+        if ($query === '') {
+            return [];
+        }
+
+        $numericQuery = ltrim($query, '0');
+        $schoolId = ctype_digit($query) && $numericQuery !== '' &&
+            floatval($numericQuery) <= 2147483647
+            ? intval($numericQuery)
+            : null;
+        // An explicit escape character keeps backslashes in names literal.
+        $escapedQuery = str_replace(
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
+            $query
+        );
+
+        $sql = '
+        SELECT
+            s.school_id,
+            s.name,
+            s.country_id,
+            s.state_id,
+            c.name AS country_name,
+            st.name AS state_name
+        FROM
+            Schools s
+        LEFT JOIN
+            Countries c ON c.country_id = s.country_id
+        LEFT JOIN
+            States st ON st.country_id = s.country_id
+                AND st.state_id = s.state_id
+        WHERE
+            s.school_id = ?
+            OR s.name LIKE CONCAT(\'%\', ?, \'%\') ESCAPE \'!\'
+        ORDER BY
+            CASE WHEN s.school_id = ? THEN 0 ELSE 1 END,
+            s.name,
+            s.school_id
+        LIMIT ?, ?';
+
+        /** @var list<array{school_id: int, name: string, country_id: null|string, state_id: null|string, country_name: null|string, state_name: null|string}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [$schoolId, $escapedQuery, $schoolId, $offset, $limit]
+        );
+    }
 }
