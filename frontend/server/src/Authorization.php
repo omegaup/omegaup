@@ -227,9 +227,9 @@ class Authorization {
                 )));
     }
 
-    public static function isUnderThirteenUser(\OmegaUp\DAO\VO\Users $user): bool {
+    public static function isUnderThirteenUser(?\OmegaUp\DAO\VO\Users $user): bool {
         // This is mostly for users who hasn't give us their birth day
-        if (is_null($user->birth_date)) {
+        if (is_null($user) || is_null($user->birth_date)) {
             return false;
         }
         // User's age is U13? $user->birth_date - current date then return true, otherwise return false
@@ -646,6 +646,89 @@ class Authorization {
         self::$_groupIdentityCreator = null;
         self::$_certificateGeneratorGroup = null;
         self::$_teachingAssistantGroup = null;
+    }
+
+    /**
+     * Checks if user can access contests: If the contest is private then the
+     * user must be added to the contest (an entry ProblemsetIdentities must
+     * exists) OR the user should be a Contest Admin.
+     *
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     */
+    public static function canAccessContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (is_null($contest->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
+        }
+
+        $canAccess = true;
+
+        if ($contest->admission_mode === 'private') {
+            $canAccess = self::canAccessPrivateContest($contest, $identity);
+        } elseif ($contest->admission_mode === 'registration') {
+            $canAccess = self::canAccessRegistrationContest(
+                $contest,
+                $identity
+            );
+        }
+
+        return $canAccess;
+    }
+
+    /**
+     * Check if identity can access a private contest
+     */
+    private static function canAccessPrivateContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (is_null($contest->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
+        }
+        $problemsetId = intval($contest->problemset_id);
+
+        if (
+            \OmegaUp\DAO\ProblemsetIdentities::existsByPK(
+                $identity->identity_id,
+                $problemsetId
+            )
+        ) {
+            return true;
+        }
+
+        if (
+            \OmegaUp\Authorization::canSubmitToProblemset(
+                $identity,
+                \OmegaUp\DAO\Problemsets::getByPK(
+                    $problemsetId
+                )
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if identity can access a registration-mode contest
+     */
+    private static function canAccessRegistrationContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (\OmegaUp\Authorization::isContestAdmin($identity, $contest)) {
+            return true;
+        }
+
+        $req = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
+            $identity->identity_id,
+            $contest->problemset_id
+        );
+
+        return !is_null($req) && $req->accepted;
     }
 
     public static function canSubmitToProblemset(
