@@ -63,7 +63,7 @@ describe('FeedbackCodeView.vue', () => {
       text: 'already saved',
       status: FeedbackStatus.Saved,
     });
-    const wrapper = mount(arena_FeedbackCodeView, {
+    const wrapper = mount(arena_FeedbackCodeView as ComponentOptions<Vue>, {
       propsData: {
         language: 'java',
         value: source,
@@ -108,7 +108,7 @@ describe('FeedbackCodeView.vue', () => {
   });
 
   it('Should allow submitting a summary without line comments', async () => {
-    const wrapper = mount(arena_FeedbackCodeView, {
+    const wrapper = mount(arena_FeedbackCodeView as ComponentOptions<Vue>, {
       propsData: {
         language: 'java',
         readonly: false,
