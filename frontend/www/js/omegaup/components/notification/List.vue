@@ -15,40 +15,37 @@
         >{{ notifications.length }}</span
       ></a
     >
-    <div class="dropdown-menu dropdown-menu-right notification-dropdown">
-      <!--
-        Trick to avoid closing on click
-        The form element makes click events work inside dropdown on items that are not nav-link.
-        TODO: Try another way to allow this behaviour.
-      -->
-      <form>
-        <div v-if="notifications.length === 0" class="text-center">
-          {{ T.notificationsNoNewNotifications }}
-        </div>
-        <a
-          v-else
-          class="dropdown-item"
-          href="#"
-          @click="$emit('read', notifications, null)"
-        >
-          {{ T.notificationsMarkAllAsRead }} ✔️
-        </a>
-        <transition-group name="list"
-          ><omegaup-notification
-            v-for="notification in notifications"
-            :key="notification.notification_id"
-            :notification="notification"
-            @remove="readSingleNotification"
-          ></omegaup-notification
-        ></transition-group>
-      </form>
+    <div
+      class="dropdown-menu dropdown-menu-right notification-dropdown position-absolute mt-2"
+    >
+      <div v-if="notifications.length === 0" class="text-center">
+        {{ T.notificationsNoNewNotifications }}
+      </div>
+      <a
+        v-else
+        class="dropdown-item"
+        href="#"
+        @click="$emit('read', notifications, null)"
+      >
+        {{ T.notificationsMarkAllAsRead }} ✔️
+      </a>
+      <transition-group name="list"
+        ><omegaup-notification
+          v-for="notification in notifications"
+          :key="notification.notification_id"
+          data-notification-list
+          :notification="notification"
+          @remove="readSingleNotification"
+        ></omegaup-notification
+      ></transition-group>
     </div>
   </li>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
-import { types } from '../../api_types';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
+import type { types } from '../../api_types';
 import T from '../../lang';
 import Notification from './Notification.vue';
 
@@ -57,23 +54,35 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { faBell } from '@fortawesome/free-solid-svg-icons';
 library.add(faBell);
 
-@Component({
+export default defineComponent({
+  name: 'NotificationList',
   components: {
     FontAwesomeIcon,
     'omegaup-notification': Notification,
   },
-})
-export default class NotificationList extends Vue {
-  @Prop() notifications!: types.Notification[];
-  T = T;
-
-  readSingleNotification(notification: types.Notification, url?: string): void {
-    this.$emit('read', [notification], url);
-  }
-}
+  props: {
+    notifications: {
+      type: Array as PropType<types.Notification[]>,
+      default: () => [],
+    },
+  },
+  data() {
+    return {
+      T,
+    };
+  },
+  methods: {
+    readSingleNotification(
+      notification: types.Notification,
+      url?: string,
+    ): void {
+      this.$emit('read', [notification], url);
+    },
+  },
+});
 </script>
 
-<style>
+<style scoped>
 .notification-toggle {
   font-size: 1.4rem;
   position: relative;
@@ -87,8 +96,15 @@ export default class NotificationList extends Vue {
   display: block;
 }
 
+.navbar-expand-lg .navbar-nav .dropdown-menu {
+  min-width: 84vw;
+  @media only screen and (min-width: 767px) {
+    min-width: 35rem;
+  }
+}
+
 .notification-dropdown {
-  width: 35rem;
+  max-width: 100vw;
   max-height: 600px;
   overflow-y: auto;
 }
@@ -102,5 +118,17 @@ export default class NotificationList extends Vue {
 .list-enter,
 .list-leave-to {
   opacity: 0;
+}
+
+@media only screen and (max-width: 991px) {
+  .notification-dropdown {
+    position: fixed !important;
+    top: 60px !important; /* adjust if needed */
+    right: 10px !important;
+    left: 10px !important;
+    width: auto !important;
+    min-width: unset !important;
+    max-width: unset !important;
+  }
 }
 </style>

@@ -1,43 +1,48 @@
 <template>
-  <div class="mt-2" data-runs>
+  <div
+    v-infinite-scroll="() => $emit('fetch-more-data')"
+    class="mt-2"
+    data-runs
+    infinite-scroll-disabled="isScrollDisabled"
+    infinite-scroll-distance="10"
+  >
     <slot name="title">
       <div class="card-header">
-        <h1 class="text-center">{{ T.wordsGlobalSubmissions }}</h1>
+        <h1 class="text-center">{{ T.latestSubmissionsTitle }}</h1>
       </div>
     </slot>
-    <div class="table-responsive">
-      <table
-        class="runs table table-striped"
-        :class="{
-          'single-problem-runs': !showAllRuns,
-          'all-runs': showAllRuns,
-        }"
-      >
-        <caption>
-          {{
-            T.wordsSubmissions
-          }}
-          <div v-if="showPager">
-            <div class="pager-controls">
-              <button
-                data-button-page-previous
-                :disabled="filterOffset <= 0"
-                @click="filterOffset--"
-              >
-                &lt;
-              </button>
-              {{ currentPage }}
-              <button
-                data-button-page-next
-                :disabled="
-                  totalRuns && Math.ceil(totalRuns / rowCount) == currentPage
-                "
-                @click="filterOffset++"
-              >
-                &gt;
-              </button>
-            </div>
-            <label
+    <div
+      class="px-2 px-sm-4 border-0"
+      :class="{
+        'single-problem-runs': !showAllRuns,
+        'all-runs': showAllRuns,
+      }"
+    >
+      <div>
+        <span class="font-weight-bold">{{ T.wordsSubmissions }}</span>
+        <div v-if="showPager" class="pager-controls">
+          <button
+            data-button-page-previous
+            :disabled="filterOffset <= 0"
+            @click="filterOffset--"
+          >
+            &lt;
+          </button>
+          {{ currentPage }}
+          <button
+            data-button-page-next
+            :disabled="
+              totalRuns && Math.ceil(totalRuns / rowCount) == currentPage
+            "
+            @click="filterOffset++"
+          >
+            &gt;
+          </button>
+        </div>
+
+        <div v-if="shouldShowFilters">
+          <div class="filters row">
+            <label class="col-3 col-sm pr-0 font-weight-bold"
               >{{ T.wordsVerdict }}:
               <select
                 v-model="filterVerdict"
@@ -60,7 +65,7 @@
               </select>
             </label>
 
-            <label
+            <label class="col-3 col-sm pr-0 font-weight-bold"
               >{{ T.wordsStatus }}:
               <select
                 v-model="filterStatus"
@@ -76,7 +81,7 @@
               </select>
             </label>
 
-            <label
+            <label class="col-5 col-sm pr-0 font-weight-bold"
               >{{ T.wordsLanguage }}:
               <select
                 v-model="filterLanguage"
@@ -106,14 +111,16 @@
                 <option value="js">JavaScript (Node.js 16)</option>
                 <option value="kp">Karel (Pascal)</option>
                 <option value="kj">Karel (Java)</option>
+                <option value="rk">ReKarel</option>
                 <option value="cat">{{ T.wordsJustOutput }}</option>
               </select>
             </label>
 
             <template v-if="showProblem">
-              <label
+              <label class="col-6 col-sm pr-1 font-weight-bold"
                 >{{ T.wordsProblem }}:
                 <omegaup-common-typeahead
+                  data-search-problem
                   :existing-options="searchResultProblems"
                   :value.sync="filterProblem"
                   @update-existing-options="
@@ -121,20 +128,13 @@
                   "
                 ></omegaup-common-typeahead>
               </label>
-              <button
-                type="button"
-                class="close"
-                style="float: none"
-                @click="filterProblem = null"
-              >
-                &times;
-              </button>
             </template>
 
             <template v-if="showUser">
-              <label
+              <label class="col-5 col-sm font-weight-bold"
                 >{{ T.contestParticipant }}:
                 <omegaup-common-typeahead
+                  data-search-username
                   :existing-options="searchResultUsers"
                   :value.sync="filterUsername"
                   :max-results="10"
@@ -142,238 +142,311 @@
                 ></omegaup-common-typeahead>
               </label>
             </template>
-
-            <div class="row">
-              <div
-                v-if="filtersExcludingOffset.length > 0"
-                class="col-sm col-12"
-              >
-                <span
-                  v-for="filter in filtersExcludingOffset"
-                  :key="filter.name"
-                  class="btn-secondary mr-3"
-                >
-                  <span class="mr-2"
-                    >{{ filter.name }}: {{ filter.value }}</span
-                  >
-                  <a
-                    :data-remove-filter="filter.name"
-                    @click="onRemoveFilter(filter.name)"
-                  >
-                    <font-awesome-icon :icon="['fas', 'times']" />
-                  </a>
-                </span>
-                <a
-                  href="#runs"
-                  data-remove-all-filters
-                  @click="onRemoveFilter('all')"
-                >
-                  <span class="mr-2">{{ T.wordsRemoveFilter }}</span>
-                </a>
-              </div>
-            </div>
           </div>
-        </caption>
-        <thead>
-          <tr>
-            <th>{{ T.wordsTime }}</th>
-            <th>GUID</th>
-            <th v-if="showUser">{{ T.contestParticipant }}</th>
-            <th v-if="showContest">{{ T.wordsContest }}</th>
-            <th v-if="showProblem">{{ T.wordsProblem }}</th>
-            <th>{{ T.wordsStatus }}</th>
-            <th v-if="showPoints" class="numeric">{{ T.wordsPoints }}</th>
-            <th v-if="showPoints" class="numeric">{{ T.wordsPenalty }}</th>
-            <th v-if="!showPoints" class="numeric">{{ T.wordsPercentage }}</th>
-            <th>{{ T.wordsLanguage }}</th>
-            <th class="numeric">{{ T.wordsMemory }}</th>
-            <th class="numeric">{{ T.wordsRuntime }}</th>
-            <th v-if="showDetails && !showDisqualify && !showRejudge">
-              {{ T.arenaRunsActions }}
-            </th>
-            <th v-else></th>
-          </tr>
-        </thead>
-        <tfoot v-if="problemAlias != null">
-          <tr>
-            <td colspan="10" data-new-run>
-              <a
-                v-if="isContestFinished"
-                :href="`/arena/${contestAlias}/practice/`"
-                >{{ T.arenaContestEndedUsePractice }}</a
+
+          <div class="row">
+            <div v-if="filtersExcludingOffset.length > 0" class="col-sm col-12">
+              <span
+                v-for="filter in filtersExcludingOffset"
+                :key="filter.name"
+                class="btn-secondary mr-3"
               >
-              <button
-                v-else-if="useNewSubmissionButton"
-                class="w-100"
-                @click="$emit('new-submission')"
-              >
-                {{ newSubmissionDescription }}
-              </button>
-              <a
-                v-else
-                :href="newSubmissionUrl"
-                @click="$emit('new-submission')"
-                >{{ newSubmissionDescription }}</a
-              >
-            </td>
-          </tr>
-        </tfoot>
-        <tbody>
-          <tr v-for="run in filteredRuns" :key="run.guid">
-            <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
-            <td>
-              <acronym :title="run.guid" data-run-guid>
-                <tt>{{ run.guid.substring(0, 8) }}</tt>
-              </acronym>
-            </td>
-            <td
-              v-if="showUser"
-              class="text-break-all"
-              :data-username="run.username"
-            >
-              <omegaup-user-username
-                :classname="run.classname"
-                :username="run.username"
-                :country="run.country_id"
-                :linkify="true"
-                :emit-click-event="true"
-                @click="
-                  (username) =>
-                    (filterUsername = { key: username, value: username })
-                "
-              ></omegaup-user-username>
-              <a :href="`/profile/${run.username}/`" class="ml-2">
-                <font-awesome-icon :icon="['fas', 'external-link-alt']" />
-              </a>
-            </td>
-            <td v-if="showContest" class="text-break-all">
+                <span class="mr-2">{{ filter.name }}: {{ filter.value }}</span>
+                <a
+                  :data-remove-filter="filter.name"
+                  @click="onRemoveFilter(filter.name)"
+                >
+                  <font-awesome-icon :icon="['fas', 'times']" />
+                </a>
+              </span>
               <a
                 href="#runs"
-                @click="
-                  onEmitFilterChanged({
-                    filter: 'contest',
-                    value: run.contest_alias,
-                  })
-                "
-                >{{ run.contest_alias }}</a
+                data-remove-all-filters
+                @click="onRemoveFilter('all')"
               >
-              <a
-                v-if="run.contest_alias"
-                :href="`/arena/${run.contest_alias}/`"
-                class="ml-2"
-              >
-                <font-awesome-icon :icon="['fas', 'external-link-alt']" />
+                <span class="mr-2">{{ T.wordsRemoveFilter }}</span>
               </a>
-            </td>
-            <td v-if="showProblem" class="text-break-all">
-              <a href="#runs" @click.prevent="filterProblem.key = run.alias">{{
-                run.alias
-              }}</a>
-              <a :href="`/arena/problem/${run.alias}/`" class="ml-2">
-                <font-awesome-icon :icon="['fas', 'external-link-alt']" />
-              </a>
-            </td>
-            <td
-              :class="statusClass(run)"
-              data-run-status
-              class="text-center opacity-4 font-weight-bold"
-            >
-              <span class="mr-1">{{ status(run) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
 
-              <button
-                v-if="!!statusHelp(run)"
-                type="button"
-                :data-content="statusHelp(run)"
-                data-toggle="popover"
-                data-trigger="focus"
-                class="btn-outline-dark btn-sm"
-                @click="showVerdictHelp"
+      <div class="table-responsive">
+        <table class="table runs">
+          <thead>
+            <tr>
+              <th class="text-nowrap">{{ T.wordsTime }}</th>
+              <th>GUID</th>
+              <th v-if="showUser">{{ T.contestParticipant }}</th>
+              <th v-if="showContest">{{ T.wordsContest }}</th>
+              <th v-if="showProblem">{{ T.wordsProblem }}</th>
+              <th>{{ T.wordsStatus }}</th>
+              <th v-if="showPoints" class="numeric">{{ T.wordsPoints }}</th>
+              <th v-if="showPoints" class="numeric">{{ T.wordsPenalty }}</th>
+              <th v-if="!showPoints" class="numeric">
+                {{ T.wordsPercentage }}
+              </th>
+              <th>{{ T.wordsLanguage }}</th>
+              <th class="numeric">{{ T.wordsMemory }}</th>
+              <th class="numeric">{{ T.wordsRuntime }}</th>
+              <th v-if="showDetails && !showDisqualify && !showRejudge">
+                {{ T.arenaRunsActions }}
+              </th>
+              <th v-else></th>
+            </tr>
+          </thead>
+          <tfoot v-if="problemAlias != null">
+            <tr>
+              <td colspan="10" data-new-run>
+                <a
+                  v-if="isContestFinished"
+                  :href="`/arena/${contestAlias}/practice/`"
+                  >{{ T.arenaContestEndedUsePractice }}</a
+                >
+                <button
+                  v-else-if="useNewSubmissionButton"
+                  class="w-100"
+                  @click="$emit('new-submission')"
+                >
+                  {{ newSubmissionDescription }}
+                </button>
+                <a
+                  v-else
+                  :href="newSubmissionUrl"
+                  @click="$emit('new-submission')"
+                  >{{ newSubmissionDescription }}</a
+                >
+              </td>
+            </tr>
+          </tfoot>
+          <tbody>
+            <tr v-if="filteredRuns.length === 0">
+              <td colspan="12">
+                <omegaup-common-empty-state
+                  icon="clipboard-list"
+                  :title="T.runsListEmptyTitle"
+                  :description="T.runsListEmptyDescription"
+                ></omegaup-common-empty-state>
+              </td>
+            </tr>
+            <tr
+              v-for="run in filteredRuns"
+              :key="run.guid"
+              :class="{
+                'run-loading': run.status !== 'ready',
+              }"
+            >
+              <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
+              <td>
+                <acronym :title="run.guid" data-run-guid>
+                  <tt>{{ run.guid.substring(0, 8) }}</tt>
+                </acronym>
+              </td>
+              <td
+                v-if="showUser"
+                class="text-break-all text-nowrap"
+                :data-username="run.username"
               >
-                <font-awesome-icon :icon="['fas', 'question-circle']" />
-              </button>
-            </td>
-            <td v-if="showPoints" class="numeric">{{ points(run) }}</td>
-            <td v-if="showPoints" class="numeric">{{ penalty(run) }}</td>
-            <td v-if="!showPoints" class="numeric">{{ percentage(run) }}</td>
-            <td>{{ run.language }}</td>
-            <td class="numeric">{{ memory(run) }}</td>
-            <td class="numeric">{{ runtime(run) }}</td>
-            <td v-if="showDetails && !showDisqualify && !showRejudge">
-              <button
-                class="details btn-outline-dark btn-sm"
-                :data-run-details="run.guid"
-                @click="onRunDetails(run)"
-              >
-                <font-awesome-icon :icon="['fas', 'search-plus']" />
-              </button>
-              <button
-                v-if="requestFeedback"
-                class="details btn-outline-dark btn-sm"
-                @click="$emit('request-feedback', run.guid)"
+                <omegaup-user-username
+                  :classname="run.classname"
+                  :username="run.username"
+                  :country="run.country"
+                  :linkify="true"
+                  :href="'#runs'"
+                  :emit-click-event="true"
+                  @click="
+                    (username) =>
+                      (filterUsername = { key: username, value: username })
+                  "
+                ></omegaup-user-username>
+                <a :href="`/profile/${run.username}/`" class="ml-2">
+                  <font-awesome-icon :icon="['fas', 'external-link-alt']" />
+                </a>
+              </td>
+              <td v-if="showContest" class="text-break-all">
+                <a
+                  href="#runs"
+                  @click="
+                    onEmitFilterChanged({
+                      filter: 'contest',
+                      value: run.contest_alias,
+                    })
+                  "
+                  >{{ run.contest_alias }}</a
+                >
+                <a
+                  v-if="run.contest_alias"
+                  :href="`/arena/${run.contest_alias}/`"
+                  class="ml-2"
+                >
+                  <font-awesome-icon :icon="['fas', 'external-link-alt']" />
+                </a>
+              </td>
+              <td v-if="showProblem" class="text-break-all">
+                <a href="#runs" @click="setFilterProblem(run.alias)">{{
+                  run.alias
+                }}</a>
+                <a
+                  problem-navigation-button
+                  :href="`/arena/problem/${run.alias}/`"
+                  class="ml-2"
+                >
+                  <font-awesome-icon :icon="['fas', 'external-link-alt']" />
+                </a>
+              </td>
+              <td
+                :class="statusClass(run)"
+                data-run-status
+                class="text-center opacity-4 font-weight-bold"
               >
                 <font-awesome-icon
-                  :title="T.courseRequestFeedback"
-                  icon="comment-dots"
+                  v-if="run.status !== 'ready'"
+                  :icon="['fas', 'spinner']"
+                  spin
+                  class="mr-1"
                 />
-              </button>
-            </td>
-            <td
-              v-else-if="showDetails || showDisqualify || showRejudge"
-              :data-actions="run.guid"
-            >
-              <div class="dropdown">
+                <span class="mr-1">{{ status(run) }}</span>
                 <button
-                  class="btn-secondary dropdown-toggle"
+                  v-if="!!statusHelp(run)"
                   type="button"
-                  data-toggle="dropdown"
-                  aria-haspopup="true"
-                  aria-expanded="false"
+                  :data-content="statusHelp(run)"
+                  data-toggle="popover"
+                  data-trigger="focus"
+                  class="btn-outline-dark btn-sm"
+                  @click="showVerdictHelp"
                 >
-                  {{ T.arenaRunsActions }}
+                  <font-awesome-icon :icon="['fas', 'question-circle']" />
                 </button>
-                <div class="dropdown-menu">
+              </td>
+              <td v-if="showPoints" class="numeric">{{ points(run) }}</td>
+              <td v-if="showPoints" class="numeric">{{ penalty(run) }}</td>
+              <td v-if="!showPoints" class="numeric">{{ percentage(run) }}</td>
+              <td>{{ run.language }}</td>
+              <td class="numeric">{{ memory(run) }}</td>
+              <td class="numeric">{{ runtime(run) }}</td>
+              <td v-if="showDetails && !showDisqualify && !showRejudge">
+                <button
+                  class="details btn-outline-dark btn-sm"
+                  :data-run-details="run.guid"
+                  @click="onRunDetails(run)"
+                >
+                  <font-awesome-icon :icon="['fas', 'search-plus']" />
+                </button>
+                <button
+                  v-if="requestFeedback"
+                  class="details btn-outline-dark btn-sm"
+                  @click="$emit('request-feedback', run.guid)"
+                >
+                  <font-awesome-icon
+                    :title="T.courseRequestFeedback"
+                    icon="comment-dots"
+                  />
+                </button>
+              </td>
+              <td
+                v-else-if="showDetails || showDisqualify || showRejudge"
+                :data-actions="run.guid"
+              >
+                <div class="dropdown">
                   <button
-                    v-if="showDetails"
-                    :data-run-details="run.guid"
-                    class="btn-link dropdown-item"
-                    @click="onRunDetails(run)"
+                    data-runs-actions-button
+                    class="btn btn-secondary dropdown-toggle"
+                    type="button"
+                    data-toggle="dropdown"
+                    data-boundary="window"
+                    aria-haspopup="true"
+                    aria-expanded="false"
                   >
-                    {{ T.arenaRunsActionsDetails }}
+                    {{ T.arenaRunsActions }}
                   </button>
-                  <button
-                    v-if="showRejudge"
-                    :data-actions-rejudge="run.guid"
-                    class="btn-link dropdown-item"
-                    @click="$emit('rejudge', run)"
+                  <div
+                    class="dropdown-menu dropdown-menu-right runs-actions-menu"
                   >
-                    {{ T.arenaRunsActionsRejudge }}
-                  </button>
-                  <template v-if="showDisqualify">
-                    <div class="dropdown-divider"></div>
                     <button
-                      v-if="run.type === 'normal'"
-                      :data-actions-disqualify="run.guid"
+                      v-if="showDetails"
+                      data-runs-show-details-button
+                      :data-run-details="run.guid"
                       class="btn-link dropdown-item"
-                      @click="$emit('disqualify', run)"
+                      @click="onRunDetails(run)"
                     >
-                      {{ T.arenaRunsActionsDisqualify }}
+                      {{ T.arenaRunsActionsDetails }}
                     </button>
                     <button
-                      v-else-if="run.type === 'disqualified'"
-                      :data-actions-requalify="run.guid"
+                      v-if="showRejudge"
+                      :data-actions-rejudge="run.guid"
                       class="btn-link dropdown-item"
-                      @click="$emit('requalify', run)"
+                      @click="$emit('rejudge', run)"
                     >
-                      {{ T.arenaRunsActionsRequalify }}
+                      {{ T.arenaRunsActionsRejudge }}
                     </button>
-                  </template>
+                    <template v-if="showDisqualify">
+                      <div class="dropdown-divider"></div>
+                      <template v-if="run.type === 'normal'">
+                        <button
+                          :data-actions-disqualify-by-guid="run.guid"
+                          class="btn-link dropdown-item"
+                          @click="
+                            $emit('disqualify', {
+                              run,
+                              disqualificationType: DisqualificationType.ByGUID,
+                            })
+                          "
+                        >
+                          {{ T.arenaRunsActionsDisqualifyByGUID }}
+                        </button>
+                        <template v-if="inContest">
+                          <button
+                            :data-actions-disqualify-by-problem="run.guid"
+                            class="btn-link dropdown-item"
+                            @click="
+                              $emit('disqualify', {
+                                run,
+                                disqualificationType:
+                                  DisqualificationType.ByProblem,
+                              })
+                            "
+                          >
+                            {{ T.arenaRunsActionsDisqualifyByProblem }}
+                          </button>
+                          <button
+                            :data-actions-disqualify-by-user="run.guid"
+                            class="btn-link dropdown-item"
+                            @click="
+                              $emit('disqualify', {
+                                run,
+                                disqualificationType:
+                                  DisqualificationType.ByUser,
+                              })
+                            "
+                          >
+                            {{ T.arenaRunsActionsDisqualifyByUser }}
+                          </button>
+                        </template>
+                      </template>
+                      <button
+                        v-else-if="run.type === 'disqualified'"
+                        :data-actions-requalify="run.guid"
+                        class="btn-link dropdown-item"
+                        @click="$emit('requalify', run)"
+                      >
+                        {{ T.arenaRunsActionsRequalify }}
+                      </button>
+                    </template>
+                  </div>
                 </div>
-              </div>
-            </td>
-            <td v-else></td>
-          </tr>
-        </tbody>
-      </table>
+              </td>
+              <td v-else></td>
+            </tr>
+            <template v-if="loading">
+              <tr v-for="index in 3" :key="`loading-${index}`">
+                <td colspan="16">
+                  <div class="loading-line"></div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
     </div>
     <slot name="runs">
       <omegaup-overlay
@@ -394,6 +467,7 @@
 
 <script lang="ts">
 import { Vue, Component, Prop, Watch, Emit } from 'vue-property-decorator';
+import infiniteScroll from 'vue-infinite-scroll';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as time from '../../time';
@@ -401,6 +475,7 @@ import user_Username from '../user/Username.vue';
 import common_Typeahead from '../common/Typeahead.vue';
 import arena_RunDetailsPopup from './RunDetailsPopup.vue';
 import omegaup_Overlay from '../Overlay.vue';
+import common_EmptyState from '../common/EmptyState.vue';
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -411,6 +486,7 @@ import {
   faSearchPlus,
   faExternalLinkAlt,
   faTimes,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 library.add(faQuestionCircle);
 library.add(faRedoAlt);
@@ -418,12 +494,23 @@ library.add(faBan);
 library.add(faSearchPlus);
 library.add(faExternalLinkAlt);
 library.add(faTimes);
+library.add(faSpinner);
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface JQuery {
     popover(action: string): JQuery;
   }
+}
+
+export enum DisqualificationType {
+  ByGUID,
+  ByProblem,
+  ByUser,
+  ByUsers,
+  ByUsersAndProblem,
+  ByUserAndProblems,
+  ByUsersAndProblems,
 }
 
 export enum PopupDisplayed {
@@ -442,6 +529,10 @@ export enum PopupDisplayed {
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
+    'omegaup-common-empty-state': common_EmptyState,
+  },
+  directives: {
+    infiniteScroll,
   },
 })
 export default class Runs extends Vue {
@@ -451,6 +542,7 @@ export default class Runs extends Vue {
   @Prop({ default: false }) showDetails!: boolean;
   @Prop({ default: false }) showDisqualify!: boolean;
   @Prop({ default: false }) showPager!: boolean;
+  @Prop({ default: null }) showFilters!: boolean | null;
   @Prop({ default: false }) showPoints!: boolean;
   @Prop({ default: false }) showProblem!: boolean;
   @Prop({ default: false }) showRejudge!: boolean;
@@ -470,10 +562,14 @@ export default class Runs extends Vue {
   @Prop() totalRuns!: number;
   @Prop() searchResultProblems!: types.ListItem[];
   @Prop() requestFeedback!: boolean;
+  @Prop({ default: false }) inContest!: boolean;
+  @Prop({ default: false }) loading!: boolean;
+  @Prop({ default: false }) endOfResults!: boolean;
 
   PopupDisplayed = PopupDisplayed;
   T = T;
   time = time;
+  DisqualificationType = DisqualificationType;
 
   filterLanguage: string = '';
   filterOffset: number = 0;
@@ -488,6 +584,14 @@ export default class Runs extends Vue {
 
   get currentPage(): number {
     return this.filterOffset + 1;
+  }
+
+  get isScrollDisabled(): boolean {
+    return this.loading || this.endOfResults;
+  }
+
+  get shouldShowFilters(): boolean {
+    return this.showFilters !== null ? this.showFilters : this.showPager;
   }
 
   get filteredRuns(): types.Run[] {
@@ -637,6 +741,15 @@ export default class Runs extends Vue {
     if (run.verdict == 'AC') {
       return 'status-ac';
     }
+    if (run.verdict == 'TLE') {
+      return 'status-tle';
+    }
+    if (run.verdict == 'MLE') {
+      return 'status-mle';
+    }
+    if (run.verdict == 'WA') {
+      return 'status-wa';
+    }
     if (run.verdict == 'CE') {
       return 'status-ce';
     }
@@ -657,7 +770,7 @@ export default class Runs extends Vue {
       return '';
     }
 
-    if (run.language == 'kj' || run.language == 'kp') {
+    if (run.language == 'kj' || run.language == 'kp' || run.language == 'rk') {
       if (run.verdict == 'RTE' || run.verdict == 'RE') {
         return T.verdictHelpKarelRTE;
       } else if (run.verdict == 'TLE' || run.verdict == 'TO') {
@@ -817,26 +930,26 @@ export default class Runs extends Vue {
     }
     this.$emit('update-search-result-users', { query });
   }
+
+  setFilterProblem(problemAlias: string): void {
+    this.filterProblem = { key: problemAlias, value: problemAlias };
+  }
 }
 </script>
 
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
-caption {
-  caption-side: top;
-}
 
 .text-break-all {
   word-break: break-all;
 }
 
 .runs {
-  width: 100%;
   border: 1px solid var(--arena-runs-table-border-color);
   margin-top: 2em;
 }
 
-.runs caption {
+.runs.filters {
   font-weight: bold;
   font-size: 1em;
   margin-bottom: 1em;
@@ -878,8 +991,96 @@ caption {
   background: var(--arena-runs-table-status-ac-background-color);
   color: var(--arena-runs-table-status-ac-font-color);
 }
+.status-wa {
+  background: var(--arena-runs-table-status-wa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-mle {
+  background: var(--arena-runs-table-status-mle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-tle {
+  background: var(--arena-runs-table-status-tle-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
 .status-ce {
   background: var(--arena-runs-table-status-ce-background-color);
   color: var(--arena-runs-table-status-ce-font-color);
+}
+.status-pa {
+  background: var(--arena-runs-table-status-pa-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-ole {
+  background: var(--arena-runs-table-status-ole-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-rte {
+  background: var(--arena-runs-table-status-rte-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+.status-rfe {
+  background: var(--arena-runs-table-status-rfe-background-color);
+  color: var(--arena-runs-table-status-ac-font-color);
+}
+
+.loading-line {
+  height: 49px;
+  background: var(
+    --arena-submissions-list-skeletonloader-final-background-color
+  );
+  border-radius: 8px;
+  animation: loading 1.5s infinite;
+}
+
+@keyframes loading {
+  0% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+tr.run-loading td {
+  animation: run-loading-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes run-loading-pulse {
+  0% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+
+.dropdown-menu.dropdown-menu-right.runs-actions-menu {
+  top: 0;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.runs-actions-menu .dropdown-item {
+  white-space: normal;
 }
 </style>

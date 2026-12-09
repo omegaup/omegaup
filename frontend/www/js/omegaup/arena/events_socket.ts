@@ -1,12 +1,14 @@
 import * as time from '../time';
 import * as ui from '../ui';
 import * as api from '../api';
+import T from '../lang';
 import {
   ContestClarificationType,
   refreshContestClarifications,
 } from './clarifications';
 import clarificationStore from './clarificationsStore';
 import {
+  createChart,
   onRankingChanged,
   onRankingEvents,
   onVirtualRankingChanged,
@@ -15,6 +17,7 @@ import { updateRun } from './submissions';
 import { types } from '../api_types';
 import rankingStore from './rankingStore';
 import socketStore from './socketStore';
+import { ScoreMode } from './navigation';
 
 export enum SocketStatus {
   Waiting = '↻',
@@ -38,7 +41,8 @@ export interface SocketOptions {
   currentUsername: string;
   navbarProblems: types.NavbarProblemsetProblem[];
   intervalInMilliseconds: number;
-  isContestModeMaxPerGroup: boolean;
+  scoreMode: ScoreMode;
+  onProblemListChanged?: () => void;
 }
 
 export class EventsSocket {
@@ -59,12 +63,14 @@ export class EventsSocket {
   socketStatus: SocketStatus = SocketStatus.Waiting;
   private clarificationInterval: ReturnType<typeof setTimeout> | null = null;
   private rankingInterval: ReturnType<typeof setTimeout> | null = null;
+  private pollingActive: boolean = false;
   private clarificationsOffset: number;
   private readonly clarificationsRowcount: number;
   private readonly currentUsername: string;
   private readonly navbarProblems: types.NavbarProblemsetProblem[];
   private readonly intervalInMilliseconds: number;
-  private readonly isContestModeMaxPerGroup: boolean;
+  private readonly scoreMode: ScoreMode;
+  private readonly onProblemListChanged?: () => void;
 
   constructor({
     disableSockets = false,
@@ -82,7 +88,8 @@ export class EventsSocket {
     currentUsername,
     navbarProblems,
     intervalInMilliseconds = 5 * 60 * 1000,
-    isContestModeMaxPerGroup,
+    scoreMode = ScoreMode.Partial,
+    onProblemListChanged,
   }: SocketOptions) {
     this.socket = null;
 
@@ -101,8 +108,10 @@ export class EventsSocket {
     this.socketStatus = SocketStatus.Waiting;
     this.clarificationInterval = null;
     this.rankingInterval = null;
+    this.pollingActive = false;
     this.intervalInMilliseconds = intervalInMilliseconds;
-    this.isContestModeMaxPerGroup = isContestModeMaxPerGroup;
+    this.scoreMode = scoreMode;
+    this.onProblemListChanged = onProblemListChanged;
 
     const protocol = locationProtocol === 'https:' ? 'wss:' : 'ws:';
     const host = locationHost;
@@ -116,31 +125,65 @@ export class EventsSocket {
     const data = JSON.parse(message.data);
 
     if (data.message == '/run/update/') {
-      data.run.time = time.remoteTime(data.run.time * 1000);
-      updateRun({ run: data.run });
+      const { run } = data;
+      const rankingEntry = rankingStore.state.ranking.find(
+        (rank) => rank.username === run.username,
+      );
+      const updatedRun = {
+        ...(rankingEntry
+          ? { country: rankingEntry.country, classname: rankingEntry.classname }
+          : {}),
+        ...run,
+        time: time.remoteTime(run.time * 1000),
+      };
+      updateRun({ run: updatedRun });
     } else if (data.message == '/clarification/update/') {
       data.clarification.time = time.remoteTime(data.clarification.time * 1000);
       clarificationStore.commit('addClarification', data.clarification);
     } else if (data.message == '/scoreboard/update/') {
-      if (this.isContestModeMaxPerGroup) {
-        api.Contest.scoreboard({ contest_alias: this.problemsetAlias })
-          .then((result: types.Scoreboard) => {
-            this.processRankings({
-              scoreboard: result,
-              currentTime: result.time.getTime(),
-              startTime: result.start_time.getTime(),
-              finishTime: result.finish_time?.getTime() ?? 0,
-            });
-          })
-          .catch(ui.apiError);
-      } else {
-        this.processRankings({
-          scoreboard: data.scoreboard,
-          currentTime: data.scoreboard.time,
-          startTime: data.scoreboard.start_time,
-          finishTime: data.scoreboard.finish_time,
-        });
-      }
+      this.processRankings({
+        scoreboard: data.scoreboard,
+        currentTime: data.scoreboard.time,
+        startTime: data.scoreboard.start_time,
+        finishTime: data.scoreboard.finish_time,
+      });
+    } else if (data.message == '/contest/problem/update/') {
+      this.onContestProblemUpdate(data);
+    }
+  }
+
+  private onContestProblemUpdate(data: {
+    type: 'added' | 'modified' | 'removed';
+    problem_alias: string;
+  }) {
+    switch (data.type) {
+      case 'added':
+        ui.info(
+          ui.formatString(T.arenaContestProblemUpdateAdded, {
+            problemAlias: data.problem_alias,
+          }),
+        );
+        break;
+      case 'modified':
+        ui.info(
+          ui.formatString(T.arenaContestProblemModifiedRefresh, {
+            problemAlias: data.problem_alias,
+          }),
+        );
+        break;
+      case 'removed':
+        ui.info(
+          ui.formatString(T.arenaContestProblemUpdateRemoved, {
+            problemAlias: data.problem_alias,
+          }),
+        );
+        break;
+      default:
+        return;
+    }
+
+    if (this.onProblemListChanged) {
+      this.onProblemListChanged();
     }
   }
 
@@ -160,6 +203,18 @@ export class EventsSocket {
     if (scoreboard.finish_time != null) {
       scoreboard.finish_time = time.remoteTime(finishTime * 1000);
     }
+    this.updateRankings({ scoreboard });
+  }
+
+  // The socket path and the polling fallback have to leave the ranking store in
+  // the same state, and they drifted apart because each carried its own copy of
+  // this. processRankings normalizes the socket payload's epoch timestamps
+  // before delegating here.
+  private updateRankings({
+    scoreboard,
+  }: {
+    scoreboard: types.Scoreboard;
+  }): void {
     if (this.isVirtual) {
       api.Problemset.scoreboardEvents({
         problemset_id: this.originalProblemsetId,
@@ -173,6 +228,7 @@ export class EventsSocket {
             problems: this.navbarProblems,
             startTime: this.startTime,
             finishTime: this.finishTime,
+            scoreMode: this.scoreMode,
           });
         })
         .catch(ui.ignoreError);
@@ -187,6 +243,7 @@ export class EventsSocket {
       scoreboard,
       currentUsername: this.currentUsername,
       navbarProblems: this.navbarProblems,
+      scoreMode: this.scoreMode,
     });
     rankingStore.commit('updateRanking', ranking);
     rankingStore.commit('updateMiniRankingUsers', users);
@@ -197,12 +254,52 @@ export class EventsSocket {
       token: this.scoreboardToken,
     })
       .then((response) =>
-        onRankingEvents({
+        this.calculateRankingEvents({
           events: response.events,
+          startTimestamp: this.startTime.getTime(),
+          finishTimestamp: Date.now(),
           currentRanking,
         }),
       )
       .catch(ui.ignoreError);
+  }
+
+  private calculateRankingEvents({
+    events,
+    currentRanking,
+    startTimestamp = 0,
+    finishTimestamp = Date.now(),
+    placesToShowInChart = 10,
+  }: {
+    events: types.ScoreboardEvent[];
+    currentRanking: { [username: string]: number };
+    startTimestamp?: number;
+    finishTimestamp?: number;
+    placesToShowInChart?: number;
+  }) {
+    const { series, navigatorData } = onRankingEvents({
+      events,
+      startTimestamp,
+      finishTimestamp,
+      currentRanking,
+      placesToShowInChart,
+    });
+
+    let maxPoints = 0;
+    for (const problem of this.navbarProblems) {
+      maxPoints += problem.maxScore;
+    }
+
+    if (series.length) {
+      const rankingChartOptions = createChart({
+        series,
+        navigatorData,
+        startTimestamp: this.startTime.getTime(),
+        finishTimestamp: Date.now(),
+        maxPoints,
+      });
+      rankingStore.commit('updateRankingChartOptions', rankingChartOptions);
+    }
   }
 
   private onclose() {
@@ -211,12 +308,15 @@ export class EventsSocket {
       clearInterval(this.socketKeepalive);
       this.socketKeepalive = null;
     }
+    // The socket is down: keep the scoreboard moving until it comes back
+    // (`onopen` clears these intervals) or we stop trying altogether.
+    this.setupPolls();
     if (this.shouldRetry && this.retries > 0) {
       this.retries--;
       this.socketStatus = SocketStatus.Waiting;
       socketStore.commit('updateSocketStatus', this.socketStatus);
       setTimeout(
-        () => this.connectSocket(),
+        () => this.connectSocket().catch(ui.ignoreError),
         Math.random() * (this.intervalInMilliseconds / 2),
       );
       return;
@@ -226,7 +326,6 @@ export class EventsSocket {
   }
 
   private connectSocket(): Promise<void> {
-    this.shouldRetry = false;
     return new Promise((accept, reject) => {
       try {
         const socket = new WebSocket(this.uri, 'com.omegaup.events');
@@ -236,6 +335,16 @@ export class EventsSocket {
           this.shouldRetry = true;
           this.socketStatus = SocketStatus.Connected;
           socketStore.commit('updateSocketStatus', this.socketStatus);
+          // Clear fallback polling intervals now that the socket has reconnected
+          if (this.clarificationInterval) {
+            clearInterval(this.clarificationInterval);
+            this.clarificationInterval = null;
+          }
+          if (this.rankingInterval) {
+            clearInterval(this.rankingInterval);
+            this.rankingInterval = null;
+          }
+          this.pollingActive = false;
           this.socketKeepalive = setInterval(
             () => socket.send('"ping"'),
             this.intervalInMilliseconds,
@@ -272,38 +381,34 @@ export class EventsSocket {
       })
       .catch((e) => {
         ui.reportEvent('events-socket', 'fallback');
-        console.log(e);
+        console.error(e);
         setTimeout(() => {
           this.setupPolls();
         }, Math.random() * (this.intervalInMilliseconds / 2));
       });
   }
 
-  private setupPolls(): void {
+  // The API layer has already turned time, start_time and finish_time into
+  // Date objects, so the payload goes to updateRankings as-is: the epoch
+  // conversion processRankings does would be wrong here.
+  private refreshRanking(): void {
     api.Problemset.scoreboard({
       problemset_id: this.problemsetId,
       token: this.scoreboardToken,
     })
-      .then((scoreboard) => {
-        const { currentRanking } = onRankingChanged({
-          scoreboard,
-          currentUsername: this.currentUsername,
-          navbarProblems: this.navbarProblems,
-        });
-
-        api.Problemset.scoreboardEvents({
-          problemset_id: this.problemsetId,
-          token: this.scoreboardToken,
-        })
-          .then((response) =>
-            onRankingEvents({
-              events: response.events,
-              currentRanking,
-            }),
-          )
-          .catch(ui.ignoreError);
-      })
+      .then((scoreboard) => this.updateRankings({ scoreboard }))
       .catch(ui.ignoreError);
+  }
+
+  private setupPolls(): void {
+    // `onclose` reaches here on every failed reconnect, and the initial
+    // `connect()` failure schedules it as well. Without this the intervals
+    // below would be armed a second time and the old pair leaked.
+    if (this.pollingActive) {
+      return;
+    }
+
+    this.refreshRanking();
     if (!this.problemsetAlias) {
       return;
     }
@@ -315,6 +420,7 @@ export class EventsSocket {
     });
 
     if (!this.socket) {
+      this.pollingActive = true;
       this.clarificationInterval = setInterval(() => {
         this.clarificationsOffset = 0; // Return pagination to start on refresh
         if (this.problemsetAlias) {
@@ -328,30 +434,7 @@ export class EventsSocket {
       }, this.intervalInMilliseconds);
 
       this.rankingInterval = setInterval(() => {
-        api.Problemset.scoreboard({
-          problemset_id: this.problemsetId,
-          token: this.scoreboardToken,
-        })
-          .then((scoreboard) => {
-            const { currentRanking } = onRankingChanged({
-              scoreboard,
-              currentUsername: this.currentUsername,
-              navbarProblems: this.navbarProblems,
-            });
-
-            api.Problemset.scoreboardEvents({
-              problemset_id: this.problemsetId,
-              token: this.scoreboardToken,
-            })
-              .then((response) =>
-                onRankingEvents({
-                  events: response.events,
-                  currentRanking,
-                }),
-              )
-              .catch(ui.ignoreError);
-          })
-          .catch(ui.ignoreError);
+        this.refreshRanking();
       }, this.intervalInMilliseconds);
     }
   }

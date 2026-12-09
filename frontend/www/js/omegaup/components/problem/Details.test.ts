@@ -7,6 +7,7 @@ import * as time from '../../time';
 
 import problem_Details from './Details.vue';
 import arena_EphemeralGrader from '../arena/EphemeralGrader.vue';
+import { DisqualificationType } from '../arena/Runs.vue';
 
 describe('Details.vue', () => {
   const date = new Date();
@@ -107,6 +108,7 @@ Here we can add code.
     source_link: false,
     source_name: 'Main.py3',
     source_url: 'blob:http://localhost:8001/url',
+    feedback: [],
   };
 
   const user: types.UserInfoForProblem = {
@@ -170,7 +172,6 @@ Here we can add code.
         runs: [] as types.Run[],
         allRuns: [] as types.Run[],
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -193,7 +194,6 @@ Here we can add code.
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -223,7 +223,6 @@ Here we can add code.
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -265,25 +264,28 @@ Here we can add code.
     expect(wrapper.emitted('disqualify')).toEqual([
       [
         {
-          alias: 'Hello',
-          classname: 'user-rank-unranked',
-          country: 'xx',
-          execution: 'EXECUTION_FINISHED',
-          guid: 'abcdefg',
-          language: 'py3',
-          memory: 0,
-          output: 'OUTPUT_CORRECT',
-          penalty: 0,
-          runtime: 0,
-          score: 1,
-          status: 'ready',
-          status_memory: 'MEMORY_AVAILABLE',
-          status_runtime: 'RUNTIME_AVAILABLE',
-          submit_delay: 0,
-          time: expect.any(Date),
-          username: 'omegaUp',
-          verdict: 'AC',
-          type: 'normal',
+          disqualificationType: DisqualificationType.ByGUID,
+          run: {
+            alias: 'Hello',
+            classname: 'user-rank-unranked',
+            country: 'xx',
+            execution: 'EXECUTION_FINISHED',
+            guid: 'abcdefg',
+            language: 'py3',
+            memory: 0,
+            output: 'OUTPUT_CORRECT',
+            penalty: 0,
+            runtime: 0,
+            score: 1,
+            status: 'ready',
+            status_memory: 'MEMORY_AVAILABLE',
+            status_runtime: 'RUNTIME_AVAILABLE',
+            submit_delay: 0,
+            time: expect.any(Date),
+            username: 'omegaUp',
+            verdict: 'AC',
+            type: 'normal',
+          },
         },
       ],
     ]);
@@ -337,7 +339,6 @@ Here we can add code.
         runs,
         allRuns: runs,
         clarifications: clarifications,
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -346,7 +347,7 @@ Here we can add code.
     });
     await wrapper.find('a[href="#clarifications"]').trigger('click');
     expect(wrapper.find('.tab-content .show table thead tr th').text()).toBe(
-      T.wordsContest,
+      T.clarificationInfo,
     );
   });
 
@@ -362,7 +363,6 @@ Here we can add code.
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -400,7 +400,6 @@ int main() {
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -431,7 +430,6 @@ int main() {
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -449,6 +447,36 @@ int main() {
         problem: {
           ...problem,
           karel_problem: true,
+          languages: ['kp', 'kj', 'rk'],
+        },
+        runDetailsData,
+        user,
+        nominationStatus,
+        activeTab: 'problems',
+        runs,
+        allRuns: runs,
+        clarifications: [] as types.Clarification[],
+        histogram,
+        showNewRunWindow: false,
+        publicTags: [],
+        shouldShowTabs: true,
+      },
+    });
+
+    expect(wrapper.findComponent(arena_EphemeralGrader).exists()).toBe(false);
+    expect(wrapper.find('.karel-js-link a').attributes('href')).toBe(
+      '/rekarel/',
+    );
+    expect(wrapper.find('.karel-js-link a').text()).toContain(T.openInReKarel);
+  });
+
+  it('Should link legacy Karel problems to karel.js', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        initialTab: 'problems',
+        problem: {
+          ...problem,
+          karel_problem: true,
           languages: ['kp', 'kj'],
         },
         runDetailsData,
@@ -458,7 +486,6 @@ int main() {
         runs,
         allRuns: runs,
         clarifications: [] as types.Clarification[],
-        solutionStatus: 'not_found',
         histogram,
         showNewRunWindow: false,
         publicTags: [],
@@ -466,6 +493,9 @@ int main() {
       },
     });
 
-    expect(wrapper.findComponent(arena_EphemeralGrader).exists()).toBe(false);
+    expect(wrapper.find('.karel-js-link a').attributes('href')).toBe(
+      '/karel.js/',
+    );
+    expect(wrapper.find('.karel-js-link a').text()).toContain(T.openInKarelJs);
   });
 });

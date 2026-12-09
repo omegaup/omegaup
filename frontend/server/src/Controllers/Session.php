@@ -20,12 +20,29 @@ class ScopedFacebook {
     }
 }
 
+class ScopedGitHub {
+    /** @var \OmegaUp\ScopedSession */
+    public $scopedSession;
+    /** @var \League\OAuth2\Client\Provider\Github */
+    public $github;
+
+    public function __construct() {
+        $this->scopedSession = new \OmegaUp\ScopedSession();
+        $this->github = new \League\OAuth2\Client\Provider\Github([
+            'clientId' => OMEGAUP_GITHUB_CLIENT_ID,
+            'clientSecret' => OMEGAUP_GITHUB_CLIENT_SECRET,
+            'redirectUri' => OMEGAUP_URL . '/login?third_party_login=github',
+        ]);
+    }
+}
+
 /**
  * Session controller handles sessions.
  * @psalm-type AssociatedIdentity=array{default: bool, username: string}
+ * @psalm-type ApiToken=array{last_used: \OmegaUp\Timestamp, name: string, rate_limit: array{limit: int, remaining: int, reset: \OmegaUp\Timestamp}, timestamp: \OmegaUp\Timestamp}
  * @psalm-type IdentityExt=array{classname: string, country_id: null|string, current_identity_school_id: int|null, gender: null|string, identity_id: int, language_id: int|null, name: null|string, password: null|string, state_id: null|string, user_id: int|null, username: string}
  * @psalm-type AuthIdentityExt=array{currentIdentity: IdentityExt, loginIdentity: IdentityExt}
- * @psalm-type CurrentSession=array{apiTokenId: int|null, associated_identities: list<AssociatedIdentity>, auth_token: null|string, cacheKey: null|string, classname: string, email: null|string, identity: \OmegaUp\DAO\VO\Identities|null, is_admin: bool, loginIdentity: \OmegaUp\DAO\VO\Identities|null, user: \OmegaUp\DAO\VO\Users|null, valid: bool}
+ * @psalm-type CurrentSession=array{apiTokenId: int|null, api_tokens: list<ApiToken>, associated_identities: list<AssociatedIdentity>, auth_token: null|string, cacheKey: null|string, classname: string, email: null|string, identity: \OmegaUp\DAO\VO\Identities|null, is_admin: bool, mentor_can_choose_coder: bool,  is_under_13_user: bool, user_verification_deadline: \OmegaUp\Timestamp|null, loginIdentity: \OmegaUp\DAO\VO\Identities|null, user: \OmegaUp\DAO\VO\Users|null, valid: bool}
  */
 class Session extends \OmegaUp\Controllers\Controller {
     const AUTH_TOKEN_ENTROPY_SIZE = 15;
@@ -85,7 +102,7 @@ class Session extends \OmegaUp\Controllers\Controller {
         if (is_null($token)) {
             return null;
         }
-        if (strpos($token, ',') === false) {
+        if (!str_contains($token, ',')) {
             return [
                 'token' => $token,
                 'username' => null,
@@ -242,7 +259,11 @@ class Session extends \OmegaUp\Controllers\Controller {
                 'auth_token' => null,
                 'cacheKey' => null,
                 'is_admin' => false,
+                'mentor_can_choose_coder' => false,
                 'associated_identities' => [],
+                'api_tokens' => [],
+                'is_under_13_user' => false,
+                'user_verification_deadline' => null,
             ];
         }
         return self::getCurrentSessionImpl(
@@ -301,6 +322,7 @@ class Session extends \OmegaUp\Controllers\Controller {
         $associatedIdentities = [];
         $currentUser = null;
         $email = null;
+        $apiTokens = [];
         if (is_null($currentIdentity->user_id)) {
             if (\OmegaUp\DAO\Identities::isMainIdentity($loginIdentity)) {
                 $associatedIdentities = [
@@ -334,6 +356,9 @@ class Session extends \OmegaUp\Controllers\Controller {
                 $associatedIdentities = \OmegaUp\DAO\Identities::getAssociatedIdentities(
                     $currentIdentity
                 );
+                $apiTokens = \OmegaUp\DAO\APITokens::getAllByUser(
+                    $currentIdentity->user_id
+                );
             }
         }
 
@@ -350,7 +375,22 @@ class Session extends \OmegaUp\Controllers\Controller {
             'is_admin' => \OmegaUp\Authorization::isSystemAdmin(
                 $currentIdentity
             ),
+            'mentor_can_choose_coder' => \OmegaUp\Authorization::isMentor(
+                $currentIdentity
+            ) && \OmegaUp\Authorization::canChooseCoderOrSchool(
+                \OmegaUp\Time::get()
+            ),
             'associated_identities' => $associatedIdentities,
+            'api_tokens' => $apiTokens,
+            'is_under_13_user' => !is_null(
+                $currentUser
+            ) ? \OmegaUp\Authorization::isUnderThirteenUser(
+                $currentUser
+            ) : false,
+            'user_verification_deadline' => !is_null(
+                $currentUser
+            ) ? $currentUser->parent_email_verification_deadline
+             : null,
         ];
     }
 
@@ -482,13 +522,13 @@ class Session extends \OmegaUp\Controllers\Controller {
         $suffix = '';
         for (;;) {
             // Maybe we can bring all records from db
-            // with prefix $username, beacuse this:
-            $userexists = \OmegaUp\DAO\Users::FindByUsername(
+            // with prefix $username, because this:
+            $identityExists = \OmegaUp\DAO\Identities::findByUsername(
                 "{$username}{$suffix}"
             );
             // will query db every single time probably.
 
-            if (empty($userexists)) {
+            if (empty($identityExists)) {
                 break;
             }
 
@@ -501,24 +541,39 @@ class Session extends \OmegaUp\Controllers\Controller {
         return "{$username}{$suffix}";
     }
 
-    /**
-     * @omegaup-request-param string $storeToken
-     *
-     * @return array{isAccountCreation: bool}
-     */
-    public static function apiGoogleLogin(\OmegaUp\Request $r): array {
-        \OmegaUp\Validators::validateStringNonEmpty(
-            $r['storeToken'],
-            'storeToken'
+    public static function loginViaGoogle(
+        string $idToken,
+        string $gCsrfToken,
+        ?string $redirect = null
+    ): void {
+        // Verify the Google ID token on the server side:
+        // https://developers.google.com/identity/gsi/web/guides/verify-google-id-token?hl=en
+        $csrfTokenCookie = self::getSessionManagerInstance()->getCookie(
+            'g_csrf_token'
         );
 
-        $client = new \Google_Client();
-        $client->setClientId(OMEGAUP_GOOGLE_CLIENTID);
-        $client->setClientSecret(OMEGAUP_GOOGLE_SECRET);
+        if (is_null($csrfTokenCookie)) {
+            self::$log->error('Missing CSRF token cookie');
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGoogleInvalidCSRFToken',
+                'g_csrf_token'
+            );
+        }
+        if ($gCsrfToken !== $csrfTokenCookie) {
+            self::$log->error('Invalid CSRF token: mismatch');
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGoogleInvalidCSRFToken',
+                'g_csrf_token'
+            );
+        }
+
+        $client = new \Google_Client([
+            'client_id' => OMEGAUP_GOOGLE_CLIENTID,
+        ]);
 
         try {
             /** @var array{email: string, email_verified: int, name?: string, picture: string, locale: string} */
-            $payload = $client->verifyIdToken($r['storeToken']);
+            $payload = $client->verifyIdToken($idToken);
 
             // payload will have a superset of:
             //    [email] => johndoe@gmail.com
@@ -533,20 +588,22 @@ class Session extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        return self::LoginViaGoogle(
+        self::loginViaGoogleEmail(
             $payload['email'],
-            (isset($payload['name']) ? $payload['name'] : null)
+            (isset($payload['name']) ? $payload['name'] : null),
+            $redirect
         );
     }
 
-    /**
-     * @return array{isAccountCreation: bool}
-     */
-    public static function LoginViaGoogle(
+    public static function loginViaGoogleEmail(
         string $email,
-        ?string $name = null
-    ): array {
-        return self::thirdPartyLogin('Google', $email, $name);
+        ?string $name = null,
+        ?string $redirect = null
+    ): void {
+        $result = self::thirdPartyLogin('Google', $email, $name);
+        $isAccountCreation = $result['isAccountCreation'];
+
+        self::redirect($redirect, $isAccountCreation);
     }
 
     /**
@@ -596,8 +653,164 @@ class Session extends \OmegaUp\Controllers\Controller {
         self::redirect();
     }
 
+    /**
+     * Logs in via GitHub OAuth.
+     *
+     * @psalm-param non-empty-string $code
+     * @psalm-param non-empty-string $state
+     */
+    public static function loginViaGithub(
+        string $code,
+        string $state,
+        ?string $redirect = null
+    ): void {
+        $sessionManager = self::getSessionManagerInstance();
+        $storedState = $sessionManager->getCookie('github_oauth_state');
+        if (is_null($storedState) || $storedState !== $state) {
+            self::$log->error('Invalid GitHub CSRF token');
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGitHubInvalidCSRFToken',
+                'state'
+            );
+        }
+
+        $scopedGithub = new ScopedGitHub();
+
+        try {
+            $accessToken = self::exchangeGitHubCodeForToken(
+                $scopedGithub->github,
+                $code
+            );
+            $githubProfile = self::fetchGitHubUserProfile(
+                $scopedGithub->github,
+                $accessToken
+            );
+            $email = self::fetchGitHubUserEmail(
+                $scopedGithub->github,
+                $accessToken
+            );
+        } catch (\OmegaUp\Exceptions\ApiException $apiException) {
+            throw $apiException;
+        } catch (\Exception $exception) {
+            self::$log->error(
+                'Unable to login via GitHub',
+                ['exception' => $exception]
+            );
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGitHubError',
+                'error'
+            );
+        }
+
+        if (empty($email)) {
+            self::$log->error('GitHub email empty');
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGitHubNoEmail',
+                'error'
+            );
+        }
+
+        self::$log->info('User is logged in via GitHub');
+
+        $name = null;
+        if (
+            isset($githubProfile['name']) &&
+            $githubProfile['name'] !== ''
+        ) {
+            $name = strval($githubProfile['name']);
+        } elseif (isset($githubProfile['login'])) {
+            $name = strval($githubProfile['login']);
+        }
+
+        $result = \OmegaUp\Controllers\Session::thirdPartyLogin(
+            'GitHub',
+            strval($email),
+            $name
+        );
+
+        self::redirect($redirect, $result['isAccountCreation']);
+    }
+
+    public static function loginViaGitHubEmail(
+        string $email,
+        ?string $name = null,
+        ?string $redirect = null
+    ): void {
+        $result = self::thirdPartyLogin('GitHub', $email, $name);
+
+        self::redirect($redirect, $result['isAccountCreation']);
+    }
+
+    /**
+     * Wrapper to login with GitHub OAuth callback.
+     *
+     * @omegaup-request-param string $code
+     * @omegaup-request-param null|string $redirect
+     * @omegaup-request-param string $state
+     */
+    public static function loginViaGithubCallback(\OmegaUp\Request $r): void {
+        $code = $r->ensureString('code');
+        $state = $r->ensureString('state');
+        $redirect = $r->ensureOptionalString('redirect');
+
+        /** @psalm-suppress ArgumentTypeCoercion */
+        self::loginViaGithub($code, $state, $redirect);
+    }
+
+    /**
+     * @return \League\OAuth2\Client\Token\AccessTokenInterface
+     */
+    private static function exchangeGitHubCodeForToken(
+        \League\OAuth2\Client\Provider\Github $github,
+        string $code
+    ) {
+        return $github->getAccessToken('authorization_code', [
+            'code' => $code,
+        ]);
+    }
+
+    /**
+     * @return array{login?: string, name?: string}
+     */
+    private static function fetchGitHubUserProfile(
+        \League\OAuth2\Client\Provider\Github $github,
+        \League\OAuth2\Client\Token\AccessTokenInterface $accessToken
+    ): array {
+        // Type assertion to satisfy Psalm's type requirements
+        if (!$accessToken instanceof \League\OAuth2\Client\Token\AccessToken) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'loginGitHubError',
+                'error'
+            );
+        }
+        /** @var array{login?: string, name?: string} */
+        $profile = $github->getResourceOwner($accessToken)->toArray();
+        return $profile;
+    }
+
+    private static function fetchGitHubUserEmail(
+        \League\OAuth2\Client\Provider\Github $github,
+        \League\OAuth2\Client\Token\AccessTokenInterface $accessToken
+    ): string {
+        $request = $github->getAuthenticatedRequest(
+            'GET',
+            'https://api.github.com/user/emails',
+            $accessToken
+        );
+        /**
+         * @var list<array{email: string, primary: bool, verified: bool}>
+         */
+        $emails = $github->getParsedResponse($request);
+        foreach ($emails as $email) {
+            if (!empty($email['verified']) && !empty($email['primary'])) {
+                return strval($email['email']);
+            }
+        }
+        return '';
+    }
+
     private static function getRedirectUrl(?string $url = null): string {
-        $defaultRedirectUrl = '/profile/';
+        $defaultRedirectUrl = '/?fromLogin';
         if (is_null($url)) {
             return $defaultRedirectUrl;
         }
@@ -612,7 +825,12 @@ class Session extends \OmegaUp\Controllers\Controller {
             empty($redirectParsedUrl['host'])
         ) {
             $path = $redirectParsedUrl['path'] ?? '';
-            return $path !== '/logout/' ? $url : $defaultRedirectUrl;
+            if ($path === '/logout/') {
+                return $defaultRedirectUrl;
+            }
+
+            $separator = str_contains($url, '?') ? '&' : '?';
+            return "{$url}{$separator}fromLogin";
         }
         $redirectUrl = "{$redirectParsedUrl['scheme']}://{$redirectParsedUrl['host']}";
         if (isset($redirectParsedUrl['port'])) {
@@ -621,8 +839,14 @@ class Session extends \OmegaUp\Controllers\Controller {
         return $redirectUrl === OMEGAUP_URL ? $url : $defaultRedirectUrl;
     }
 
-    private static function redirect(?string $redirect = null): void {
-        $redirectUrl = self::getRedirectUrl($redirect);
+    private static function redirect(
+        ?string $redirect = null,
+        ?bool $isAccountCreation = false
+    ): void {
+        $redirectUrl = $isAccountCreation
+        ? '/profile?fromLogin'
+        : self::getRedirectUrl($redirect);
+
         header("Location: {$redirectUrl}");
         throw new \OmegaUp\Exceptions\ExitException();
     }

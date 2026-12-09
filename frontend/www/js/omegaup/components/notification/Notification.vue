@@ -17,115 +17,199 @@
       :class="{ 'notification-link': url }"
       @click="handleClick"
     >
-      <img class="d-block" width="80" :src="iconUrl" />
-      <template v-if="notificationMarkdown">
-        <omegaup-markdown :markdown="notificationMarkdown"></omegaup-markdown>
-      </template>
-      <div v-else-if="url">
-        <a :href="url">
+      <span
+        v-if="fontAwesomeIcon"
+        class="notification-icon d-flex align-items-center justify-content-center flex-shrink-0 mr-2"
+        :class="fontAwesomeIconColorClass"
+        aria-hidden="true"
+      >
+        <font-awesome-icon :icon="fontAwesomeIcon" />
+      </span>
+      <img
+        v-else
+        class="notification-image d-block flex-shrink-0 mr-2"
+        :src="iconUrl"
+        alt=""
+        aria-hidden="true"
+      />
+      <div class="notification-content flex-grow-1 text-break">
+        <template v-if="notificationMarkdown">
+          <omegaup-markdown :markdown="notificationMarkdown"></omegaup-markdown>
+        </template>
+        <template v-else-if="url">
+          <a :href="url">
+            {{ text }}
+          </a>
+        </template>
+        <template v-else>
           {{ text }}
-        </a>
-      </div>
-      <div v-else>
-        {{ text }}
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
-import { types } from '../../api_types';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
+import type { types } from '../../api_types';
 import T from '../../lang';
 import * as ui from '../../ui';
 import * as time from '../../time';
 
 import omegaup_Markdown from '../Markdown.vue';
 
-@Component({
+import { library } from '@fortawesome/fontawesome-svg-core';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import {
+  faBan,
+  faEnvelope,
+  faExclamationTriangle,
+  faInfoCircle,
+} from '@fortawesome/free-solid-svg-icons';
+library.add(faBan, faEnvelope, faExclamationTriangle, faInfoCircle);
+
+export default defineComponent({
+  name: 'Notification',
   components: {
+    FontAwesomeIcon,
     'omegaup-markdown': omegaup_Markdown,
   },
-})
-export default class Notification extends Vue {
-  @Prop() notification!: types.Notification;
+  props: {
+    notification: {
+      type: Object as PropType<types.Notification>,
+      required: true,
+    },
+    useFontAwesomeIcons: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  computed: {
+    fontAwesomeIcon(): string | null {
+      if (!this.useFontAwesomeIcons) {
+        return null;
+      }
 
-  get iconUrl(): string {
-    if (this.notification.contents.body) {
-      return this.notification.contents.body.iconUrl;
-    }
+      const iconMap: Record<string, string> = {
+        '/media/banned.svg': 'ban',
+        '/media/warning.svg': 'exclamation-triangle',
+        '/media/email.svg': 'envelope',
+        '/media/info.png': 'info-circle',
+      };
 
-    switch (this.notification.contents.type) {
-      case 'badge':
-        return `/media/dist/badges/${this.notification.contents.badge}.svg`;
-      case 'demotion':
-        if (this.notification.contents.status == 'banned') {
-          return '/media/banned.svg';
-        }
-        return '/media/warning.svg';
-      case 'general_notification':
-        return '/media/email.svg';
-      default:
-        return '/media/info.png';
-    }
-  }
+      if (this.notification.contents.body) {
+        return iconMap[this.notification.contents.body.iconUrl] ?? null;
+      }
 
-  get text(): string {
-    switch (this.notification.contents.type) {
-      case 'demotion':
-        return this.notification.contents.message || '';
-      case 'general_notification':
-        return this.notification.contents.message || '';
-      default:
-        return '';
-    }
-  }
+      switch (this.notification.contents.type) {
+        case 'badge':
+          return null;
+        case 'demotion':
+          if (this.notification.contents.status === 'banned') {
+            return 'ban';
+          }
+          return 'exclamation-triangle';
+        case 'general_notification':
+          return 'envelope';
+        default:
+          return 'info-circle';
+      }
+    },
 
-  get notificationMarkdown(): string {
-    if (this.notification.contents.body) {
-      return ui.formatString(
-        T[this.notification.contents.body.localizationString],
-        this.notification.contents.body.localizationParams,
-      );
-    }
-    switch (this.notification.contents.type) {
-      case 'badge':
-        return ui.formatString(T.notificationNewBadge, {
-          badgeName: T[`badge_${this.notification.contents.badge}_name`],
-        });
-      default:
-        return '';
-    }
-  }
+    fontAwesomeIconColorClass(): string {
+      switch (this.fontAwesomeIcon) {
+        case 'ban':
+          return 'text-danger';
+        case 'exclamation-triangle':
+          return 'text-warning';
+        case 'envelope':
+          return 'text-secondary';
+        case 'info-circle':
+          return 'text-info';
+        default:
+          return '';
+      }
+    },
 
-  get url(): string {
-    if (this.notification.contents.body) {
-      return this.notification.contents.body.url;
-    }
+    iconUrl(): string {
+      if (this.notification.contents.body) {
+        return this.notification.contents.body.iconUrl;
+      }
 
-    switch (this.notification.contents.type) {
-      case 'general_notification':
-        return this.notification.contents.url || '';
-      case 'badge':
-        return `/badge/${this.notification.contents.badge}/`;
-      case 'demotion':
-        // TODO: Add link to problem page.
-        return '';
-      default:
-        return '';
-    }
-  }
+      switch (this.notification.contents.type) {
+        case 'badge':
+          return `/media/dist/badges/${this.notification.contents.badge}.svg`;
+        case 'demotion':
+          if (this.notification.contents.status === 'banned') {
+            return '/media/banned.svg';
+          }
+          return '/media/warning.svg';
+        case 'general_notification':
+          return '/media/email.svg';
+        default:
+          return '/media/info.png';
+      }
+    },
 
-  get date() {
-    return time.formatDate(this.notification.timestamp);
-  }
+    text(): string {
+      switch (this.notification.contents.type) {
+        case 'demotion':
+          return this.notification.contents.message || '';
+        case 'general_notification':
+          return this.notification.contents.message || '';
+        default:
+          return '';
+      }
+    },
 
-  handleClick(): void {
-    if (this.url) {
-      this.$emit('remove', this.notification, this.url);
-    }
-  }
-}
+    notificationMarkdown(): string {
+      if (this.notification.contents.body) {
+        return ui.formatString(
+          T[this.notification.contents.body.localizationString],
+          this.notification.contents.body.localizationParams,
+        );
+      }
+      switch (this.notification.contents.type) {
+        case 'badge':
+          return ui.formatString(T.notificationNewBadge, {
+            badgeName: T[`badge_${this.notification.contents.badge}_name`],
+          });
+        default:
+          return '';
+      }
+    },
+
+    url(): string {
+      if (this.notification.contents.body) {
+        return this.notification.contents.body.url;
+      }
+
+      switch (this.notification.contents.type) {
+        case 'general_notification':
+          return this.notification.contents.url || '';
+        case 'badge':
+          return `/badge/${this.notification.contents.badge}/`;
+        case 'demotion':
+          // TODO: Add link to problem page.
+          return '';
+        default:
+          return '';
+      }
+    },
+
+    date(): string {
+      return time.formatDateLocalHHMM(this.notification.timestamp);
+    },
+  },
+  methods: {
+    handleClick(): void {
+      if (this.url) {
+        this.$emit('remove', this.notification, this.url);
+      }
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
@@ -137,6 +221,32 @@ export default class Notification extends Vue {
 .notification-date {
   font-size: 0.8rem;
   color: var(--notifications-notification-date-font-color);
+}
+
+.notification-icon,
+.notification-image {
+  width: 50px;
+  height: 50px;
+}
+
+.notification-icon {
+  font-size: 2rem;
+}
+
+.notification-content {
+  min-width: 0;
+}
+
+@media only screen and (max-width: 575.98px) {
+  .notification-icon,
+  .notification-image {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .notification-icon {
+    font-size: 1.5rem;
+  }
 }
 
 .notification-link {

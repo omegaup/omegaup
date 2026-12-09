@@ -18,6 +18,7 @@
           ></font-awesome-icon>
           <input
             v-model="username"
+            data-identity-username
             autocomplete="off"
             class="form-control username-input"
             size="20"
@@ -28,17 +29,17 @@
       <div class="form-group">
         <label class="w-100">
           {{ T.loginPassword }}
-          <input
+          <omegaup-password-input
             v-model="password"
+            data-identity-password
             autocomplete="off"
-            class="form-control password-input"
-            size="20"
-            type="password"
+            input-class="password-input"
+            :size="20"
           />
         </label>
       </div>
       <div class="form-group text-right">
-        <button class="btn btn-primary" type="submit">
+        <button class="btn btn-primary" type="submit" data-add-identity-button>
           {{ T.wordsAddIdentity }}
         </button>
       </div>
@@ -55,7 +56,11 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="identity in identities" :key="identity.username">
+        <tr
+          v-for="identity in identities"
+          :key="identity.username"
+          data-added-identity-username
+        >
           <td>{{ identity.username }}</td>
         </tr>
       </tbody>
@@ -64,31 +69,40 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
-import { types } from '../../api_types';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
+import type { types } from '../../api_types';
 import T from '../../lang';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
+import omegaup_PasswordInput from '../common/PasswordInput.vue';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'ManageIdentities',
   components: {
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
+    'omegaup-password-input': omegaup_PasswordInput,
   },
-})
-export default class ManageIdentities extends Vue {
-  @Prop() identities!: types.Identity[];
-
-  T = T;
-  username = '';
-  password = '';
-}
+  props: {
+    identities: {
+      type: Array as PropType<types.Identity[]>,
+      default: () => [],
+    },
+  },
+  emits: ['add-identity'],
+  data(): {
+    T: typeof T;
+    username: string;
+    password: string;
+  } {
+    return {
+      T,
+      username: '',
+      password: '',
+    };
+  },
+});
 </script>

@@ -5,6 +5,11 @@ namespace OmegaUp\Controllers;
 /**
  * ProblemsController
  *
+ * @psalm-type CDPLine=array{lineID: string,caseID: string, label: string, data: array{kind: 'line'|'multiline'|'array'|'matrix', value: string}}
+ * @psalm-type CDPCase=array{caseID: string,groupID: string, lines: list<CDPLine>, points: int,autoPoints: bool,output: string,name: string}
+ * @psalm-type CDPGroup=array{groupID: string,name: string,points: int,autoPoints: bool,ungroupedCase: bool,cases: list<CDPCase>}
+ * @psalm-type CDPCasesStore=array{groups: list<CDPGroup>,selected: array{groupID: string|null, caseID: string|null},layouts: list<array<string, string>>,hide: bool}
+ * @psalm-type CDP=array{problemName: string,problemMarkdown: string,problemCodeContent: string,problemCodeExtension: string, problemSolutionMarkdown: string, casesStore: CDPCasesStore}
  * @psalm-type Clarification=array{answer: null|string, assignment_alias?: null|string, author: string, clarification_id: int, contest_alias?: null|string, message: string, problem_alias: string, public: bool, receiver: null|string, time: \OmegaUp\Timestamp}
  * @psalm-type NominationStatus=array{alreadyReviewed: bool, canNominateProblem: bool, dismissed: bool, dismissedBeforeAc: bool, language: string, nominated: bool, nominatedBeforeAc: bool, solved: bool, tried: bool}
  * @psalm-type PageItem=array{class: string, label: string, page: int, url?: string}
@@ -12,56 +17,61 @@ namespace OmegaUp\Controllers;
  * @psalm-type InteractiveSettingsDistrib=array{idl: string, module_name: string, language: string, main_source: string, templates: array<string, string>}
  * @psalm-type ProblemStatement=array{images: array<string, string>, sources: array<string, string>, language: string, markdown: string}
  * @psalm-type InteractiveInterface=array{MakefileRules: list<array{Targets: list<string>, Requisites: list<string>, Compiler: string, Params: string, Debug: bool}>, ExecutableDescription: array{Args: list<string>, Env: array<string, string>}, Files: array<string, string>}
- * @psalm-type ProblemSettings=array{Cases: list<array{Cases: list<array{Name: string, Weight: float}>, Name: string}>, Limits: LimitsSettings, Slow: bool, Validator: array{GroupScorePolicy?: string, Lang?: string, Limits?: LimitsSettings, Name: string, Tolerance: float}, Interactive?: array{Interfaces: array<string, array<string, InteractiveInterface>>, Templates: array<string, string>, Main: string, ModuleName: string, ParentLang: string, LibinteractiveVersion: string}}
+ * @psalm-type SettingsCase=array{Name: string, Weight: float}
+ * @psalm-type SettingsCaseGroup=array{Cases: list<SettingsCase>, Name: string}
+ * @psalm-type ProblemSettings=array{Cases: list<SettingsCaseGroup>, Limits: LimitsSettings, Slow: bool, Validator: array{GroupScorePolicy?: string, Lang?: string, Limits?: LimitsSettings, Name: string, Tolerance: float}, Interactive?: array{Interfaces: array<string, array<string, InteractiveInterface>>, Templates: array<string, string>, Main: string, ModuleName: string, ParentLang: string, LibinteractiveVersion: string}}
  * @psalm-type ProblemSettingsDistrib=array{cases: array<string, array{in: string, out: string, weight?: float}>, interactive?: InteractiveSettingsDistrib, limits: LimitsSettings, validator: array{custom_validator?: array{language: string, limits?: LimitsSettings, source: string}, group_score_policy?: string, name: string, tolerance?: float}}
  * @psalm-type ProblemsetterInfo=array{classname: string, creation_date: \OmegaUp\Timestamp|null, name: string, username: string}
  * @psalm-type SettingLimits=array{input_limit: string, memory_limit: string, overall_wall_time_limit: string, time_limit: string}
- * @psalm-type ProblemInfo=array{accepts_submissions: boolean, commit: string, alias: string, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextSubmissionTimestamp?: \OmegaUp\Timestamp, points: float, preferred_language: null|string, problem_id: int, problemsetter: ProblemsetterInfo|null, quality_seal: bool, sample_input: null|string, settings: ProblemSettingsDistrib, source: null|string, statement: ProblemStatement, title: string, visibility: int}
+ * @psalm-type ProblemInfo=array{accepts_submissions: boolean, commit: string, alias: string, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextExecutionTimestamp?: \OmegaUp\Timestamp, nextSubmissionTimestamp?: \OmegaUp\Timestamp, points: float, preferred_language: null|string, problem_id: int, problemsetter: ProblemsetterInfo|null, quality_seal: bool, sample_input: null|string, settings: ProblemSettingsDistrib, source: null|string, statement: ProblemStatement, title: string, visibility: int, warningReasons?: list<string>}
  * @psalm-type UserInfoForProblem=array{loggedIn: bool, admin: bool, reviewer: bool}
  * @psalm-type RunMetadata=array{verdict: string, time: float, sys_time: int, wall_time: float, memory: int}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
  * @psalm-type ListItem=array{key: string, value: string}
- * @psalm-type ProblemListItem=array{accepted: int, alias: string, difficulty: float|null, difficulty_histogram: list<int>, points: float, problem_id: int, quality: float|null, quality_histogram: list<int>, quality_seal: bool, ratio: float, score: float, submissions: int, tags: list<array{name: string, source: string}>, title: string, visibility: int}
+ * @psalm-type ProblemListItem=array{accepted: int, alias: string, can_be_removed?: bool, difficulty: float|null, difficulty_histogram: list<int>, points: float, problem_id: int, quality: float|null, quality_histogram: list<int>, quality_seal: bool, ratio: float, score: float, submissions: int, tags: list<array{name: string, source: string}>, title: string, visibility: int}
  * @psalm-type Statements=array<string, string>
- * @psalm-type Run=array{guid: string, language: string, status: string, verdict: string, runtime: int, penalty: int, memory: int, score: float, contest_score: float|null, time: \OmegaUp\Timestamp, submit_delay: int, type: null|string, username: string, classname: string, alias: string, country: string, contest_alias: null|string, execution: null|string, output: null|string, status_memory: null|string, status_runtime: null|string}
- * @psalm-type ArenaProblemDetails=array{accepts_submissions: bool, alias: string, commit: string, input_limit: int, languages: list<string>, letter?: string, points: float, problem_id?: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<Run>,  settings?: ProblemSettingsDistrib, source?: string, statement?: ProblemStatement, title: string, visibility: int}
+ * @psalm-type Run=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, suggestions?: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
+ * @psalm-type ArenaProblemDetails=array{accepts_submissions: bool, alias: string, commit: string, input_limit: int, languages: list<string>, letter?: string, points: float, problem_id?: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<Run>,  settings?: ProblemSettingsDistrib, source?: string, statement?: ProblemStatement, title: string, visibility: int, warningReasons?: list<string>}
  * @psalm-type BestSolvers=array{classname: string, language: string, memory: float, runtime: float, time: \OmegaUp\Timestamp, username: string}
  * @psalm-type ProblemCasesContents=array<string, array{contestantOutput?: string, in: string, out: string}>
  * @psalm-type RunDetailsGroup=array{cases: list<CaseResult>, contest_score: float, group: string, max_score: float, score: float, verdict?: string}
- * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp}
+ * @psalm-type SubmissionFeedbackThread=array{author: string, authorClassname: string, submission_feedback_thread_id: int, text: string, timestamp: \OmegaUp\Timestamp}
+ * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int, feedback_thread?: list<SubmissionFeedbackThread>}
  * @psalm-type RunDetailsV2=array{admin: bool, cases: ProblemCasesContents, compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, groups?: list<RunDetailsGroup>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, feedback?: string, judged_by?: string, logs?: string, show_diff: string, source?: string, source_link?: bool, source_name?: string, source_url?: string, feedback: null|SubmissionFeedback}
- * @psalm-type RunWithDetails=array{guid: string, language: string, status: string, verdict: string, runtime: int, penalty: int, memory: int, score: float, contest_score: float|null, time: \OmegaUp\Timestamp, submit_delay: int, type: null|string, username: string, classname: string, alias: string, country: string, contest_alias: null|string, details: null|RunDetailsV2, execution: null|string, output: null|string, status_memory: null|string, status_runtime: null|string}
- * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
+ * @psalm-type RunWithDetails=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, details: null|RunDetailsV2, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
+ * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextExecutionTimestamp?: \OmegaUp\Timestamp, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
  * @psalm-type StatsPayload=array{alias: string, entity_type: string, cases_stats?: array<string, int>, pending_runs: list<string>, total_runs: int, verdict_counts: array<string, int>, max_wait_time?: \OmegaUp\Timestamp|null, max_wait_time_guid?: null|string, distribution?: array<int, int>, size_of_bucket?: float, total_points?: float}
  * @psalm-type SelectedTag=array{public: bool, tagname: string}
  * @psalm-type ProblemAdmin=array{role: string, username: string}
  * @psalm-type ProblemGroupAdmin=array{alias: string, name: string, role: string}
  * @psalm-type Signature=array{email: string, name: string, time: \OmegaUp\Timestamp}
  * @psalm-type ProblemVersion=array{author: Signature, commit: string, committer: Signature, message: string, parents: list<string>, tree: array<string, string>, version: string}
- * @psalm-type ProblemEditPayload=array{admins: list<ProblemAdmin>, alias: string, allowUserAddTags: bool, emailClarifications: bool, extraWallTime: float, groupAdmins: list<ProblemGroupAdmin>, inputLimit: int, groupScorePolicy: null|string, languages: string, levelTags: list<string>, log: list<ProblemVersion>, memoryLimit: float, outputLimit: int, overallWallTimeLimit: float, problemLevel: null|string, problemsetter?: ProblemsetterInfo, publicTags: list<string>, publishedRevision: ProblemVersion|null, selectedPublicTags: list<string>, selectedPrivateTags: list<string>, showDiff: string, solution: ProblemStatement|null, source: string, statement: ProblemStatement, statusError?: string, statusSuccess: bool, timeLimit: float, title: string, validLanguages: array<string, string>, validator: string, validatorTimeLimit: float|int, validatorTypes: array<string, null|string>, visibility: int, visibilityStatuses: array<string, int>}
+ * @psalm-type ProblemEditPayload=array{admins: list<ProblemAdmin>, alias: string, allowUserAddTags: bool, emailClarifications: bool, extraWallTime: float, groupAdmins: list<ProblemGroupAdmin>, inputLimit: int, groupScorePolicy: null|string, languages: string, levelTags: list<string>, log: list<ProblemVersion>, memoryLimit: float, outputLimit: int, overallWallTimeLimit: float, problemLevel: null|string, problemsetter?: ProblemsetterInfo, publicTags: list<string>, publishedRevision: ProblemVersion|null, selectedPublicTags: list<string>, selectedPrivateTags: list<string>, showDiff: string, solution: ProblemStatement|null, source: string, statement: ProblemStatement, statusError?: string, statusSuccess: bool, timeLimit: float, title: string, validLanguages: array<string, string>, validator: string, validatorTimeLimit: float|int, validatorTypes: array<string, null|string>, visibility: int, visibilityStatuses: array<string, int>, cdp: CDP|null}
  * @psalm-type Histogram=array{difficulty: float, difficultyHistogram: null|string, quality: float, qualityHistogram: null|string}
- * @psalm-type ProblemDetailsPayload=array{allowUserAddTags?: bool, allRuns?: list<Run>, totalRuns?: int, clarifications?: list<Clarification>, histogram: Histogram, levelTags?: list<string>, nominationStatus?: NominationStatus, problem: ProblemInfo, problemLevel?: null|string, publicTags?: list<string>, runs?: list<Run>, selectedPrivateTags?: list<string>, selectedPublicTags?: list<string>, solutionStatus?: string, solvers: list<BestSolvers>, user: UserInfoForProblem}
- * @psalm-type ProblemFormPayload=array{alias: string, allowUserAddTags: true, emailClarifications: bool, extraWallTime: int|string, groupScorePolicy: null|string, inputLimit: int|string, languages: string, levelTags: list<string>, memoryLimit: int|string, message?: string, outputLimit: int|string, overallWallTimeLimit: int|string, parameter: null|string, problem_level: string, publicTags: list<string>, selectedTags: list<SelectedTag>|null, showDiff: string, source: string, statusError: string, tags: list<array{name: null|string}>, timeLimit: int|string, title: string, validLanguages: array<string, string>, validator: string, validatorTimeLimit: int|string, validatorTypes: array<string, null|string>, visibility: int, visibilityStatuses: array<string, int>}
+ * @psalm-type ProblemDetailsPayload=array{allowUserAddTags?: bool, hasVisitedSection?: bool, allRuns?: list<Run>, totalRuns?: int, clarifications?: list<Clarification>, histogram: Histogram, isBookmarked?: bool, levelTags?: list<string>, nominationStatus?: NominationStatus, problem: ProblemInfo, problemLevel?: null|string, publicTags?: list<string>, reviewedProblemLevel?: null|string, reviewedPublicTags?: list<string>, reviewedQualitySeal?: bool, runs?: list<Run>, selectedPrivateTags?: list<string>, selectedPublicTags?: list<string>, solutionStatus: string, solvers: list<BestSolvers>, user: UserInfoForProblem, allowedSolutionsToSee: int}
+ * @psalm-type ProblemFormPayload=array{alias: string, allowUserAddTags: true, hasVisitedSection?: bool, emailClarifications: bool, extraWallTime: int|string, groupScorePolicy: null|string, inputLimit: int|string, languages: string, levelTags: list<string>, memoryLimit: int|string, message?: string, outputLimit: int|string, overallWallTimeLimit: int|string, parameter: null|string, problem_level: string, publicTags: list<string>, selectedTags: list<SelectedTag>|null, showDiff: string, source: string, statusError: string, tags: list<array{name: null|string}>, timeLimit: int|string, title: string, validLanguages: array<string, string>, validator: string, validatorTimeLimit: int|string, validatorTypes: array<string, null|string>, visibility: int, visibilityStatuses: array<string, int>}
  * @psalm-type ProblemsMineInfoPayload=array{isSysadmin: bool, privateProblemsAlert: bool, visibilityStatuses: array<string, int>, query: string|null}
- * @psalm-type ProblemListPayload=array{selectedTags: list<string>, loggedIn: bool, pagerItems: list<PageItem>, problems: list<ProblemListItem>, keyword: string, language: string, mode: string, column: string, languages: list<string>, columns: list<string>, modes: list<string>, tagData: list<array{name: null|string}>, tags: list<string>}
+ * @psalm-type ProblemListPayload=array{selectedTags: list<string>, loggedIn: bool, pagerItems: list<PageItem>, problems: list<ProblemListItem>, keyword: string, language: string, mode: string, column: string, languages: list<string>, columns: list<string>, modes: list<string>, tagData: list<array{name: null|string}>, tags: list<string>, solvedProblemAliases: list<string>, attemptedProblemAliases: list<string>}
  * @psalm-type RunsDiff=array{guid: string, new_score: float|null, new_status: null|string, new_verdict: null|string, old_score: float|null, old_status: null|string, old_verdict: null|string, problemset_id: int|null, username: string}
  * @psalm-type CommitRunsDiff=array<string, list<RunsDiff>>
  * @psalm-type AuthorsRank=array{ranking: list<array{author_ranking: int|null, author_score: float, classname: string, country_id: null|string, name: null|string, username: string}>, total: int}
  * @psalm-type TagWithProblemCount=array { name: string, problemCount: int }
  * @psalm-type CollectionDetailsByAuthorPayload=array{authorsRanking: AuthorsRank, selectedTags: list<string>, loggedIn: bool, pagerItems: list<PageItem>, problems: list<ProblemListItem>, keyword: string, language: string, mode: string, column: string, languages: list<string>, columns: list<string>, modes: list<string>, tagData: list<array{name: null|string}>, tags: list<string>, authors: list<string>}
- * @psalm-type CollectionDetailsByLevelPayload=array{frequentTags: list<TagWithProblemCount>, publicTags: list<TagWithProblemCount>, level: string, selectedTags: list<string>, loggedIn: bool, pagerItems: list<PageItem>, problems: list<ProblemListItem>, keyword: string, language: string, mode: string, column: string, languages: list<string>, columns: list<string>, modes: list<string>, tagData: list<array{name: null|string}>, tagsList: list<string>, difficulty: string}
+ * @psalm-type CollectionDetailsByLevelPayload=array{frequentTags: list<TagWithProblemCount>, publicTags: list<TagWithProblemCount>, level: string, selectedTags: list<string>, loggedIn: bool, pagerItems: list<PageItem>, problems: list<ProblemListItem>, keyword: string, language: string, mode: string, column: string, languages: list<string>, columns: list<string>, modes: list<string>, tagData: list<array{name: null|string}>, tagsList: list<string>, difficulty: string, hideProblemTagsPreference: bool}
  * @psalm-type Tag=array{name: string}
  * @psalm-type ProblemListCollectionPayload=array{levelTags: list<string>, problemCount: list<array{name: string, problems_per_tag: int}>, allTags: list<Tag>}
  * @psalm-type ProblemPrintDetailsPayload=array{details: ProblemDetails}
  * @psalm-type LibinteractiveError=array{description: string, field: string}
  * @psalm-type LibinteractiveGenPayload=array{error: LibinteractiveError|null, idl: null|string, language: null|string, name: null|string, os: null|string}
+ * @psalm-type ProblemRequestData=array{preventProblemsetOpen: bool, contestAlias: null|string, problemAlias: string, statementType: string, problemsetId: int|null}
  */
+
 class Problem extends \OmegaUp\Controllers\Controller {
     // SOLUTION STATUS
     const SOLUTION_NOT_FOUND = 'not_found';
     const SOLUTION_UNLOCKED = 'unlocked';
     const SOLUTION_LOCKED = 'locked';
-
+    const SOLUTION_NOT_LOGGED_IN = 'not_logged_in';
     const RESTRICTED_TAG_NAMES = [
         'problemRestrictedTagKarel',
         'problemRestrictedTagLanguage',
@@ -69,6 +79,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         'problemRestrictedTagInteractive',
         'problemRestrictedTagNoSubmissions',
     ];
+    const DEFAULT_LANGUAGE = 'es';
     const VALID_LANGUAGES = ['en', 'es', 'pt'];
     const VALID_SORTING_MODES = ['asc', 'desc'];
     const VALID_SORTING_COLUMNS = [
@@ -108,7 +119,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
     ];
 
     const SOURCE_EXTENSIONS = [
-        'py', 'cpp', 'c', 'java', 'kp', 'kj', 'in', 'out',
+        'py', 'cpp', 'c', 'java', 'kp', 'kj', 'rk', 'in', 'out',
     ];
 
     // Number of rows shown in problems list
@@ -122,23 +133,23 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
+     * @omegaup-request-param int|null $validator_time_limit
      * @omegaup-request-param null|string $visibility
      */
     private static function convertRequestToProblemParams(
@@ -157,29 +168,26 @@ class Problem extends \OmegaUp\Controllers\Controller {
             ) ?? false;
         }
         if (!is_null($r['extra_wall_time'])) {
-            $params['extra_wall_time'] = intval($r['extra_wall_time']);
+            $params['extra_wall_time'] = $r->ensureOptionalInt(
+                'extra_wall_time'
+            ) ?? 0;
         }
         if (!is_null($r['input_limit'])) {
-            $params['input_limit'] = intval($r['input_limit']);
+            $params['input_limit'] = $r->ensureOptionalInt('input_limit') ?? 0;
         }
-        /** @var null|array<string>|scalar $languages */
-        $languages = $r['languages'];
+        $languages = $r->ensureOptionalString('languages');
         if (!is_null($languages)) {
-            if (is_array($languages)) {
-                $params['languages'] = implode(',', $languages);
-            } else {
-                $params['languages'] = strval($languages);
-            }
+            $params['languages'] = $languages;
         }
         if (!is_null($r['memory_limit'])) {
-            $params['memory_limit'] = intval($r['memory_limit']);
+            $params['memory_limit'] = $r->ensureOptionalInt('memory_limit');
         }
         if (!is_null($r['output_limit'])) {
-            $params['output_limit'] = intval($r['output_limit']);
+            $params['output_limit'] = $r->ensureOptionalInt('output_limit');
         }
         if (!is_null($r['overall_wall_time_limit'])) {
-            $params['overall_wall_time_limit'] = intval(
-                $r['overall_wall_time_limit']
+            $params['overall_wall_time_limit'] = $r->ensureOptionalInt(
+                'overall_wall_time_limit'
             );
         }
         $problemLevel = $r->ensureOptionalString('problem_level');
@@ -195,7 +203,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $params['source'] = $source;
         }
         if (!is_null($r['time_limit'])) {
-            $params['time_limit'] = intval($r['time_limit']);
+            $params['time_limit'] = $r->ensureOptionalInt('time_limit');
         }
         $title = $r->ensureOptionalString('title');
         if (!is_null($title)) {
@@ -210,8 +218,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $params['validator'] = $validator;
         }
         if (!is_null($r['validator_time_limit'])) {
-            $params['validator_time_limit'] = intval(
-                $r['validator_time_limit']
+            $params['validator_time_limit'] = $r->ensureOptionalInt(
+                'validator_time_limit'
             );
         }
         $visibility = $r->ensureOptionalString('visibility');
@@ -349,29 +357,71 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 );
             }
             /** @var list<array{tagname: string, public: bool}>|null */
-            $selectedTags = !is_null($params->selectedTagsAsJSON) ? json_decode(
-                $params->selectedTagsAsJSON,
-                associative: true
-            ) : null;
-            if (empty($selectedTags)) {
+            $selectedTags = null;
+            $hasPublicTags = false;
+            if (!is_null($params->selectedTagsAsJSON)) {
+                $decoded = json_decode($params->selectedTagsAsJSON);
+                if (!is_array($decoded)) {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'parameterInvalid',
+                        'selected_tags'
+                    );
+                }
+                $selectedTags = [];
+                foreach ($decoded as $tag) {
+                    if (!is_object($tag)) {
+                        throw new \OmegaUp\Exceptions\InvalidParameterException(
+                            'parameterInvalid',
+                            'selected_tags'
+                        );
+                    }
+                    $tag = (array)$tag;
+                    if (!array_key_exists('tagname', $tag)) {
+                        throw new \OmegaUp\Exceptions\InvalidParameterException(
+                            'parameterEmpty',
+                            'tagname'
+                        );
+                    }
+                    if (!is_string($tag['tagname'])) {
+                        throw new \OmegaUp\Exceptions\InvalidParameterException(
+                            'parameterInvalid',
+                            'tagname'
+                        );
+                    }
+                    if (empty($tag['tagname'])) {
+                        throw new \OmegaUp\Exceptions\InvalidParameterException(
+                            'parameterEmpty',
+                            'tagname'
+                        );
+                    }
+                    if (array_key_exists('public', $tag)) {
+                        if (!is_bool($tag['public'])) {
+                            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                                'parameterInvalid',
+                                'public'
+                            );
+                        }
+                        $isPublic = $tag['public'];
+                    } else {
+                        $isPublic = false;
+                    }
+                    if (!$hasPublicTags) {
+                        $hasPublicTags = $isPublic;
+                    }
+                    $selectedTags[] = [
+                        'tagname' => $tag['tagname'],
+                        'public' => $isPublic,
+                    ];
+                }
+            }
+            $isLecture = $params->languages === '';
+            if (empty($selectedTags) && !$isLecture) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'problemEditTagPublicRequired',
                     'public_tags'
                 );
             }
-            $hasPublicTags = false;
-            foreach ($selectedTags as $tag) {
-                if (!$hasPublicTags) {
-                    $hasPublicTags = boolval($tag['public']);
-                }
-                if (empty($tag['tagname'])) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterEmpty',
-                        'tagname'
-                    );
-                }
-            }
-            if (!$hasPublicTags) {
+            if (!$hasPublicTags && !$isLecture) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'problemEditTagPublicRequired',
                     'public_tags'
@@ -399,12 +449,13 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $isRequired
         );
         if (!is_null($params->languages)) {
+            $languages = explode(',', $params->languages);
             \OmegaUp\Validators::validateValidSubset(
-                $params->languages,
+                $languages,
                 'languages',
                 array_merge(
                     [''],
-                    array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES)
+                    array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES())
                 )
             );
         }
@@ -412,12 +463,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         return [
             'problem' => $problem,
             'selectedTags' => $selectedTags,
-            'languages' => is_array(
-                $params->languages
-            ) ? join(
-                ',',
-                $params->languages
-            ) : $params->languages,
+            'languages' => $params->languages,
         ];
     }
 
@@ -431,33 +477,37 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
-     * @omegaup-request-param string $visibility
+     * @omegaup-request-param int|null $validator_time_limit
+     * @omegaup-request-param null|string $visibility
      */
     public static function apiCreate(\OmegaUp\Request $r): array {
+        \OmegaUp\Controllers\Controller::ensureNotInLockdown();
         $r->ensureMainUserIdentityIsOver13();
+
+        \OmegaUp\RateLimiter::assertWithinLimit($r->identity);
 
         self::createProblem(
             $r->user,
             $r->identity,
             self::convertRequestToProblemParams($r)
         );
+        self::invalidateProblemsAclCacheForIdentity($r->identity);
         return [
             'status' => 'ok',
         ];
@@ -651,6 +701,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
 
         \OmegaUp\Controllers\ACL::addUser($problem->acl_id, $user->user_id);
 
+        $adminIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
+            $r['usernameOrEmail']
+        );
+        self::invalidateProblemsAclCacheForIdentity($adminIdentity);
+
         return [
             'status' => 'ok',
         ];
@@ -694,6 +749,19 @@ class Problem extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
         \OmegaUp\Controllers\ACL::addGroup($problem->acl_id, $group->group_id);
+
+        $groupIdentities = \OmegaUp\DAO\GroupsIdentities::getGroupIdentities(
+            $group
+        );
+        foreach ($groupIdentities as $row) {
+            $identity = \OmegaUp\DAO\Identities::getByPK(
+                $row['identity_id']
+            );
+            if (is_null($identity)) {
+                continue;
+            }
+            self::invalidateProblemsAclCacheForIdentity($identity);
+        }
 
         return ['status' => 'ok'];
     }
@@ -834,7 +902,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 }
 
                 // After normalization problemTag becomes problemtag
-                if (strpos($tagName, 'problemtag') === 0) {
+                if (str_starts_with($tagName, 'problemtag')) {
                     // Starts with 'problemtag'
                     throw new \OmegaUp\Exceptions\InvalidParameterException(
                         'tagPrefixRestricted',
@@ -892,7 +960,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
         }
 
-        // Only admin is alowed to make modifications
+        // Only admin is allowed to make modifications
         if (!\OmegaUp\Authorization::isProblemAdmin($r->identity, $problem)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
@@ -901,6 +969,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
         if (!\OmegaUp\Authorization::isProblemAdmin($identity, $problem)) {
             throw new \OmegaUp\Exceptions\NotFoundException();
         }
+
+        $adminIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
+            $r['usernameOrEmail']
+        );
+        self::invalidateProblemsAclCacheForIdentity($adminIdentity);
 
         \OmegaUp\Controllers\ACL::removeUser(
             $problem->acl_id,
@@ -945,9 +1018,22 @@ class Problem extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        // Only admin is alowed to make modifications
+        // Only admin is allowed to make modifications
         if (!\OmegaUp\Authorization::isProblemAdmin($r->identity, $problem)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
+        }
+
+        $groupIdentities = \OmegaUp\DAO\GroupsIdentities::getGroupIdentities(
+            $group
+        );
+        foreach ($groupIdentities as $row) {
+            $identity = \OmegaUp\DAO\Identities::getByPK(
+                $row['identity_id']
+            );
+            if (is_null($identity)) {
+                continue;
+            }
+            self::invalidateProblemsAclCacheForIdentity($identity);
         }
 
         \OmegaUp\Controllers\ACL::removeGroup(
@@ -1211,25 +1297,25 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
      * @omegaup-request-param string $message
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
-     * @omegaup-request-param mixed $redirect
+     * @omegaup-request-param bool|string $redirect
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
+     * @omegaup-request-param int|null $validator_time_limit
      * @omegaup-request-param null|string $visibility
      */
     public static function apiUpdate(\OmegaUp\Request $r) {
@@ -1252,7 +1338,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 )
             ),
             $problemParams->updatePublished,
-            boolval($r['redirect'])
+            $r->ensureOptionalBool('redirect') ?? false
         );
         return [
             'rejudged' => $rejudged,
@@ -1364,7 +1450,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param LimitsSettings $a
      * @param LimitsSettings $b
      */
-    private static function diffLimitsSettings(array $a, array $b): bool {
+    private static function diffLimitsSettings($a, $b): bool {
         if (
             self::parseDuration($a['TimeLimit']) !==
             self::parseDuration($b['TimeLimit'])
@@ -1404,7 +1490,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param array{Limits: LimitsSettings, Slow: bool, Validator: array{GroupScorePolicy?: string, Lang?: string, Limits?: array{ExtraWallTime: string, MemoryLimit: int|string, OutputLimit: int|string, OverallWallTimeLimit: string, TimeLimit: string}, Name: string, Tolerance: float}} $a
      * @param array{Limits: LimitsSettings, Slow: bool, Validator: array{GroupScorePolicy?: string, Lang?: string, Limits?: array{ExtraWallTime: string, MemoryLimit: int|string, OutputLimit: int|string, OverallWallTimeLimit: string, TimeLimit: string}, Name: string, Tolerance: float}} $b
      */
-    private static function diffProblemSettings(array $a, array $b): bool {
+    private static function diffProblemSettings($a, $b): bool {
         if (self::diffLimitsSettings($a['Limits'], $b['Limits'])) {
             return true;
         }
@@ -1678,7 +1764,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $problem,
                 true
             );
-        } elseif (!empty(array_intersect(['kp', 'kj'], $languages))) {
+        } elseif (!empty(array_intersect(['kp', 'kj', 'rk'], $languages))) {
             \OmegaUp\Controllers\Problem::addTag(
                 'problemRestrictedTagKarel',
                 true,
@@ -1797,14 +1883,14 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
-     * @omegaup-request-param mixed $lang
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
+     * @omegaup-request-param string $lang
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
      * @omegaup-request-param string $message
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
      * @omegaup-request-param null|string $selected_tags
@@ -1812,12 +1898,12 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
      * @omegaup-request-param string $statement
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
-     * @omegaup-request-param string $visibility
+     * @omegaup-request-param int|null $validator_time_limit
+     * @omegaup-request-param null|string $visibility
      */
     public static function apiUpdateStatement(\OmegaUp\Request $r): array {
         $r->ensureMainUserIdentity();
@@ -1836,13 +1922,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 'problemNotFound'
             );
         }
-        \OmegaUp\Validators::validateStringNonEmpty(
-            $r['statement'],
-            'statement'
-        );
-        \OmegaUp\Validators::validateStringNonEmpty($r['message'], 'message');
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['lang'],
+        $statement = $r->ensureString('statement');
+        $message = $r->ensureString('message');
+        $language = $r->ensureOptionalEnum(
             'lang',
             \OmegaUp\Controllers\Problem::ISO639_1
         );
@@ -1851,9 +1933,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $r->user,
             $problem,
             directory: 'statements',
-            statement: $r['statement'],
-            message: $r['message'],
-            lang: $r['lang'],
+            statement: $statement,
+            message: $message,
+            lang: $language,
             updatePublished: $problemParams->updatePublished
         );
         return [
@@ -1893,27 +1975,27 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param null|string $group_score_policy
+     * @omegaup-request-param int|null $input_limit
      * @omegaup-request-param null|string $lang
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
      * @omegaup-request-param string $message
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
-     * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param string $solution
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
-     * @omegaup-request-param string $visibility
+     * @omegaup-request-param int|null $validator_time_limit
+     * @omegaup-request-param null|string $visibility
      */
     public static function apiUpdateSolution(\OmegaUp\Request $r): array {
         $r->ensureMainUserIdentity();
@@ -1933,16 +2015,16 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 'problemNotFound'
             );
         }
-        \OmegaUp\Validators::validateStringNonEmpty($r['solution'], 'solution');
-        \OmegaUp\Validators::validateStringNonEmpty($r['message'], 'message');
+        $solution = $r->ensureString('solution');
+        $message = $r->ensureString('message');
 
         self::updateStatement(
             $r->identity,
             $r->user,
             $problem,
             directory: 'solutions',
-            statement: $r['solution'],
-            message: $r['message'],
+            statement: $solution,
+            message: $message,
             lang: \OmegaUp\Controllers\Identity::getPreferredLanguage(
                 $r->identity
             ),
@@ -1977,6 +2059,19 @@ class Problem extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Cache::deleteFromCache(
             \OmegaUp\Cache::PROBLEM_SETTINGS_DISTRIB,
             "{$problem->alias}-{$problem->commit}"
+        );
+    }
+
+    private static function invalidateProblemsAclCacheForIdentity(
+        \OmegaUp\DAO\VO\Identities $identity
+    ): void {
+        $identityId = $identity->identity_id;
+        $userId = $identity->user_id ?? 'null';
+        $cacheKey = "{$identityId}-{$userId}";
+
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::PROBLEM_IDENTITY_TYPE,
+            $cacheKey
         );
     }
 
@@ -2090,7 +2185,19 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     ) {
                         throw new \OmegaUp\Exceptions\ForbiddenAccessException();
                     }
-                    // TODO: Check start times.
+
+                    $assignment = \OmegaUp\DAO\Assignments::getAssignmentForProblemset(
+                        $problemsetId
+                    );
+
+                    if (
+                        !is_null($assignment)
+                        && $assignment->start_time->time > \OmegaUp\Time::get()
+                    ) {
+                        throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                            'problemNotFound'
+                        );
+                    }
                 }
             }
             $response['problemset'] = $problemset['problemset'];
@@ -2315,7 +2422,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
     private static function getProblemSettingsDistrib(
         \OmegaUp\DAO\VO\Problems $problem,
         string $commit
-    ): array {
+    ) {
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::PROBLEM_SETTINGS_DISTRIB,
             "{$problem->alias}-{$problem->commit}",
@@ -2381,10 +2488,51 @@ class Problem extends \OmegaUp\Controllers\Controller {
             "Content-Disposition: attachment;filename={$problem->alias}.zip"
         );
         header('Content-Transfer-Encoding: binary');
-        $problemArtifacts = new \OmegaUp\ProblemArtifacts(
-            strval($problem->alias)
-        );
-        $problemArtifacts->download();
+
+        // Try to download from the published branch first. If it doesn't exist,
+        // fallback to the current commit.
+        $problemArtifacts = null;
+        try {
+            $problemArtifacts = new \OmegaUp\ProblemArtifacts(
+                strval($problem->alias),
+                'published'
+            );
+        } catch (\Exception $e) {
+            self::$log->warning(
+                "Failed to get published revision for {$problem->alias}, " .
+                'falling back to current commit',
+                ['exception' => $e],
+            );
+            try {
+                $problemArtifacts = new \OmegaUp\ProblemArtifacts(
+                    strval($problem->alias),
+                    strval($problem->commit)
+                );
+            } catch (\Exception $e) {
+                self::$log->error(
+                    "Failed to get problem artifacts for {$problem->alias} " .
+                    'using current commit',
+                    ['exception' => $e],
+                );
+                throw new \OmegaUp\Exceptions\ServiceUnavailableException(
+                    'gitServerError',
+                    $e
+                );
+            }
+        }
+
+        try {
+            $problemArtifacts->download();
+        } catch (\Exception $e) {
+            self::$log->error(
+                "Failed to download problem {$problem->alias}",
+                ['exception' => $e],
+            );
+            throw new \OmegaUp\Exceptions\ServiceUnavailableException(
+                'downloadError',
+                $e
+            );
+        }
 
         // Since all the headers and response have been sent, make the API
         // caller to exit quietly.
@@ -2504,7 +2652,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param bool|null $show_solvers
      * @omegaup-request-param null|string $statement_type
      */
-    public static function apiDetails(\OmegaUp\Request $r): array {
+    public static function apiDetails(\OmegaUp\Request $r) {
         $showSolvers = $r->ensureOptionalBool('show_solvers') ?? false;
         $preventProblemsetOpen = $r->ensureOptionalBool(
             'prevent_problemset_open'
@@ -2604,6 +2752,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         bool $preventProblemsetOpen,
         ?string $contestAlias = null
     ): ?array {
+        if (is_null($problem->problem_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
         // Get the expected commit version.
         $commit = $problem->commit;
         $version = strval($problem->current_version);
@@ -2648,7 +2799,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         }
 
         // Add the problem to the response
-        $response['problem_id'] = intval($problem->problem_id);
+        $response['problem_id'] = $problem->problem_id;
         $response['title'] = strval($problem->title);
         $response['alias'] = strval($problem->alias);
         $response['input_limit'] = $problem->input_limit;
@@ -2717,15 +2868,34 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     $response['creation_date']
                 ),
             ];
+
+            // If problem has warning/banned status and user is the owner,
+            // show the warning reasons so they can fix the issue
+            $isWarningOrBanned = in_array(
+                $problem->visibility,
+                [
+                    \OmegaUp\ProblemParams::VISIBILITY_PRIVATE_WARNING,
+                    \OmegaUp\ProblemParams::VISIBILITY_PUBLIC_WARNING,
+                    \OmegaUp\ProblemParams::VISIBILITY_PRIVATE_BANNED,
+                    \OmegaUp\ProblemParams::VISIBILITY_PUBLIC_BANNED,
+                ],
+                strict: true
+            );
+            $isOwner = (
+                !is_null($loggedIdentity) &&
+                !is_null($loggedIdentity->user_id) &&
+                $loggedIdentity->user_id === $acl->owner_id
+            );
+            if ($isWarningOrBanned && $isOwner) {
+                $response['warningReasons'] = \OmegaUp\DAO\QualityNominations::getDemotionRationales(
+                    $problem->problem_id
+                );
+            }
         } else {
             unset($response['source']);
         }
 
-        $problemsetId = !is_null(
-            $problemset
-        ) ? intval(
-            $problemset->problemset_id
-        ) : null;
+        $problemsetId = $problemset?->problemset_id ?? null;
 
         $isPracticeMode = false;
         $container = null;
@@ -2787,16 +2957,22 @@ class Problem extends \OmegaUp\Controllers\Controller {
             }
         } elseif ($showSolvers) {
             $response['solvers'] = \OmegaUp\DAO\Runs::getBestSolvingRunsForProblem(
-                intval($problem->problem_id)
+                $problem->problem_id
             );
         }
 
-        if (!is_null($loggedIdentity)) {
+        if (
+            !is_null(
+                $loggedIdentity
+            ) && !is_null(
+                $loggedIdentity->identity_id
+            )
+        ) {
             // Get all the available runs done by the current_user
             $runsArray = \OmegaUp\DAO\Runs::getForProblemDetails(
-                intval($problem->problem_id),
+                $problem->problem_id,
                 $isPracticeMode ? null : $problemsetId,
-                intval($loggedIdentity->identity_id)
+                $loggedIdentity->identity_id
             );
 
             // Add each filtered run to an array
@@ -2810,26 +2986,33 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $response['runs'] = $results;
 
             \OmegaUp\DAO\ProblemViewed::MarkProblemViewed(
-                intval($loggedIdentity->identity_id),
-                intval($problem->problem_id)
+                $loggedIdentity->identity_id,
+                $problem->problem_id
             );
             if ($container instanceof \OmegaUp\DAO\VO\Contests) {
                 $lastRunTime = null;
 
-                if (($n = count($runsArray)) > 0) {
-                    $lastRun = $runsArray[$n - 1];
-                    $lastRunTime = $lastRun['time'];
+                if (count($runsArray) > 0) {
+                    $lastRunTime = max(
+                        array_map(
+                            fn($run) => $run['time'],
+                            $runsArray
+                        )
+                    );
                 }
                 $response['nextSubmissionTimestamp'] = \OmegaUp\DAO\Runs::nextSubmissionTimestamp(
                     $container,
+                    $lastRunTime
+                );
+                $response['nextExecutionTimestamp'] = \OmegaUp\DAO\Runs::nextExecutionTimestamp(
                     $lastRunTime
                 );
             }
 
             // Fill nomination status
             $nominationStatus = \OmegaUp\DAO\QualityNominations::getNominationStatusForProblem(
-                intval($problem->problem_id),
-                intval($loggedIdentity->user_id)
+                $problem->problem_id,
+                $loggedIdentity->user_id
             );
             $response['nominationStatus'] = [
                 'alreadyReviewed' => \OmegaUp\DAO\QualityNominations::reviewerHasQualityTagNominatedProblem(
@@ -2863,12 +3046,16 @@ class Problem extends \OmegaUp\Controllers\Controller {
             explode(',', $problem->languages)
         );
         $response['accepts_submissions'] = !empty($response['languages']);
-        $response['karel_problem'] = count(
+        $legacyKarelLanguages = count(
             array_intersect(
                 $response['languages'],
                 ['kp', 'kj']
             )
-        ) === 2;
+        );
+        $response['karel_problem'] = (
+            $legacyKarelLanguages === 2 ||
+            in_array('rk', $response['languages'], true)
+        );
         $response['limits'] = [
             'input_limit' => ($response['input_limit'] / 1024) . ' KiB',
             'memory_limit' => (
@@ -2900,6 +3087,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 intval($loggedIdentity->identity_id)
             );
         }
+
         return $response;
     }
 
@@ -2982,14 +3170,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     'problemSolutionNotVisible'
                 );
             }
-            $seenSolutions = \OmegaUp\DAO\ProblemsForfeited::getProblemsForfeitedCount(
+            $seenSolutions = \OmegaUp\DAO\ProblemsForfeited::getProblemsForfeitedCountInDay(
                 $r->user
             );
             $allowedSolutions = intval(
-                \OmegaUp\DAO\Problems::getProblemsSolvedCount(
-                    $r->identity
-                ) /
-                \OmegaUp\Controllers\ProblemForfeited::SOLVED_PROBLEMS_PER_ALLOWED_SOLUTION
+                \OmegaUp\Controllers\ProblemForfeited::SOLUTIONS_ALLOWED_TO_SEE_PER_DAY
             );
             // Validate that the user will not exceed the number of allowed solutions.
             if ($seenSolutions >= $allowedSolutions) {
@@ -3410,7 +3595,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         ?string $language = null,
         ?int $identityId = null,
         ?int $offset = 0,
-        ?int $rowCount = 100
+        ?int $rowCount = 100,
+        ?string $execution = null,
+        ?string $output = null,
     ): array {
         // Get our runs
         [
@@ -3425,6 +3612,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             identityId: $identityId,
             offset: $offset,
             rowCount: $rowCount,
+            execution: $execution,
+            output: $output,
         );
 
         $allRuns = [];
@@ -3451,6 +3640,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $status
      * @omegaup-request-param null|string $username
      * @omegaup-request-param null|string $verdict
+     * @omegaup-request-param null|string $execution
+     * @omegaup-request-param null|string $output
      *
      * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
      *
@@ -3499,7 +3690,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $r->ensureOptionalString('language'),
                 !is_null($identity) ? intval($identity->identity_id) : null,
                 max($r->ensureOptionalInt('offset') ?? 0, 0),
-                $r->ensureOptionalInt('rowcount') ?? 100
+                $r->ensureOptionalInt('rowcount') ?? 100,
+                $r->ensureOptionalString('execution'),
+                $r->ensureOptionalString('output')
             );
         }
         // Get all the available runs
@@ -3758,73 +3951,58 @@ class Problem extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @return array{difficultyRange: array{0: int, 1: int}|null, keyword: string, language: string, minVisibility: int, sortOrder: string, orderBy: string, page: int, programmingLanguages: list<string>, requireAllTags: bool, tags: list<string>, authors: list<string>}
+     * @return array{difficultyRange: array{0: int, 1: int}|null, keyword: string, language: string, minVisibility: int, sortOrder: string, orderBy: string, page: int, programmingLanguages: list<string>, requireAllTags: bool, tags: list<string>, authors: list<string>, excludedTags: list<string>, solvedStatus: string, matchAnyLanguage: bool}
      *
      * @omegaup-request-param null|string $difficulty_range
-     * @omegaup-request-param mixed $language
+     * @omegaup-request-param ''|'all'|'en'|'es'|'pt'|null $language
      * @omegaup-request-param int|null $max_difficulty
      * @omegaup-request-param int|null $min_difficulty
      * @omegaup-request-param int|null $min_visibility
-     * @omegaup-request-param mixed $only_karel
-     * @omegaup-request-param mixed $order_by
+     * @omegaup-request-param bool|null $only_karel
+     * @omegaup-request-param ''|'accepted'|'creation_date'|'difficulty'|'points'|'problem_id'|'quality'|'ratio'|'score'|'submissions'|'title'|null $order_by
      * @omegaup-request-param int|null $page
      * @omegaup-request-param null|string $programming_languages
      * @omegaup-request-param null|string $query
-     * @omegaup-request-param mixed $require_all_tags
-     * @omegaup-request-param mixed $some_tags
-     * @omegaup-request-param mixed $sort_order
+     * @omegaup-request-param bool|null $require_all_tags
+     * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
+     * @omegaup-request-param bool|null $some_tags
+     * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
      */
     private static function validateListParams(\OmegaUp\Request $r) {
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['sort_order'],
+        $sortOrder = $r->ensureOptionalEnum(
             'sort_order',
-            array_merge(
-                [''],
-                \OmegaUp\Controllers\Problem::VALID_SORTING_MODES
-            )
-        );
-        \OmegaUp\Validators::validateOptionalNumber($r['page'], 'page');
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['order_by'],
+            array_merge([''], \OmegaUp\Controllers\Problem::VALID_SORTING_MODES)
+        ) ?? '';
+        $orderBy = $r->ensureOptionalEnum(
             'order_by',
             array_merge(
                 [''],
                 \OmegaUp\Controllers\Problem::VALID_SORTING_COLUMNS
             )
-        );
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['language'],
+        ) ?? '';
+        $page = $r->ensureOptionalInt('page') ?? 0;
+        $language = $r->ensureOptionalEnum(
             'language',
             array_merge(
                 ['all', ''],
                 \OmegaUp\Controllers\Problem::VALID_LANGUAGES
             )
-        );
+        ) ?? '';
 
         $tags = $r->getStringList('tag', []);
+        $excludedTags = $r->getStringList('excluded_tag', []);
         $authors = $r->getStringList('author', []);
 
         $keyword = substr($r->ensureOptionalString('query') ?? '', 0, 256);
         if (!$keyword) {
             $keyword = '';
         }
-        \OmegaUp\Validators::validateOptionalNumber(
-            $r['min_difficulty'],
-            'min_difficulty'
-        );
-        \OmegaUp\Validators::validateOptionalNumber(
-            $r['max_difficulty'],
-            'max_difficulty'
-        );
-        \OmegaUp\Validators::validateOptionalNumber(
-            $r['min_visibility'],
+        $minDifficulty = $r->ensureOptionalInt('min_difficulty');
+        $maxDifficulty = $r->ensureOptionalInt('max_difficulty');
+        $minVisibility = $r->ensureOptionalInt(
             'min_visibility'
-        );
-        $minVisibility = empty(
-            $r['min_visibility']
-        ) ? \OmegaUp\ProblemParams::VISIBILITY_PUBLIC : intval(
-            $r['min_visibility']
-        );
+        ) ?? \OmegaUp\ProblemParams::VISIBILITY_PUBLIC;
+
         $difficultyRange = null;
         $difficultyRangeParam = $r->ensureOptionalString('difficulty_range');
         if (!empty($difficultyRangeParam)) {
@@ -3840,8 +4018,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         $programmingLanguageParam = $r->ensureOptionalString(
             'programming_languages'
         );
-        if (isset($r['only_karel'])) {
-            $programmingLanguages = ['kp', 'kj'];
+        $onlyKarel = $r->ensureOptionalBool('only_karel');
+        if ($onlyKarel) {
+            $programmingLanguages = ['kp', 'kj', 'rk'];
         } elseif (!empty($programmingLanguageParam)) {
             $programmingLanguages = explode(
                 ',',
@@ -3850,23 +4029,32 @@ class Problem extends \OmegaUp\Controllers\Controller {
         } else {
             $programmingLanguages = [];
         }
+        $someTags = $r->ensureOptionalBool('some_tags');
+        $requireAllTags = $r->ensureOptionalBool('require_all_tags');
+        $solvedStatus = $r->ensureOptionalEnum(
+            'solved_status',
+            ['all', 'solved', 'attempted', 'unsolved']
+        ) ?? 'all';
 
         return [
-            'sortOrder' => strval($r['sort_order']),
-            'page' => intval($r['page']),
-            'orderBy' => strval($r['order_by']),
-            'language' => strval($r['language']),
+            'sortOrder' => $sortOrder,
+            'page' => $page,
+            'orderBy' => $orderBy,
+            'language' => $language,
             'tags' => $tags,
             'keyword' => $keyword,
-            'requireAllTags' => !isset(
-                $r['require_all_tags']
-            ) ? !isset(
-                $r['some_tags']
-            ) : boolval($r['require_all_tags']),
+            'requireAllTags' => is_null(
+                $requireAllTags
+            ) ? is_null(
+                $someTags
+            ) : $requireAllTags,
             'programmingLanguages' => $programmingLanguages,
+            'matchAnyLanguage' => $onlyKarel === true,
             'difficultyRange' => $difficultyRange,
             'minVisibility' => $minVisibility,
             'authors' => $authors,
+            'excludedTags' => $excludedTags,
+            'solvedStatus' => $solvedStatus,
         ];
     }
 
@@ -3920,22 +4108,23 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param null|string $difficulty
      * @omegaup-request-param null|string $difficulty_range
-     * @omegaup-request-param mixed $language
+     * @omegaup-request-param ''|'all'|'en'|'es'|'pt'|null $language
      * @omegaup-request-param null|string $level
      * @omegaup-request-param int|null $max_difficulty
      * @omegaup-request-param int|null $min_difficulty
      * @omegaup-request-param int|null $min_visibility
      * @omegaup-request-param int|null $offset
-     * @omegaup-request-param mixed $only_karel
-     * @omegaup-request-param bool $only_quality_seal
-     * @omegaup-request-param mixed $order_by
+     * @omegaup-request-param bool|null $only_karel
+     * @omegaup-request-param bool|null $only_quality_seal
+     * @omegaup-request-param ''|'accepted'|'creation_date'|'difficulty'|'points'|'problem_id'|'quality'|'ratio'|'score'|'submissions'|'title'|null $order_by
      * @omegaup-request-param int|null $page
      * @omegaup-request-param null|string $programming_languages
      * @omegaup-request-param null|string $query
-     * @omegaup-request-param mixed $require_all_tags
+     * @omegaup-request-param bool|null $require_all_tags
      * @omegaup-request-param int|null $rowcount
-     * @omegaup-request-param mixed $some_tags
-     * @omegaup-request-param mixed $sort_order
+     * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
+     * @omegaup-request-param bool|null $some_tags
+     * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
      */
     public static function apiList(\OmegaUp\Request $r) {
         // Authenticate request
@@ -3967,12 +4156,15 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'orderBy' => $orderBy,
             'language' => $language,
             'tags' => $tags,
+            'excludedTags' => $excludedTags,
             'keyword' => $keyword,
             'requireAllTags' => $requireAllTags,
             'programmingLanguages' => $programmingLanguages,
+            'matchAnyLanguage' => $matchAnyLanguage,
             'difficultyRange' => $difficultyRange,
             'minVisibility' => $minVisibility,
             'authors' => $authors,
+            'solvedStatus' => $solvedStatus,
         ] = self::validateListParams($r);
 
         return self::getListImpl(
@@ -3986,6 +4178,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $keyword,
             $requireAllTags,
             $programmingLanguages,
+            $matchAnyLanguage,
             $minVisibility,
             $difficultyRange,
             $r->identity,
@@ -3993,7 +4186,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $onlyQualitySeal,
             $level,
             $difficulty,
-            $authors
+            $authors,
+            $solvedStatus,
+            $excludedTags
         );
     }
 
@@ -4002,6 +4197,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param list<string> $authors
      * @param array{0: int, 1: int}|null $difficultyRange
      * @param list<string> $programmingLanguages
+     * @param list<string> $excludedTags
      * @return array{results: list<ProblemListItem>, total: int}
      */
     private static function getListImpl(
@@ -4015,6 +4211,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $keyword,
         bool $requireAllTags,
         array $programmingLanguages,
+        bool $matchAnyLanguage,
         int $minVisibility,
         ?array $difficultyRange,
         ?\OmegaUp\DAO\VO\Identities $identity,
@@ -4022,7 +4219,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         bool $onlyQualitySeal,
         ?string $level,
         string $difficulty,
-        array $authors
+        array $authors,
+        string $solvedStatus,
+        array $excludedTags = []
     ) {
         $authorIdentityId = null;
         $authorUserId = null;
@@ -4076,7 +4275,10 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $onlyQualitySeal,
             $level,
             $difficulty,
-            $authors
+            $authors,
+            $matchAnyLanguage,
+            $solvedStatus,
+            $excludedTags
         );
         return [
             'total' => $count,
@@ -4097,15 +4299,10 @@ class Problem extends \OmegaUp\Controllers\Controller {
     public static function apiAdminList(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
 
-        $r->ensureOptionalInt('page');
-        $r->ensureOptionalInt('page_size');
-
-        $page = (isset($r['page']) ? intval($r['page']) : 1);
-        $pageSize = (isset(
-            $r['page_size']
-        ) ? intval(
-            $r['page_size']
-        ) : \OmegaUp\Controllers\Problem::PAGE_SIZE);
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $pageSize = $r->ensureOptionalInt(
+            'page_size'
+        ) ?? \OmegaUp\Controllers\Problem::PAGE_SIZE;
 
         $query = substr(
             $r->ensureOptionalString('query') ?? '',
@@ -4162,6 +4359,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $problem,
                 public: false,
                 showUserTags: $problem->allow_user_add_tags
+            );
+            $problemArray['can_be_removed'] = !\OmegaUp\DAO\Problems::hasSubmissionsOrHasBeenUsedInCoursesOrContests(
+                $problem
             );
             $addedProblems[] = $problemArray;
         }
@@ -4242,6 +4442,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $problem,
                 public: false,
                 showUserTags: $problem->allow_user_add_tags
+            );
+            $problemArray['can_be_removed'] = !\OmegaUp\DAO\Problems::hasSubmissionsOrHasBeenUsedInCoursesOrContests(
+                $problem
             );
             $addedProblems[] = $problemArray;
         }
@@ -4438,7 +4641,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @psalm-suppress ReferenceConstraintViolation for some reason, psalm cannot correctly infer the type for $problemSettings['Validator']['Limit']
      */
     private static function updateProblemSettings(
-        array &$problemSettings,
+        &$problemSettings,
         \OmegaUp\ProblemParams $params
     ): void {
         if (!is_null($params->extraWallTime)) {
@@ -4539,10 +4742,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @return array{entrypoint: string, templateProperties: array{payload: ProblemDetailsPayload, title: \OmegaUp\TranslationString}}
      *
      * @omegaup-request-param null|string $contest_alias
-     * @omegaup-request-param null|string $lang
      * @omegaup-request-param bool|null $prevent_problemset_open
      * @omegaup-request-param null|string $problem_alias
-     * @omegaup-request-param mixed $problemset_id
+     * @omegaup-request-param int|null $problemset_id
      * @omegaup-request-param null|string $statement_type
      */
     public static function getProblemDetailsForTypeScript(
@@ -4554,115 +4756,17 @@ class Problem extends \OmegaUp\Controllers\Controller {
             // Do nothing. Not logged user can access here
             $r->identity = null;
         }
-        $preventProblemsetOpen = $r->ensureOptionalBool(
-            'prevent_problemset_open'
-        ) ?? false;
-        $contestAlias = $r->ensureOptionalString(
-            'contest_alias',
-            required: false,
-            validator: fn (string $alias) => \OmegaUp\Validators::alias($alias)
-        );
-        $problemAlias = $r->ensureString(
-            'problem_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
-        );
-        [
-            'problem' => $problem,
-            'problemset' => $problemset,
-        ] = self::getValidProblemAndProblemset(
-            $r->identity,
-            $contestAlias,
-            $problemAlias,
-            $r->ensureOptionalString('statement_type') ?? '',
-            !is_null($r['problemset_id']) ? intval($r['problemset_id']) : null
-        );
-        if (is_null($problem)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
-        }
 
-        // Get problem details from API
-        $details = self::getProblemDetails(
-            $r->identity,
-            $problem,
-            $problemset,
-            \OmegaUp\Controllers\Identity::getPreferredLanguage($r->identity),
-            showSolvers: false,
-            preventProblemsetOpen: $preventProblemsetOpen,
-            contestAlias: $contestAlias,
-        );
-        if (is_null($details)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
-        }
+        $requestData = self::extractRequestData($r);
 
-        $sampleInput = null;
-        if (
-            isset($details['settings']['cases']) &&
-            isset($details['settings']['cases']['sample']) &&
-            isset($details['settings']['cases']['sample']['in'])
-        ) {
-            $sampleInput = strval(
-                $details['settings']['cases']['sample']['in']
-            );
-        }
+        [$problem, $details] = self::getProblemBaseData(
+            $r->identity,
+            $requestData
+        );
 
         $response = [
             'templateProperties' => [
-                'payload' => [
-                    'solvers' => \OmegaUp\DAO\Runs::getBestSolvingRunsForProblem(
-                        intval($problem->problem_id)
-                    ),
-                    'histogram' => [
-                        'difficultyHistogram' => $problem->difficulty_histogram,
-                        'qualityHistogram' => $problem->quality_histogram,
-                        'quality' => floatval($problem->quality),
-                        'difficulty' => floatval($problem->difficulty),
-                    ],
-                    'problem' => [
-                        'alias' => $details['alias'],
-                        'karel_problem' => count(
-                            array_intersect(
-                                $details['languages'],
-                                ['kp', 'kj']
-                            )
-                        ) === 2,
-                        'commit' => $details['commit'],
-                        'languages' => $details['languages'],
-                        'preferred_language' => $details['preferred_language'] ?? null,
-                        'limits' => [
-                            'input_limit' => (
-                                $details['input_limit'] / 1024
-                            ) . ' KiB',
-                            'memory_limit' => (
-                                intval(
-                                    $details['settings']['limits']['MemoryLimit']
-                                ) / 1024 / 1024
-                            ) . ' MiB',
-                            'overall_wall_time_limit' => $details['settings']['limits']['OverallWallTimeLimit'],
-                            'time_limit' => $details['settings']['limits']['TimeLimit'],
-                        ],
-                        'points' => $details['points'],
-                        'problem_id' => intval($details['problem_id']),
-                        'problemsetter' => $details['problemsetter'] ?? null,
-                        'quality_seal' => $details['quality_seal'],
-                        'sample_input' => $sampleInput,
-                        'settings' => $details['settings'],
-                        'statement' => $details['statement'],
-                        'source' => (
-                            isset($details['source']) ?
-                            strval($details['source']) :
-                            null
-                        ),
-                        'title' => $details['title'],
-                        'visibility' => $details['visibility'],
-                        'accepts_submissions' => $details['accepts_submissions'],
-                        'input_limit' => $details['input_limit'],
-                    ],
-                    'user' => [
-                        'loggedIn' => false,
-                        'admin' => false,
-                        'reviewer' => false,
-                    ],
-                ],
+                'payload' => [],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleProblem'
                 ),
@@ -4670,11 +4774,10 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'entrypoint' => 'problem_details',
         ];
 
-        if (
-            is_null($r->identity)
-            || is_null($r->identity->user_id)
-            || is_null($problem->problem_id)
-        ) {
+        $basePayload = self::buildUnloggedPayload($problem, $details);
+        $response['templateProperties']['payload'] = $basePayload;
+
+        if (is_null($r->identity)) {
             return $response;
         }
 
@@ -4687,20 +4790,364 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $r->identity
         );
 
-        $response['templateProperties']['payload']['user'] = [
-            'loggedIn' => true,
-            'admin' => $isAdmin,
-            'reviewer' => $isQualityReviewer,
+        if ($isQualityReviewer) {
+            $qualityReviewerPayload = self::getQualityReviewerPayload(
+                $r->identity,
+                $problem
+            );
+            $response['templateProperties']['payload'] = array_merge(
+                $response['templateProperties']['payload'],
+                $qualityReviewerPayload
+            );
+        }
+
+        $loggedUserPayload = self::getLoggedUserPayload(
+            $r->identity,
+            $r->user,
+            $problem,
+            $details,
+            $isAdmin,
+            $isQualityReviewer
+        );
+
+        $response['templateProperties']['payload'] = array_merge(
+            $response['templateProperties']['payload'],
+            $loggedUserPayload
+        );
+
+        $timestampsPayload = self::getSubmissionTimestampsPayload(
+            $loggedUserPayload['runs']
+        );
+        $response['templateProperties']['payload']['problem'] = array_merge(
+            $response['templateProperties']['payload']['problem'],
+            $timestampsPayload
+        );
+
+        // Reuse warning reasons already computed in getProblemDetails() if available
+        if (isset($details['warningReasons'])) {
+            /** @var list<string> */
+            $warningReasons = $details['warningReasons'];
+            $response['templateProperties']['payload']['problem']['warningReasons'] =
+                $warningReasons;
+        }
+
+        if ($isAdmin) {
+            $adminPayload  = self::getAdminPayload(
+                $r->identity,
+                $problem
+            );
+
+            $response['templateProperties']['payload'] = array_merge(
+                $response['templateProperties']['payload'],
+                $adminPayload
+            );
+        }
+
+        return $response;
+    }
+
+    /**
+     *  Extracts and validates request parameters related to problem access.
+     *
+     * @return ProblemRequestData
+     *
+     * @omegaup-request-param null|string $contest_alias
+     * @omegaup-request-param bool|null $prevent_problemset_open
+     * @omegaup-request-param string $problem_alias
+     * @omegaup-request-param int|null $problemset_id
+     * @omegaup-request-param null|string $statement_type
+     */
+    private static function extractRequestData(\OmegaUp\Request $r) {
+        return [
+            'preventProblemsetOpen' => $r->ensureOptionalBool(
+                'prevent_problemset_open'
+            ) ?? false,
+            'contestAlias' => $r->ensureOptionalString(
+                'contest_alias',
+                required: false,
+                validator: fn (string $alias) => \OmegaUp\Validators::alias(
+                    $alias
+                )
+            ),
+            'problemAlias' => $r->ensureString(
+                'problem_alias',
+                fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            ),
+            'statementType' => $r->ensureOptionalString('statement_type') ?? '',
+            'problemsetId' => $r->ensureOptionalInt('problemset_id')
         ];
+    }
+
+    /**
+     * Retrieves the base data for a problem, including the problem entity,
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity
+     * @param ProblemRequestData $requestData
+     * @return array{\OmegaUp\DAO\VO\Problems, ProblemDetails}
+     */
+    private static function getProblemBaseData(
+        ?\OmegaUp\DAO\VO\Identities $identity,
+        $requestData
+    ): array {
+        [
+            'problem' => $problem,
+            'problemset' => $problemset,
+        ] = self::getValidProblemAndProblemset(
+            $identity,
+            $requestData['contestAlias'],
+            $requestData['problemAlias'],
+            $requestData['statementType'],
+            $requestData['problemsetId']
+        );
+
+        if (is_null($problem)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+        // Get problem details from API
+        $details = self::getProblemDetails(
+            $identity,
+            $problem,
+            $problemset,
+            \OmegaUp\Controllers\Identity::getPreferredLanguage($identity),
+            showSolvers: false,
+            preventProblemsetOpen: $requestData['preventProblemsetOpen'],
+            contestAlias: $requestData['contestAlias'],
+        );
+
+        if (is_null($details)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+
+        return [$problem, $details];
+    }
+
+    /**
+     * Builds the problem details response for users who are not logged in.
+     *
+     * @param \OmegaUp\DAO\VO\Problems $problem
+     * @param ProblemDetails $details
+     * @return ProblemDetailsPayload
+     */
+    private static function buildUnloggedPayload($problem, $details): array {
+        $sampleInput = null;
+        if (
+            isset($details['settings']['cases']) &&
+            isset($details['settings']['cases']['sample']) &&
+            isset($details['settings']['cases']['sample']['in'])
+        ) {
+            $sampleInput = strval(
+                $details['settings']['cases']['sample']['in']
+            );
+        }
+        return [
+            'solvers' => \OmegaUp\DAO\Runs::getBestSolvingRunsForProblem(
+                intval($problem->problem_id)
+            ),
+            'histogram' => [
+                'difficultyHistogram' => $problem->difficulty_histogram,
+                'qualityHistogram' => $problem->quality_histogram,
+                'quality' => floatval($problem->quality),
+                'difficulty' => floatval($problem->difficulty),
+            ],
+            'problem' => [
+                'alias' => $details['alias'],
+                'karel_problem' => (
+                    count(
+                        array_intersect(
+                            $details['languages'],
+                            ['kp', 'kj']
+                        )
+                    ) === 2 ||
+                    in_array('rk', $details['languages'], true)
+                ),
+                'commit' => $details['commit'],
+                'languages' => $details['languages'],
+                'preferred_language' => $details['preferred_language'] ?? null,
+                'limits' => [
+                    'input_limit' => (
+                        $details['input_limit'] / 1024
+                    ) . ' KiB',
+                    'memory_limit' => (
+                        intval(
+                            $details['settings']['limits']['MemoryLimit']
+                        ) / 1024 / 1024
+                    ) . ' MiB',
+                    'overall_wall_time_limit' => $details['settings']['limits']['OverallWallTimeLimit'],
+                    'time_limit' => $details['settings']['limits']['TimeLimit'],
+                ],
+                'points' => $details['points'],
+                'problem_id' => intval($details['problem_id']),
+                'problemsetter' => $details['problemsetter'] ?? null,
+                'quality_seal' => $details['quality_seal'],
+                'sample_input' => $sampleInput,
+                'settings' => $details['settings'],
+                'statement' => $details['statement'],
+                'source' => (
+                    isset($details['source']) ?
+                    strval($details['source']) :
+                    null
+                ),
+                'title' => $details['title'],
+                'visibility' => $details['visibility'],
+                'accepts_submissions' => $details['accepts_submissions'],
+                'input_limit' => $details['input_limit'],
+            ],
+            'user' => [
+                'loggedIn' => false,
+                'admin' => false,
+                'reviewer' => false,
+            ],
+            'allowedSolutionsToSee' => 0,
+            'solutionStatus' => self::SOLUTION_NOT_LOGGED_IN,
+        ];
+    }
+
+    /**
+     * Enhances the problem details response for a quality reviewer by adding review-related information.
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity
+     * @param \OmegaUp\DAO\VO\Problems $problem
+     * @return array{problemLevel: null|string, selectedPublicTags: list<string>, reviewedProblemLevel: null|string, reviewedQualitySeal: bool, reviewedPublicTags: list<string>, publicTags: list<string>}
+     */
+    private static function getQualityReviewerPayload(
+        \OmegaUp\DAO\VO\Identities $identity,
+        $problem
+    ): array {
+        $qualityNomination = \OmegaUp\DAO\QualityNominations::getQualityNominationContentsForProblemAndReviewer(
+            $identity,
+            $problem
+        );
+
+        $contents = [];
+        if (!is_null($qualityNomination)) {
+            /**
+             * @var array{tags?: list<string>, quality_seal?: bool, level?: string}|null $contents
+             */
+            $contents = json_decode(
+                $qualityNomination['contents'],
+                associative: true
+            );
+            if (is_null($contents)) {
+                $contents = [];
+            }
+        }
+
+        return [
+            'problemLevel' => \OmegaUp\DAO\ProblemsTags::getProblemLevel(
+                $problem
+            ),
+            'selectedPublicTags' => \OmegaUp\DAO\ProblemsTags::getTagsForProblem(
+                $problem,
+                public: true
+            ),
+            'reviewedProblemLevel' => $contents['level'] ?? null,
+            'reviewedQualitySeal' => $contents['quality_seal'] ?? false,
+            'reviewedPublicTags' => $contents['tags'] ?? [],
+            'publicTags' => \OmegaUp\Controllers\Tag::getPublicTags(),
+        ];
+    }
+
+    /**
+     * Enhances the problem details response for an admin by adding additional information.
+     *
+     * @param \OmegaUp\DAO\VO\Problems $problem
+     * @return array{allRuns: list<Run>, totalRuns: int, levelTags: list<string>, allowUserAddTags: bool, selectedPrivateTags: list<string>}
+     */
+    private static function getAdminPayload(
+        \OmegaUp\DAO\VO\Identities $identity,
+        $problem
+    ): array {
+        if (is_null($problem->problem_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+
+        [
+            'runs' => $runs,
+            'totalRuns' => $totalRuns,
+        ] = self::getAllRuns($problem->problem_id);
+
+        return [
+            'allRuns' => $runs,
+            'totalRuns' => $totalRuns,
+            'levelTags' => \OmegaUp\Controllers\Tag::getLevelTags(),
+            'allowUserAddTags' => $problem->allow_user_add_tags,
+            'selectedPrivateTags' => (\OmegaUp\Authorization::canEditProblem(
+                $identity,
+                $problem
+            ) ?
+            \OmegaUp\DAO\ProblemsTags::getTagsForProblem(
+                $problem,
+                public: false
+            ) : []),
+        ];
+    }
+
+    /**
+     * Gets the submission timestamps payload for logged users.
+     *
+     * @param list<Run> $runs
+     *
+     * @return array{problem: array{nextSubmissionTimestamp?: \OmegaUp\Timestamp, nextExecutionTimestamp?: \OmegaUp\Timestamp}}
+     */
+    private static function getSubmissionTimestampsPayload(array $runs): array {
+        $lastRunTime = null;
+
+        if (count($runs) > 0) {
+            $lastRunTime = max(
+                array_map(
+                    fn($run) => $run['time'],
+                    $runs
+                )
+            );
+        }
+
+        $nextSubmissionTimestamp = \OmegaUp\DAO\Runs::nextSubmissionTimestamp(
+            null,
+            $lastRunTime
+        );
+        $nextExecutionTimestamp = \OmegaUp\DAO\Runs::nextExecutionTimestamp(
+            $lastRunTime
+        );
+
+        return [
+            'problem' => [
+                'nextSubmissionTimestamp' => $nextSubmissionTimestamp,
+                'nextExecutionTimestamp' => $nextExecutionTimestamp,
+            ],
+        ];
+    }
+
+    /**
+     * Enhances the problem details response for a logged-in user by adding user-specific information and runs.
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity
+     * @param ?\OmegaUp\DAO\VO\Users $user
+     * @param \OmegaUp\DAO\VO\Problems $problem
+     * @param ProblemDetails $details
+     * @param bool $isAdmin
+     * @param bool $isQualityReviewer
+     * @return array{user: UserInfoForProblem, nominationStatus: NominationStatus, runs: list<Run>, solutionStatus: string, clarifications: list<Clarification>, allowedSolutionsToSee: int}
+     */
+    private static function getLoggedUserPayload(
+        \OmegaUp\DAO\VO\Identities $identity,
+        ?\OmegaUp\DAO\VO\Users $user,
+        $problem,
+        $details,
+        bool $isAdmin,
+        bool $isQualityReviewer
+    ): array {
+        if (is_null($problem->problem_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
 
         $nominationStatus = \OmegaUp\DAO\QualityNominations::getNominationStatusForProblem(
             $problem->problem_id,
-            $r->identity->user_id
+            $identity->user_id
         );
 
         $nominationPayload = [
             'alreadyReviewed' => \OmegaUp\DAO\QualityNominations::reviewerHasQualityTagNominatedProblem(
-                $r->identity,
+                $identity,
                 $problem
             ),
             'dismissed' => $nominationStatus['dismissed'],
@@ -4708,7 +5155,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'nominated' => $nominationStatus['nominated'],
             'nominatedBeforeAc' => $nominationStatus['nominatedBeforeAc'],
             'language' => $details['statement']['language'],
-            'canNominateProblem' => !is_null($r->user),
+            'canNominateProblem' => !is_null($identity->user_id),
             'solved' => false,
             'tried' => false,
         ];
@@ -4716,6 +5163,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         foreach ($details['runs'] ?? [] as $run) {
             if ($run['verdict'] === 'AC') {
                 $nominationPayload['solved'] = true;
+                $nominationPayload['tried'] = true;
                 break;
             } elseif ($run['verdict'] !== 'JE' && $run['verdict'] !== 'VE' && $run['verdict'] !== 'CE') {
                 $nominationPayload['tried'] = true;
@@ -4725,90 +5173,73 @@ class Problem extends \OmegaUp\Controllers\Controller {
         $runsPayload = \OmegaUp\DAO\Runs::getForProblemDetails(
             intval($problem->problem_id),
             problemsetId: null,
-            identityId: intval($r->identity->identity_id)
+            identityId: intval($identity->identity_id)
         );
 
-        $response['templateProperties']['payload'] = array_merge(
-            $response['templateProperties']['payload'],
-            [
-                'nominationStatus' => $nominationPayload,
-                'runs' => $runsPayload,
-                'solutionStatus' => self::getProblemSolutionStatus(
-                    $problem,
-                    $r->identity
-                ),
-                'clarifications' => \OmegaUp\DAO\Clarifications::getProblemClarifications(
-                    $problem->problem_id,
-                    $isAdmin,
-                    intval($r->identity->identity_id),
-                    offset: null,
-                    rowcount: 0,
-                ),
-            ]
-        );
+        $allowedSolutionsToSee = 0;
 
-        $lastRunTime = null;
-
-        if (($n = count($runsPayload)) > 0) {
-            $lastRun = $runsPayload[$n - 1];
-            $lastRunTime = $lastRun['time'];
+        if (!is_null($user)) {
+            // Get the count of problems forfeited by the user on the current day.
+            $problemsForfeitedCount = \OmegaUp\DAO\ProblemsForfeited::getProblemsForfeitedCountInDay(
+                $user
+            );
+            // Calculate the remaining solutions the user can view by subtracting the number of solutions they have already seen from the daily allowed limit.
+            $allowedSolutionsToSee = max(
+                \OmegaUp\Controllers\ProblemForfeited::SOLUTIONS_ALLOWED_TO_SEE_PER_DAY - $problemsForfeitedCount,
+                0
+            );
         }
 
-        $nextSubmissionTimestamp = \OmegaUp\DAO\Runs::nextSubmissionTimestamp(
-            null,
-            $lastRunTime
+        // Check if problem is bookmarked by the user
+        $isBookmarked = \OmegaUp\DAO\ProblemBookmarks::existsByPK(
+            intval($identity->identity_id),
+            intval($problem->problem_id)
         );
 
-        $response['templateProperties']['payload']['problem']['nextSubmissionTimestamp'] = $nextSubmissionTimestamp;
-
-        if ($isAdmin) {
-            [
-                'runs' => $runs,
-                'totalRuns' => $totalRuns,
-            ] = self::getAllRuns($problem->problem_id);
-            $response['templateProperties']['payload']['allRuns'] = $runs;
-            $response['templateProperties']['payload']['totalRuns'] = $totalRuns;
-            $response['templateProperties']['payload']['problemLevel'] = \OmegaUp\DAO\ProblemsTags::getProblemLevel(
-                $problem
-            );
-            $response['templateProperties']['payload']['publicTags'] = \OmegaUp\Controllers\Tag::getPublicTags();
-            $response['templateProperties']['payload']['levelTags'] = \OmegaUp\Controllers\Tag::getLevelTags();
-            $response['templateProperties']['payload']['allowUserAddTags'] = $problem->allow_user_add_tags;
-            $response['templateProperties']['payload']['selectedPublicTags'] = \OmegaUp\DAO\ProblemsTags::getTagsForProblem(
+        return [
+            'user' => [
+                'loggedIn' => true,
+                'admin' => $isAdmin,
+                'reviewer' => $isQualityReviewer,
+            ],
+            'nominationStatus' => $nominationPayload,
+            'runs' => $runsPayload,
+            'solutionStatus' => self::getProblemSolutionStatus(
                 $problem,
-                public: true
-            );
-            $response['templateProperties']['payload']['selectedPrivateTags'] = (\OmegaUp\Authorization::canEditProblem(
-                $r->identity,
-                $problem
-            ) ?
-            \OmegaUp\DAO\ProblemsTags::getTagsForProblem(
-                $problem,
-                public: false
-            ) : []);
-        }
-
-        return $response;
+                $identity
+            ),
+            'clarifications' => \OmegaUp\DAO\Clarifications::getProblemClarifications(
+                $problem->problem_id,
+                $isAdmin,
+                intval($identity->identity_id),
+                offset: null,
+                rowcount: 0,
+            ),
+            'allowedSolutionsToSee' => $allowedSolutionsToSee,
+            'isBookmarked' => $isBookmarked,
+        ];
     }
 
     /**
      * @return array{templateProperties: array{payload: ProblemListPayload, title: \OmegaUp\TranslationString, fullWidth: bool}, entrypoint: string}
      *
      * @omegaup-request-param null|string $difficulty_range
-     * @omegaup-request-param mixed $language
+     * @omegaup-request-param ''|'all'|'en'|'es'|'pt'|null $language
      * @omegaup-request-param int|null $max_difficulty
      * @omegaup-request-param int|null $min_difficulty
      * @omegaup-request-param int|null $min_visibility
      * @omegaup-request-param int|null $offset
-     * @omegaup-request-param mixed $only_karel
-     * @omegaup-request-param mixed $order_by
+     * @omegaup-request-param bool|null $only_karel
+     * @omegaup-request-param bool $only_quality_seal
+     * @omegaup-request-param ''|'accepted'|'creation_date'|'difficulty'|'points'|'problem_id'|'quality'|'ratio'|'score'|'submissions'|'title'|null $order_by
      * @omegaup-request-param int|null $page
      * @omegaup-request-param null|string $programming_languages
      * @omegaup-request-param null|string $query
-     * @omegaup-request-param mixed $require_all_tags
+     * @omegaup-request-param bool|null $require_all_tags
      * @omegaup-request-param int|null $rowcount
-     * @omegaup-request-param mixed $some_tags
-     * @omegaup-request-param mixed $sort_order
+     * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
+     * @omegaup-request-param bool|null $some_tags
+     * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
      */
     public static function getProblemListForTypeScript(
         \OmegaUp\Request $r
@@ -4830,6 +5261,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $offset = 0;
         }
 
+        $onlyQualitySeal = $r->ensureOptionalBool('only_quality_seal') ?? false;
+        if (\OmegaUp\Authorization::isUnderThirteenUser($r->user)) {
+            $onlyQualitySeal = true;
+        }
+
         [
             'sortOrder' => $sortOrder,
             'page' => $page,
@@ -4839,9 +5275,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'keyword' => $keyword,
             'requireAllTags' => $requireAllTags,
             'programmingLanguages' => $programmingLanguages,
+            'matchAnyLanguage' => $matchAnyLanguage,
             'difficultyRange' => $difficultyRange,
             'minVisibility' => $minVisibility,
             'authors' => $authors,
+            'solvedStatus' => $solvedStatus,
         ] = self::validateListParams($r);
 
         $result = self::getList(
@@ -4855,16 +5293,37 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $keyword,
             $requireAllTags,
             $programmingLanguages,
-            $minVisibility,
-            $difficultyRange,
-            $r->identity,
-            $r->user,
-            onlyQualitySeal: false,
+            matchAnyLanguage: $matchAnyLanguage,
+            minVisibility: $minVisibility,
+            difficultyRange: $difficultyRange,
+            identity: $r->identity,
+            user: $r->user,
+            onlyQualitySeal: $onlyQualitySeal,
             url: '/problem/list/',
             level: null,
             difficulty: 'all',
-            authors: $authors
+            authors: $authors,
+            solvedStatus: $solvedStatus
         );
+
+        $solvedProblemAliases = [];
+        $attemptedProblemAliases = [];
+        if (!is_null($r->identity) && !is_null($r->identity->identity_id)) {
+            $solvedProblems = \OmegaUp\Controllers\User::getSolvedProblems(
+                $r->identity->identity_id
+            );
+            $solvedProblemAliases = array_map(
+                fn($problem) => $problem['alias'],
+                $solvedProblems
+            );
+            $unsolvedProblems = \OmegaUp\Controllers\User::getUnsolvedProblems(
+                $r->identity->identity_id
+            );
+            $attemptedProblemAliases = array_map(
+                fn($problem) => $problem['alias'],
+                $unsolvedProblems
+            );
+        }
 
         return [
             'templateProperties' => [
@@ -4882,6 +5341,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     'columns' => $result['columns'],
                     'tags' => $result['tags'],
                     'tagData' => $result['tagData'],
+                    'solvedProblemAliases' => $solvedProblemAliases,
+                    'attemptedProblemAliases' => $attemptedProblemAliases,
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleProblems'
@@ -4940,25 +5401,37 @@ class Problem extends \OmegaUp\Controllers\Controller {
     /**
      * @return array{validLanguages: array<string, string>, validatorTypes: array<string, null|string>, visibilityStatuses: array<string, int>}
      */
-    public static function getCommonPayloadForTypeScript(): array {
+    public static function getCommonPayloadForTypeScript(
+        \OmegaUp\DAO\VO\Identities $identity
+    ): array {
         $validatorTypes = [
-            \OmegaUp\ProblemParams::VALIDATOR_TOKEN_CASELESS => \OmegaUp\Translations::getInstance()->get(
+            \OmegaUp\ProblemParams::VALIDATOR_TOKEN_CASELESS => \OmegaUp\Translations::getInstance(
+                $identity
+            )->get(
                 'problemEditFormTokenCaseless'
             ),
-            \OmegaUp\ProblemParams::VALIDATOR_TOKEN_NUMERIC => \OmegaUp\Translations::getInstance()->get(
+            \OmegaUp\ProblemParams::VALIDATOR_TOKEN_NUMERIC => \OmegaUp\Translations::getInstance(
+                $identity
+            )->get(
                 'problemEditFormNumericTokensWithTolerance'
             ),
-            \OmegaUp\ProblemParams::VALIDATOR_TOKEN => \OmegaUp\Translations::getInstance()->get(
+            \OmegaUp\ProblemParams::VALIDATOR_TOKEN => \OmegaUp\Translations::getInstance(
+                $identity
+            )->get(
                 'problemEditFormTokenByToken'
             ),
-            \OmegaUp\ProblemParams::VALIDATOR_LITERAL => \OmegaUp\Translations::getInstance()->get(
+            \OmegaUp\ProblemParams::VALIDATOR_LITERAL => \OmegaUp\Translations::getInstance(
+                $identity
+            )->get(
                 'problemEditFormLiteral'
             ),
-            \OmegaUp\ProblemParams::VALIDATOR_CUSTOM => \OmegaUp\Translations::getInstance()->get(
+            \OmegaUp\ProblemParams::VALIDATOR_CUSTOM => \OmegaUp\Translations::getInstance(
+                $identity
+            )->get(
                 'problemEditFormCustom'
             ),
         ];
-        $sortedLanguages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES;
+        $sortedLanguages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES();
         sort($sortedLanguages);
         $validLanguages = [
             join(
@@ -4966,10 +5439,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $sortedLanguages
             ) => 'C, C++, C#, Java, Kotlin, Python, Ruby, Pascal, Haskell, Lua, Go, Rust, JavaScript',
             'kj,kp' => 'Karel',
-            'cat' => \OmegaUp\Translations::getInstance()->get(
+            'rk' => 'ReKarel',
+            'cat' => \OmegaUp\Translations::getInstance($identity)->get(
                 'wordsJustOutput'
             ),
-            '' => \OmegaUp\Translations::getInstance()->get(
+            '' => \OmegaUp\Translations::getInstance($identity)->get(
                 'wordsNoSubmissions'
             ),
         ];
@@ -4997,28 +5471,29 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param string $contents
      * @omegaup-request-param string $directory
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param mixed $extra_wall_time
-     * @omegaup-request-param mixed $input_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
      * @omegaup-request-param null|string $lang
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param mixed $memory_limit
+     * @omegaup-request-param null|string $language
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param int|null $memory_limit
      * @omegaup-request-param string $message
-     * @omegaup-request-param mixed $output_limit
-     * @omegaup-request-param mixed $overall_wall_time_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
      * @omegaup-request-param null|string $problem
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
-     * @omegaup-request-param mixed $redirect
-     * @omegaup-request-param mixed $request
+     * @omegaup-request-param bool|null $redirect
+     * @omegaup-request-param null|string $request
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param mixed $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param mixed $validator_time_limit
+     * @omegaup-request-param int|null $validator_time_limit
      * @omegaup-request-param null|string $visibility
      */
     public static function getProblemEditDetailsForTypeScript(
@@ -5029,10 +5504,12 @@ class Problem extends \OmegaUp\Controllers\Controller {
         if (!empty($r['problem']) && is_string($r['problem'])) {
             $r['problem_alias'] = $r['problem'];
         }
+
         $problemParams = self::convertRequestToProblemParams(
             $r,
             isRequired: false
         );
+
         $problem = \OmegaUp\DAO\Problems::getByAlias(
             $problemParams->problemAlias
         );
@@ -5041,7 +5518,6 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 'problemNotFound'
             );
         }
-
         $versions = self::getVersions($problem, $r->identity);
         $lang = \OmegaUp\Controllers\Identity::getPreferredLanguage(
             $r->identity,
@@ -5052,6 +5528,19 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $problem->commit,
             $lang
         );
+        $cdp = null;
+        try {
+            $cdp = \OmegaUp\Controllers\Problem::getProblemCDP(
+                $problem,
+                strval($problem->commit)
+            );
+        } catch (\Exception $e) {
+            self::$log->error(
+                "Failed to load CDP data for {$problem->alias}",
+                ['exception' => $e],
+            );
+            // CDP data is optional for the edit page to function
+        }
         $publishedRevision = null;
         foreach ($versions['log'] as $revision) {
             if ($versions['published'] === $revision['commit']) {
@@ -5086,13 +5575,14 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'log' => $versions['log'],
             'publishedRevision' => $publishedRevision,
             'solution' => $solution,
+            'cdp' => $cdp,
         ];
 
         $result = [
             'templateProperties' => [
                 'payload' => array_merge(
                     $details,
-                    self::getCommonPayloadForTypeScript(),
+                    self::getCommonPayloadForTypeScript($r->identity),
                     $extraInfo
                 ),
                 'title' => new \OmegaUp\TranslationString(
@@ -5109,8 +5599,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
         }
 
         // Validate commit message.
-        \OmegaUp\Validators::validateStringNonEmpty($r['message'], 'message');
-        if ($r['request'] === 'submit') {
+        $message = $r->ensureString('message');
+        $request = $r->ensureString('request');
+
+        if ($request === 'submit') {
+            $redirect = $r->ensureOptionalBool('redirect') ?? false;
             try {
                 [
                     'problem' => $problem,
@@ -5118,14 +5611,14 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     $r->identity,
                     $r->user,
                     $problemParams,
-                    $r['message'],
+                    $message,
                     $problemParams->updatePublished,
-                    boolval($r['redirect'])
+                    $redirect
                 );
                 $details = self::getProblemEditDetails($problem, $r->identity);
                 $result['templateProperties']['payload'] = array_merge(
                     $details,
-                    self::getCommonPayloadForTypeScript()
+                    self::getCommonPayloadForTypeScript($r->identity)
                 );
                 $result['templateProperties']['payload'] = array_merge(
                     $extraInfo,
@@ -5143,18 +5636,27 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 $result['templateProperties']['payload']['statusError'] = $statusError;
                 return $result;
             }
-        } elseif ($r['request'] === 'markdown') {
+        } elseif ($request === 'markdown') {
             $directory = $r->ensureEnum(
                 'directory',
                 ['statements', 'solutions']
             );
+            $statementLanguage = $r->ensureOptionalString(
+                'language',
+                required: false,
+                validator: function (string $lang): bool {
+                    \OmegaUp\Validators::validateInEnum(
+                        $lang,
+                        'lang',
+                        self::VALID_LANGUAGES
+                    );
+                    return true;
+                }
+            ) ?? '';
 
-            \OmegaUp\Validators::validateStringNonEmpty(
-                $r['contents'],
-                'contents'
-            );
-            /** @var mixed $statements */
-            $statements = json_decode($r['contents'], associative: true);
+            $contents = $r->ensureString('contents');
+
+            $statements = json_decode($contents, associative: true);
             if (!is_array($statements)) {
                 throw new \OmegaUp\Exceptions\NotFoundException(
                     'statementNotFound'
@@ -5164,11 +5666,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 \OmegaUp\Validators::validateInEnum(
                     $language,
                     'lang',
-                    \OmegaUp\Controllers\Problem::ISO639_1
-                );
-                \OmegaUp\Validators::validateStringNonEmpty(
-                    $statement,
-                    'statement'
+                    self::VALID_LANGUAGES
                 );
                 self::updateStatement(
                     $r->identity,
@@ -5176,13 +5674,109 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     $problem,
                     $directory,
                     $statement,
-                    $r['message'],
-                    strval($language),
+                    $message,
+                    $language,
                     $problemParams->updatePublished
                 );
             }
-            $details = self::getProblemEditDetails($problem, $r->identity);
-            $result['templateProperties']['payload']['statement'] = $details['statement'];
+            $details = self::getProblemEditDetails(
+                $problem,
+                $r->identity,
+                $statementLanguage
+            );
+            if ($directory === 'solutions') {
+                $extraInfo['solution'] = \OmegaUp\Controllers\Problem::getProblemSolution(
+                    $problem,
+                    $problem->commit,
+                    $statementLanguage !== '' ? $statementLanguage : $lang
+                );
+            }
+            $result['templateProperties']['payload'] = array_merge(
+                $details,
+                self::getCommonPayloadForTypeScript($r->identity)
+            );
+            $result['templateProperties']['payload'] = array_merge(
+                $extraInfo,
+                $result['templateProperties']['payload']
+            );
+        } elseif ($request === 'cases') {
+            $contents = $r->ensureString('contents');
+            $data = json_decode($contents, true);
+            if (!is_array($data)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'invalidJson'
+                );
+            }
+            if (is_null($cdp)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'cdpNotFound'
+                );
+            }
+            $isCase = isset($data['case']) && isset($data['group']);
+            $isGroup = isset($data['group']) && !isset($data['case']);
+
+            if (!$isCase && !$isGroup) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'missingCaseOrGroup'
+                );
+            }
+            self::validateData($data, $isCase);
+            if ($isCase) {
+                $cdp = self::updateCase(
+                    $r->identity,
+                    $r->user,
+                    $problem,
+                    $data['case'],
+                    $data['group'],
+                    $cdp,
+                    $message,
+                    $problemParams->updatePublished
+                );
+            } else {
+                $cdp = self::updateGroup(
+                    $r->identity,
+                    $r->user,
+                    $problem,
+                    $data['group'],
+                    $cdp,
+                    $message,
+                    $problemParams->updatePublished
+                );
+            }
+
+            $result['templateProperties']['payload']['cdp'] = $cdp;
+        } elseif ($request === 'deleteGroupCase') {
+            $contents = $r->ensureString('contents');
+            $data = json_decode($contents, true);
+
+            if (!is_array($data)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'invalidJson'
+                );
+            }
+
+            if (is_null($cdp)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'cdpNotFound'
+                );
+            }
+
+            if (!isset($data['id']) || empty($data['id'])) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'missingOrEmptyId'
+                );
+            }
+
+            $cdp = self::deleteGroupOrCase(
+                $r->identity,
+                $r->user,
+                $problem,
+                $data['id'],
+                $cdp,
+                $message,
+                $problemParams->updatePublished
+            );
+            $result['templateProperties']['payload']['cdp'] = $cdp;
         }
         $result['templateProperties']['payload']['statusSuccess'] = true;
         return $result;
@@ -5193,13 +5787,14 @@ class Problem extends \OmegaUp\Controllers\Controller {
      */
     private static function getProblemEditDetails(
         \OmegaUp\DAO\VO\Problems $problem,
-        \OmegaUp\DAO\VO\Identities $identity
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $statementLanguage = ''
     ) {
         $details = self::getProblemDetails(
             $identity,
             $problem,
             problemset: null,
-            statementLanguage: '',
+            statementLanguage: $statementLanguage,
             showSolvers: false,
             preventProblemsetOpen: false,
         );
@@ -5256,7 +5851,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
     /**
     * @return array{templateProperties: array{payload: array<empty, empty>, title: \OmegaUp\TranslationString}, entrypoint: string}
     */
-    public static function getCreatorForTypescript(
+    public static function getCreatorForTypeScript(
         \OmegaUp\Request $r
     ): array {
         return [
@@ -5274,24 +5869,24 @@ class Problem extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param bool|null $allow_user_add_tags
      * @omegaup-request-param bool|null $email_clarifications
-     * @omegaup-request-param null|string $extra_wall_time
-     * @omegaup-request-param null|string $input_limit
+     * @omegaup-request-param int|null $extra_wall_time
+     * @omegaup-request-param int|null $input_limit
      * @omegaup-request-param null|string $languages
-     * @omegaup-request-param null|string $memory_limit
-     * @omegaup-request-param null|string $output_limit
-     * @omegaup-request-param null|string $overall_wall_time_limit
-     * @omegaup-request-param null|string $problem_alias
+     * @omegaup-request-param int|null $memory_limit
+     * @omegaup-request-param int|null $output_limit
+     * @omegaup-request-param int|null $overall_wall_time_limit
+     * @omegaup-request-param string $problem_alias
      * @omegaup-request-param null|string $problem_level
-     * @omegaup-request-param mixed $request
+     * @omegaup-request-param null|string $request
      * @omegaup-request-param null|string $selected_tags
      * @omegaup-request-param null|string $show_diff
      * @omegaup-request-param null|string $group_score_policy
      * @omegaup-request-param null|string $source
-     * @omegaup-request-param null|string $time_limit
+     * @omegaup-request-param int|null $time_limit
      * @omegaup-request-param null|string $title
      * @omegaup-request-param null|string $update_published
      * @omegaup-request-param null|string $validator
-     * @omegaup-request-param null|string $validator_time_limit
+     * @omegaup-request-param int|null $validator_time_limit
      * @omegaup-request-param null|string $visibility
      */
     public static function getProblemNewForTypeScript(
@@ -5307,7 +5902,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
         foreach ($filteredTags as $tag) {
             $tags[] = ['name' => $tag->name];
         }
-        if (isset($r['request']) && ($r['request'] === 'submit')) {
+        $request = $r->ensureOptionalString('request');
+        if (!is_null($request) && $request === 'submit') {
             $problemParams = null;
             try {
                 $problemParams = self::convertRequestToProblemParams($r);
@@ -5406,7 +6002,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                                 'publicTags' => \OmegaUp\Controllers\Tag::getPublicTags(),
                                 'levelTags' => \OmegaUp\Controllers\Tag::getLevelTags(),
                             ],
-                            self::getCommonPayloadForTypeScript()
+                            self::getCommonPayloadForTypeScript($r->identity)
                         ),
                         'title' => new \OmegaUp\TranslationString(
                             'omegaupTitleProblemNew'
@@ -5416,7 +6012,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 ];
             }
         }
-        $sortedLanguages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES;
+        $sortedLanguages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES();
         sort($sortedLanguages);
 
         return [
@@ -5450,8 +6046,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
                         'problem_level' => '',
                         'publicTags' => \OmegaUp\Controllers\Tag::getPublicTags(),
                         'levelTags' => \OmegaUp\Controllers\Tag::getLevelTags(),
+                        'hasVisitedSection' => \OmegaUp\UITools::hasVisitedSection(
+                            'has-visited-create-problem'
+                        ),
                     ],
-                    self::getCommonPayloadForTypeScript()
+                    self::getCommonPayloadForTypeScript($r->identity)
                 ),
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleProblemNew'
@@ -5869,11 +6468,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
             ];
             return $response;
         }
-        if (!\OmegaUp\Validators::alias($name)) {
+        try {
+            \OmegaUp\Validators::alias($name);
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
             $response['templateProperties']['payload']['error'] = [
-                'description' => \OmegaUp\Translations::getInstance()->get(
-                    'parameterInvalidAlias'
-                ),
+                'description' => $e->getErrorMessage(),
                 'field' => 'name',
             ];
             return $response;
@@ -5998,27 +6597,27 @@ class Problem extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     *
      * @return array{templateProperties: array{payload: CollectionDetailsByLevelPayload, title: \OmegaUp\TranslationString, fullWidth: bool}, entrypoint: string}
      *
-     * @omegaup-request-param string $level
      * @omegaup-request-param null|string $difficulty
      * @omegaup-request-param null|string $difficulty_range
-     * @omegaup-request-param mixed $language
+     * @omegaup-request-param ''|'all'|'en'|'es'|'pt'|null $language
+     * @omegaup-request-param string $level
      * @omegaup-request-param int|null $max_difficulty
      * @omegaup-request-param int|null $min_difficulty
      * @omegaup-request-param int|null $min_visibility
      * @omegaup-request-param int|null $offset
-     * @omegaup-request-param mixed $only_karel
-     * @omegaup-request-param mixed $order_by
+     * @omegaup-request-param bool|null $only_karel
+     * @omegaup-request-param ''|'accepted'|'creation_date'|'difficulty'|'points'|'problem_id'|'quality'|'ratio'|'score'|'submissions'|'title'|null $order_by
      * @omegaup-request-param int|null $page
      * @omegaup-request-param null|string $programming_languages
      * @omegaup-request-param 'all'|'onlyQualityProblems'|null $quality
      * @omegaup-request-param null|string $query
-     * @omegaup-request-param mixed $require_all_tags
+     * @omegaup-request-param bool|null $require_all_tags
      * @omegaup-request-param int|null $rowcount
-     * @omegaup-request-param mixed $some_tags
-     * @omegaup-request-param mixed $sort_order
+     * @omegaup-request-param bool|null $some_tags
+     * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
+     * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
      */
     public static function getCollectionsDetailsByLevelForTypeScript(\OmegaUp\Request $r): array {
         // Authenticate request
@@ -6052,9 +6651,11 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'orderBy' => $orderBy,
             'language' => $language,
             'tags' => $tags,
+            'excludedTags' => $excludedTags,
             'keyword' => $keyword,
             'requireAllTags' => $requireAllTags,
             'programmingLanguages' => $programmingLanguages,
+            'matchAnyLanguage' => $matchAnyLanguage,
             'difficultyRange' => $difficultyRange,
             'minVisibility' => $minVisibility,
             'authors' => $authors,
@@ -6071,15 +6672,18 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $keyword,
             $requireAllTags,
             $programmingLanguages,
-            $minVisibility,
-            $difficultyRange,
-            $r->identity,
-            $r->user,
+            matchAnyLanguage: $matchAnyLanguage,
+            minVisibility: $minVisibility,
+            difficultyRange: $difficultyRange,
+            identity: $r->identity,
+            user: $r->user,
             onlyQualitySeal: ($quality === 'onlyQualityProblems'),
             url: "/problem/collection/{$collectionLevel}/",
             level: $collectionLevel,
             difficulty: $difficulty,
-            authors: $authors
+            authors: $authors,
+            solvedStatus: 'all',
+            excludedTags: $excludedTags
         );
 
         $frequentTags = \OmegaUp\Controllers\Tag::getFrequentQualityTagsByLevel(
@@ -6111,6 +6715,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
                     'tagsList' => $result['tags'],
                     'tagData' => $result['tagData'],
                     'difficulty' => $result['difficulty'],
+                    'hideProblemTagsPreference' => $r->user?->hide_problem_tags ?? false,
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleCollectionsByLevel'
@@ -6144,6 +6749,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param list<string> $programmingLanguages
      * @param array{0: int, 1: int}|null $difficultyRange
      * @param list<string> $authors
+     * @param list<string> $excludedTags
      *
      * @return array{column: string, columns: list<string>, selectedTags: list<string>, keyword: string, language: string, languages: list<string>, mode: string, modes: list<string>, problems: list<ProblemListItem>, pagerItems: list<PageItem>, tagData: list<Tag>, tags: list<string>, difficulty: string, authors: list<string>}
      */
@@ -6158,6 +6764,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $keyword,
         bool $requireAllTags,
         array $programmingLanguages,
+        bool $matchAnyLanguage,
         int $minVisibility,
         ?array $difficultyRange,
         ?\OmegaUp\DAO\VO\Identities $identity,
@@ -6166,7 +6773,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $url,
         ?string $level,
         string $difficulty,
-        array $authors
+        array $authors,
+        string $solvedStatus,
+        array $excludedTags = []
     ) {
         $response = self::getListImpl(
             $page ?: 1,
@@ -6179,6 +6788,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $keyword,
             $requireAllTags,
             $programmingLanguages,
+            $matchAnyLanguage,
             $minVisibility,
             $difficultyRange,
             $identity,
@@ -6186,7 +6796,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $onlyQualitySeal,
             $level,
             $difficulty,
-            $authors
+            $authors,
+            $solvedStatus,
+            $excludedTags
         );
 
         $params = [
@@ -6195,8 +6807,10 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'order_by' => $orderBy,
             'sort_order' => $sortOrder,
             'tag' => $tags,
+            'excluded_tag' => $excludedTags,
             'author' => $authors,
-            'difficulty' => $difficulty
+            'difficulty' => $difficulty,
+            'solved_status' => $solvedStatus
         ];
 
         $pagerItems = \OmegaUp\Pager::paginateWithUrl(
@@ -6243,26 +6857,26 @@ class Problem extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     *
      * @return array{templateProperties: array{payload: CollectionDetailsByAuthorPayload, title: \OmegaUp\TranslationString, fullWidth: bool}, entrypoint: string}
      *
      * @omegaup-request-param null|string $difficulty
      * @omegaup-request-param null|string $difficulty_range
-     * @omegaup-request-param mixed $language
+     * @omegaup-request-param ''|'all'|'en'|'es'|'pt'|null $language
      * @omegaup-request-param int|null $max_difficulty
      * @omegaup-request-param int|null $min_difficulty
      * @omegaup-request-param int|null $min_visibility
      * @omegaup-request-param int|null $offset
-     * @omegaup-request-param mixed $only_karel
-     * @omegaup-request-param mixed $order_by
+     * @omegaup-request-param bool|null $only_karel
+     * @omegaup-request-param ''|'accepted'|'creation_date'|'difficulty'|'points'|'problem_id'|'quality'|'ratio'|'score'|'submissions'|'title'|null $order_by
      * @omegaup-request-param int|null $page
      * @omegaup-request-param null|string $programming_languages
      * @omegaup-request-param 'all'|'onlyQualityProblems'|null $quality
      * @omegaup-request-param null|string $query
-     * @omegaup-request-param mixed $require_all_tags
+     * @omegaup-request-param bool|null $require_all_tags
      * @omegaup-request-param int|null $rowcount
-     * @omegaup-request-param mixed $some_tags
-     * @omegaup-request-param mixed $sort_order
+     * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
+     * @omegaup-request-param bool|null $some_tags
+     * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
      */
     public static function getCollectionsDetailsByAuthorForTypeScript(\OmegaUp\Request $r): array {
         // Authenticate request
@@ -6297,6 +6911,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'keyword' => $keyword,
             'requireAllTags' => $requireAllTags,
             'programmingLanguages' => $programmingLanguages,
+            'matchAnyLanguage' => $matchAnyLanguage,
             'difficultyRange' => $difficultyRange,
             'minVisibility' => $minVisibility,
             'authors' => $authors,
@@ -6313,15 +6928,17 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $keyword,
             $requireAllTags,
             $programmingLanguages,
-            $minVisibility,
-            $difficultyRange,
-            $r->identity,
-            $r->user,
+            matchAnyLanguage: $matchAnyLanguage,
+            minVisibility: $minVisibility,
+            difficultyRange: $difficultyRange,
+            identity: $r->identity,
+            user: $r->user,
             onlyQualitySeal: ($quality === 'onlyQualityProblems'),
             url: '/problem/collection/author/',
             level: null,
             difficulty: $difficulty,
-            authors: $authors
+            authors: $authors,
+            solvedStatus: 'all'
         );
 
         $authorsRanking = \OmegaUp\Controllers\User::getAuthorsRankWithQualityProblems(
@@ -6424,6 +7041,1096 @@ class Problem extends \OmegaUp\Controllers\Controller {
                 ),
             ],
             'entrypoint' => 'problem_print',
+        ];
+    }
+
+    /**
+     * Returns the CDP structure for the given problem
+     *
+     * @param \OmegaUp\DAO\VO\Problems $problem
+     * @param string $commit
+     *
+     * @return CDP|null
+     *
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     */
+    public static function getProblemCDP(
+        \OmegaUp\DAO\VO\Problems $problem,
+        string $commit
+    ) {
+        return \OmegaUp\Cache::getFromCacheOrSet(
+            \OmegaUp\Cache::PROBLEM_CDP_DATA,
+            "{$problem->alias}-{$commit}",
+            fn () => \OmegaUp\Controllers\Problem::getProblemCDPImpl([
+                'alias' => strval($problem->alias),
+                'commit' => $commit
+            ]),
+            APC_USER_CACHE_PROBLEM_STATEMENT_TIMEOUT
+        );
+    }
+
+    /**
+     * Loads and decodes the CDP data from artifacts or ZIP.
+     *
+     * @param array{alias: string, commit: string} $params
+     *
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     *
+     * @return null|CDP
+     */
+    private static function getProblemCDPImpl(array $params) {
+        if ($params['alias'] === '') {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+
+        $problemArtifacts = new \OmegaUp\ProblemArtifacts(
+            $params['alias']
+        );
+
+        $sourcePath  = 'cdp.data';
+        $zipFilePath = null;
+
+        if (!$problemArtifacts->exists($sourcePath)) {
+            $zipFilePath = $problemArtifacts->getZip();
+        }
+
+        try {
+            if (!is_null($zipFilePath)) {
+                $result = \OmegaUp\ZipToCdpConverter::convert(
+                    $zipFilePath,
+                    $params['alias']
+                );
+            } else {
+                $jsonContent = mb_convert_encoding(
+                    $problemArtifacts->get(
+                        $sourcePath
+                    ),
+                    'utf-8'
+                );
+                $result = json_decode($jsonContent, associative: true);
+            }
+            if (!is_array($result)) {
+                return null;
+            }
+            /** @var CDP $result */
+            return $result;
+        } catch (\OmegaUp\Exceptions\NotFoundException $e) {
+            return null;
+        } catch (\OmegaUp\Exceptions\ApiException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new \OmegaUp\Exceptions\InvalidFilesystemOperationException(
+                'cdpNotFound'
+            );
+        } finally {
+            if (!is_null($zipFilePath) && file_exists($zipFilePath)) {
+                unlink($zipFilePath);
+            }
+        }
+    }
+
+    /**
+     * Validates the required fields for CDP group and case data.
+     *
+     * @param array $data Incoming data for groups or cases
+     * @param bool $isCase Whether the validation applies to a case
+     * @return void
+     *
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     */
+    private static function validateData(array $data, bool $isCase): void {
+        if (!isset($data['group']) || !is_array($data['group'])) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'missingGroup'
+            );
+        }
+
+        $groupRequiredFields = ['groupID', 'name', 'points', 'autoPoints', 'ungroupedCase', 'cases'];
+        foreach ($groupRequiredFields as $field) {
+            if (!isset($data['group'][$field])) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'missingGroupField'
+                );
+            }
+        }
+
+        if ($isCase) {
+            if (!isset($data['case']) || !is_array($data['case'])) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'missingCase'
+                );
+            }
+
+            $caseRequiredFields = ['caseID', 'groupID', 'name', 'points', 'autoPoints', 'lines', 'output'];
+            foreach ($caseRequiredFields as $field) {
+                if (!isset($data['case'][$field])) {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'missingCaseField'
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Updates or creates a case in the CDP and commits the changes to the problem.
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity Identity performing the change
+     * @param \OmegaUp\DAO\VO\Users $user User associated with the change
+     * @param \OmegaUp\DAO\VO\Problems $problem Problem being edited
+     * @param array $newCaseData New case data from the request
+     * @param array $groupData Group data related to the case
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param string $message Commit message
+     * @param string $updatePublished Update published problems/assignments mode
+     *
+     * @return CDP Modified CDP structure
+     *
+     * @throws \OmegaUp\Exceptions\ApiException
+     * @throws \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     */
+    private static function updateCase(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Users $user,
+        \OmegaUp\DAO\VO\Problems $problem,
+        array $newCaseData,
+        array $groupData,
+        array $cdp,
+        string $message,
+        string $updatePublished
+    ) {
+        if (is_null($problem->alias)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+        $problemArtifacts = new \OmegaUp\ProblemArtifacts($problem->alias);
+
+        // Search to see if the case exists in the CDP
+        $caseInfo = self::findCaseInCDP($cdp, $newCaseData['caseID']);
+
+        $isEditOperation = !is_null($caseInfo);
+
+        $result = $isEditOperation
+            ? self::handleEditCase(
+                $newCaseData,
+                $groupData,
+                $cdp,
+                $problemArtifacts
+            )
+            : self::handleNewCase(
+                $newCaseData,
+                $groupData,
+                $cdp,
+                $problemArtifacts
+            );
+
+        self::commitChanges(
+            $problemArtifacts,
+            $problem,
+            $identity,
+            $user,
+            $message,
+            $updatePublished,
+            $result['blobUpdate'],
+            $result['pathsToExclude']
+        );
+
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::PROBLEM_CDP_DATA,
+            "{$problem->alias}-{$problem->commit}"
+        );
+        /** @var CDP */
+        return $result['cdp'];
+    }
+
+    /**
+     * Applies changes to an existing case in the CDP and builds file operations.
+     *
+     * @param array $newCaseData New case data from the request
+     * @param array $groupData Group data related to the case
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param \OmegaUp\ProblemArtifacts $problemArtifacts Problem artifacts helper
+     *
+     * @param-out CDP $cdp
+     *
+     * @return array{blobUpdate: array<string, string>, pathsToExclude: list<string>, cdp: CDP}
+     *
+     * @throws \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     *
+     */
+    private static function handleEditCase(
+        array $newCaseData,
+        array $groupData,
+        array $cdp,
+        \OmegaUp\ProblemArtifacts $problemArtifacts
+    ): array {
+        $caseID = $newCaseData['caseID'];
+        // Search for original case in CDP
+        $caseInfo = self::findCaseInCDP($cdp, $caseID);
+        if (is_null($caseInfo)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('missingCase');
+        }
+
+        $uploadedInput = null;
+        $uploadedOutput = null;
+
+        if (isset($_FILES['input_file'])) {
+            $uploadedInput = self::processUploadedFile($_FILES['input_file']);
+        }
+
+        if (isset($_FILES['output_file'])) {
+            $uploadedOutput = self::processUploadedFile($_FILES['output_file']);
+        }
+
+        $oldCase = $caseInfo['case'];
+        $oldGroup = $caseInfo['group'];
+        $caseIndex = $caseInfo['caseIndex'];
+        $groupIndex = $caseInfo['groupIndex'];
+
+        // Old data (from the request)
+        $oldGroupID = $oldCase['groupID'];
+        $oldCaseName = $oldCase['name'];
+        $oldInput = self::getLineValues($oldCase);
+        $oldOutput = $oldCase['output'] ?? '';
+        $oldPoints = $oldCase['points'];
+
+        // New data (from the CDP)
+        $newGroupID = $newCaseData['groupID'];
+        $newCaseName = $newCaseData['name'];
+        $newInput = $uploadedInput['truncated'] ?? self::getLineValues(
+            $newCaseData
+        );
+        $newOutput = $uploadedOutput['truncated'] ?? ($newCaseData['output'] ?? '');
+        $newPoints = $newCaseData['points'];
+
+        // Detect if it is ungrouped
+        $oldGroupName = $oldGroup['name'];
+        $isOldUngrouped = ($oldGroup['ungroupedCase'] ?? false);
+        $isNewUngrouped = ($groupData['ungroupedCase'] ?? false);
+
+        // Detect changes
+        $nameChanged = ($newCaseName !== $oldCaseName);
+        $groupChanged = ($newGroupID !== $oldGroupID);
+        $inputChanged = !is_null($uploadedInput) || ($newInput !== $oldInput);
+        $outputChanged = !is_null(
+            $uploadedOutput
+        ) || ($newOutput !== $oldOutput);
+        $pointsChanged = ($newPoints !== $oldPoints);
+
+        if (!$nameChanged && !$groupChanged && !$inputChanged && !$outputChanged && !$pointsChanged) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'noChangesDetected'
+            );
+        }
+
+        $oldPathBase = $isOldUngrouped
+        ? $oldCaseName
+        : "{$oldGroupName}.{$oldCaseName}";
+
+        $newGroupName = $groupData['name'];
+        $newPathBase = $isNewUngrouped
+            ? $newCaseName
+            : "{$newGroupName}.{$newCaseName}";
+
+        $oldInputPath = "cases/{$oldPathBase}.in";
+        $oldOutputPath = "cases/{$oldPathBase}.out";
+        $newInputPath = "cases/{$newPathBase}.in";
+        $newOutputPath = "cases/{$newPathBase}.out";
+
+        // Verify that the old files exist
+        if (
+            !$problemArtifacts->exists(
+                $oldInputPath
+            ) || !$problemArtifacts->exists(
+                $oldOutputPath
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\NotFoundException('missingCaseFiles');
+        }
+
+        $blobUpdate = [];
+        $pathsToExclude = [];
+
+        // Managing file changes
+        if ($nameChanged || $groupChanged) {
+            //Verify that the new route does not exist
+            if (
+                $problemArtifacts->exists(
+                    $newInputPath
+                ) || $problemArtifacts->exists(
+                    $newOutputPath
+                )
+            ) {
+                throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                    'caseAlreadyExists'
+                );
+            }
+
+            $blobUpdate[$newInputPath] = $uploadedInput['full'] ?? $newInput;
+            $blobUpdate[$newOutputPath] = $uploadedOutput['full'] ?? $newOutput;
+
+            $pathsToExclude[] = $oldInputPath;
+            $pathsToExclude[] = $oldOutputPath;
+        } else {
+            if (!is_null($uploadedInput)) {
+                $blobUpdate[$oldInputPath] = $uploadedInput['full'];
+            } elseif ($inputChanged) {
+                $blobUpdate[$oldInputPath] = $newInput;
+            }
+
+            if (!is_null($uploadedOutput)) {
+                $blobUpdate[$oldOutputPath] = $uploadedOutput['full'];
+            } elseif ($outputChanged) {
+                $blobUpdate[$oldOutputPath] = $newOutput;
+            }
+        }
+
+        $newLine = is_null($uploadedInput)
+            ? $newCaseData['lines']
+            : [[
+                'lineID' => $newCaseData['lines'][0]['lineID'],
+                'caseID' => $caseID,
+                'label'  => '',
+                'data'   => ['kind' => 'multiline', 'value' => $uploadedInput['truncated']],
+            ]];
+
+        // Update CDP
+        if ($groupChanged) {
+            // Move case to another group
+            $targetGroupIndex = null;
+
+            if ($isNewUngrouped) {
+                // Search for or create an ungrouped group
+                foreach ($cdp['casesStore']['groups'] as $idx => $grp) {
+                    if ($grp['ungroupedCase'] ?? false) {
+                        $targetGroupIndex = $idx;
+                        break;
+                    }
+                }
+
+                if (is_null($targetGroupIndex)) {
+                    $cdp['casesStore']['groups'][] = [
+                        'groupID' => $groupData['groupID'],
+                        'name' => $groupData['name'],
+                        'points' => $groupData['points'],
+                        'autoPoints' => $groupData['autoPoints'],
+                        'ungroupedCase' => true,
+                        'cases' => []
+                    ];
+                    $targetGroupIndex = count($cdp['casesStore']['groups']) - 1;
+                }
+            } else {
+                // Search for or create a normal group
+                $newGroupInfo = self::findGroupInCDP($cdp, $newGroupID);
+
+                if (is_null($newGroupInfo)) {
+                    // Create new group
+                    $cdp['casesStore']['groups'][] = [
+                        'groupID' => $groupData['groupID'],
+                        'name' => $groupData['name'],
+                        'points' => $groupData['points'],
+                        'autoPoints' => $groupData['autoPoints'],
+                        'ungroupedCase' => false,
+                        'cases' => []
+                    ];
+                    $targetGroupIndex = count($cdp['casesStore']['groups']) - 1;
+                } else {
+                    $targetGroupIndex = $newGroupInfo['groupIndex'];
+                }
+            }
+
+            // Remove from the previous group
+            array_splice(
+                $cdp['casesStore']['groups'][$groupIndex]['cases'],
+                $caseIndex,
+                1
+            );
+
+            // Add to new group
+            $cdp['casesStore']['groups'][$targetGroupIndex]['cases'][] = [
+                'caseID' => $caseID,
+                'groupID' => $newGroupID,
+                'lines' => $newLine,
+                'points' => $newCaseData['points'],
+                'autoPoints' => $newCaseData['autoPoints'],
+                'output' => $newOutput,
+                'name' => $newCaseName
+            ];
+        } else {
+            // Same group, update in-place
+            $cdp['casesStore']['groups'][$groupIndex]['cases'][$caseIndex] = [
+                'caseID' => $caseID,
+                'groupID' => $newGroupID,
+                'lines' => $newLine,
+                'points' => $newCaseData['points'],
+                'autoPoints' => $newCaseData['autoPoints'],
+                'output' => $newOutput,
+                'name' => $newCaseName
+            ];
+        }
+        /** @var array<string, string> $blobUpdate*/
+        $blobUpdate;
+        /** @var list<string> $pathsToExclude*/
+        $pathsToExclude;
+        /** @var CDP $cdp*/
+        $cdp;
+        return [
+            'blobUpdate' => $blobUpdate,
+            'pathsToExclude' => $pathsToExclude,
+            'cdp' => $cdp
+        ];
+    }
+
+    /**
+     * Creates a new case in the CDP and builds the corresponding file updates.
+     *
+     * @param array $newCaseData New case data from the request
+     * @param array $groupData Group data related to the case
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param \OmegaUp\ProblemArtifacts $problemArtifacts Problem artifacts helper
+     *
+     * @return array{blobUpdate: array<string, string>, pathsToExclude: list<string>, cdp: CDP}
+     *
+     * @throws \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException
+     *
+     */
+    private static function handleNewCase(
+        array $newCaseData,
+        array $groupData,
+        array $cdp,
+        \OmegaUp\ProblemArtifacts $problemArtifacts
+    ): array {
+        $newGroupID = $newCaseData['groupID'];
+        $newCaseName = $newCaseData['name'];
+        $newInput = self::getLineValues($newCaseData);
+        $newOutput = $newCaseData['output'] ?? '';
+
+        // Determine if it is ungrouped using the group data
+        $isUngrouped = ($groupData['ungroupedCase'] ?? false);
+
+        // Search for or create the group
+        $groupInfo = self::findGroupInCDP($cdp, $newGroupID);
+        $targetGroupIndex = null;
+
+        if ($isUngrouped) {
+            // Search for ungrouped group
+            foreach ($cdp['casesStore']['groups'] as $idx => $grp) {
+                if ($grp['ungroupedCase'] ?? false) {
+                    $targetGroupIndex = $idx;
+                    break;
+                }
+            }
+
+            if (is_null($targetGroupIndex)) {
+                // Create ungrouped group with frontend data
+                $cdp['casesStore']['groups'][] = [
+                    'groupID' => $groupData['groupID'],
+                    'name' => $groupData['name'],
+                    'points' => $groupData['points'],
+                    'autoPoints' => $groupData['autoPoints'],
+                    'ungroupedCase' => true,
+                    'cases' => []
+                ];
+                $targetGroupIndex = count($cdp['casesStore']['groups']) - 1;
+            }
+        } else {
+            if (is_null($groupInfo)) {
+                // The group does not exist; create it with the frontend data.
+                $cdp['casesStore']['groups'][] = [
+                    'groupID' => $groupData['groupID'],
+                    'name' => $groupData['name'],
+                    'points' => $groupData['points'],
+                    'autoPoints' => $groupData['autoPoints'],
+                    'ungroupedCase' => false,
+                    'cases' => []
+                ];
+                $targetGroupIndex = count($cdp['casesStore']['groups']) - 1;
+            } else {
+                $targetGroupIndex = $groupInfo['groupIndex'];
+            }
+        }
+
+        // Generate file path
+        $newGroupName = $groupData['name'];
+        $pathBase = $isUngrouped
+            ? $newCaseName
+            : "{$newGroupName}.{$newCaseName}";
+
+        $newInputPath = "cases/{$pathBase}.in";
+        $newOutputPath = "cases/{$pathBase}.out";
+
+        // Verify that there are no files with that name.
+        if (
+            $problemArtifacts->exists(
+                $newInputPath
+            ) || $problemArtifacts->exists(
+                $newOutputPath
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                'caseAlreadyExists'
+            );
+        }
+
+        $blobUpdate = [];
+        $blobUpdate[$newInputPath] = $newInput;
+        $blobUpdate[$newOutputPath] = $newOutput;
+
+        // Add case to the CDP
+        $cdp['casesStore']['groups'][$targetGroupIndex]['cases'][] = [
+            'caseID' => $newCaseData['caseID'],
+            'groupID' => $newGroupID,
+            'name' => $newCaseName,
+            'lines' => $newCaseData['lines'],
+            'points' => $newCaseData['points'],
+            'autoPoints' => $newCaseData['autoPoints'],
+            'output' => $newOutput
+        ];
+        /** @var array<string, string> $blobUpdate */
+        $blobUpdate;
+        /** @var CDP $cdp */
+        $cdp;
+        return [
+            'blobUpdate' => $blobUpdate,
+            'pathsToExclude' => [],
+            'cdp' => $cdp
+        ];
+    }
+
+    /**
+     * Updates a group in the CDP and commits the changes to the problem.
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity Identity performing the change
+     * @param \OmegaUp\DAO\VO\Users $user User associated with the change
+     * @param \OmegaUp\DAO\VO\Problems $problem Problem being edited
+     * @param array $newGroupData New group data from the request
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param string $message Commit message
+     * @param string $updatePublished Update published problems/assignments mode
+     *
+     * @return CDP Modified CDP structure
+     *
+     * @throws \OmegaUp\Exceptions\ApiException
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     */
+    private static function updateGroup(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Users $user,
+        \OmegaUp\DAO\VO\Problems $problem,
+        array $newGroupData,
+        array $cdp,
+        string $message,
+        string $updatePublished
+    ) {
+        if (is_null($problem->alias)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+        $problemArtifacts = new \OmegaUp\ProblemArtifacts($problem->alias);
+
+        // Search to see if the group exists in the CDP
+        $groupInfo = self::findGroupInCDP($cdp, $newGroupData['groupID']);
+
+        if (is_null($groupInfo)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('groupNotFound');
+        }
+
+        $result = self::handleEditGroup($newGroupData, $cdp, $groupInfo);
+
+        self::commitChanges(
+            $problemArtifacts,
+            $problem,
+            $identity,
+            $user,
+            $message,
+            $updatePublished,
+            [], //blobUpdate
+            [], // pathsToExclude
+            $result['pathsToRename']
+        );
+
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::PROBLEM_CDP_DATA,
+            "{$problem->alias}-{$problem->commit}"
+        );
+        return $result['cdp'];
+    }
+
+     /**
+     * Applies changes to a group in the CDP and builds rename operations if needed.
+     *
+     * @param array $newGroupData New group data from the request
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param array $groupInfo Group metadata (group and index)
+     *
+     * @param-out CDP $cdp
+     *
+     * @return array{pathsToRename: array<string, string>, cdp: CDP}
+     *
+     * @throws \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     *
+     */
+    private static function handleEditGroup(
+        array $newGroupData,
+        array $cdp,
+        array $groupInfo
+    ): array {
+        $oldGroup = $groupInfo['group'];
+        $groupIndex = $groupInfo['groupIndex'];
+
+        if ($oldGroup['ungroupedCase'] ?? false) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'cannotEditUngroupedGroup'
+            );
+        }
+
+        $oldGroupName = $oldGroup['name'];
+        $newGroupName = $newGroupData['name'];
+        $nameChanged = ($newGroupName !== $oldGroupName);
+
+        $pathsToRename = [];
+        if ($nameChanged) {
+            // Verify that there is no other group with that name.
+            foreach ($cdp['casesStore']['groups'] as $idx => $grp) {
+                if ($idx !== $groupIndex && $grp['name'] === $newGroupName) {
+                    throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                        'groupAlreadyExists'
+                    );
+                }
+            }
+            // Rename ALL files in the group.
+            $pathsToRename["cases/{$oldGroupName}."] = "cases/{$newGroupName}.";
+
+            $cdp['casesStore']['groups'][$groupIndex]['name'] = $newGroupName;
+        }
+
+        $cdp['casesStore']['groups'][$groupIndex]['points'] = $newGroupData['points'];
+        $cdp['casesStore']['groups'][$groupIndex]['autoPoints'] = $newGroupData['autoPoints'];
+        /** @var CDP $cdp */
+        $cdp;
+        return [
+            'pathsToRename' => $pathsToRename,
+            'cdp' => $cdp
+        ];
+    }
+
+    /**
+     * Deletes a case or a group from the CDP and commits the changes.
+     *
+     * @param \OmegaUp\DAO\VO\Identities $identity Identity performing the change
+     * @param \OmegaUp\DAO\VO\Users $user User associated with the change
+     * @param \OmegaUp\DAO\VO\Problems $problem Problem being edited
+     * @param string $id Case or group identifier
+     * @param CDP $cdp CDP data structure (modified in place)
+     * @param string $message Commit message
+     * @param string $updatePublished Update published problems/assignments mode
+     *
+     * @return CDP Modified CDP structure
+     *
+     * @throws \OmegaUp\Exceptions\ApiException
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     */
+    private static function deleteGroupOrCase(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Users $user,
+        \OmegaUp\DAO\VO\Problems $problem,
+        string $id,
+        array $cdp,
+        string $message,
+        string $updatePublished
+    ) {
+        if (is_null($problem->alias)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+        $problemArtifacts = new \OmegaUp\ProblemArtifacts($problem->alias);
+
+        // First try searching as a case
+        $caseInfo = self::findCaseInCDP($cdp, $id);
+
+        if (!is_null($caseInfo)) {
+            $result = self::handleDeleteCase($caseInfo, $cdp);
+        } else {
+            $groupInfo = self::findGroupInCDP($cdp, $id);
+
+            if (is_null($groupInfo)) {
+                throw new \OmegaUp\Exceptions\NotFoundException(
+                    'elementNotFound'
+                );
+            }
+             $result = self::handleDeleteGroup($groupInfo, $cdp);
+        }
+
+        self::commitChanges(
+            $problemArtifacts,
+            $problem,
+            $identity,
+            $user,
+            $message,
+            $updatePublished,
+            [], //blobUpdate
+            $result['pathsToExclude'],
+            [], //pathsToRename
+            true //isDelete
+        );
+
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::PROBLEM_CDP_DATA,
+            "{$problem->alias}-{$problem->commit}"
+        );
+        /** @var CDP $cdp */
+        return $result['cdp'];
+    }
+
+    /**
+     * Removes a case from the CDP and prepares paths to delete.
+     *
+     * @param array $caseInfo Case metadata (case, group and indexes)
+     * @param CDP $cdp CDP data structure (modified in place)
+     *
+     * @return array{pathsToExclude: list<string>, cdp: CDP}
+     */
+    private static function handleDeleteCase(
+        array $caseInfo,
+        array $cdp,
+    ): array {
+        $case = $caseInfo['case'];
+        $group = $caseInfo['group'];
+        $caseIndex = $caseInfo['caseIndex'];
+        $groupIndex = $caseInfo['groupIndex'];
+
+        $caseName = $case['name'];
+        $groupName = $group['name'];
+        $isUngrouped = ($group['ungroupedCase'] ?? false);
+
+        $pathBase = $isUngrouped
+            ? $caseName
+            : "{$groupName}.{$caseName}";
+
+        $pathsToExclude = [
+            "cases/{$pathBase}.in",
+            "cases/{$pathBase}.out",
+        ];
+        // Remove case from the CDP
+        array_splice(
+            $cdp['casesStore']['groups'][$groupIndex]['cases'],
+            $caseIndex,
+            1
+        );
+
+        // If the group is empty, delete the group as well.
+        if (empty($cdp['casesStore']['groups'][$groupIndex]['cases'])) {
+            array_splice($cdp['casesStore']['groups'], $groupIndex, 1);
+        }
+        /** @var CDP $cdp */
+        $cdp;
+        return [
+            'pathsToExclude' => $pathsToExclude,
+            'cdp' => $cdp
+        ];
+    }
+
+    /**
+     * Removes a group from the CDP and prepares paths to delete.
+     *
+     * @param array $groupInfo Group metadata (group and index)
+     * @param CDP $cdp CDP data structure (modified in place)
+     *
+     * @return array{blobUpdate: array<empty, empty>, pathsToExclude: list<string>, cdp: CDP}
+     */
+    private static function handleDeleteGroup(
+        array $groupInfo,
+        array $cdp,
+    ): array {
+        $group = $groupInfo['group'];
+        $groupIndex = $groupInfo['groupIndex'];
+
+        $groupName = $group['name'];
+        $pathsToExclude = ['cases/' . $groupName];
+
+        // Remove group from the CDP
+        array_splice($cdp['casesStore']['groups'], $groupIndex, 1);
+        /** @var CDP $cdp */
+        $cdp;
+        return [
+            'blobUpdate' => [],
+            'pathsToExclude' => $pathsToExclude,
+            'cdp' => $cdp
+        ];
+    }
+
+    /**
+     * Commits changes to problem artifacts and updates the published version when required.
+     *
+     * @param \OmegaUp\ProblemArtifacts $problemArtifacts Problem artifacts helper
+     * @param \OmegaUp\DAO\VO\Problems $problem Problem being edited
+     * @param \OmegaUp\DAO\VO\Identities $identity Identity performing the change
+     * @param \OmegaUp\DAO\VO\Users $user User associated with the change
+     * @param string $message Commit message
+     * @param string $updatePublished
+     * @param array $blobUpdate Files to add or update in the ZIP
+     * @param array $pathsToExclude Paths to remove from the ZIP
+     * @param array $pathsToRename Paths to rename in the ZIP
+     * @param bool $isDelete Whether this operation only deletes entries
+     *
+     * @return void
+     *
+     * @throws \OmegaUp\Exceptions\ApiException
+     * @throws \OmegaUp\Exceptions\InvalidFilesystemOperationException
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     */
+    private static function commitChanges(
+        \OmegaUp\ProblemArtifacts $problemArtifacts,
+        \OmegaUp\DAO\VO\Problems $problem,
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Users $user,
+        string $message,
+        string $updatePublished,
+        array $blobUpdate,
+        array $pathsToExclude,
+        array $pathsToRename = [],
+        bool $isDelete = false,
+    ): void {
+        if (empty($blobUpdate) && !$isDelete && empty($pathsToRename)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'noChangesDetected'
+            );
+        }
+        if (is_null($problem->alias)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
+        }
+        $problemDeployer = new \OmegaUp\ProblemDeployer($problem->alias);
+
+        if (!empty($pathsToExclude) || !empty($pathsToRename)) {
+            $zipFilePath = $problemArtifacts->getZip();
+            $problemDeployer->commitModifiedZip(
+                $message,
+                $identity,
+                $zipFilePath,
+                $pathsToExclude,
+                $blobUpdate,
+                $pathsToRename
+            );
+        } else {
+            $problemDeployer->commitLooseFiles(
+                $message,
+                $identity,
+                $blobUpdate
+            );
+        }
+
+        if ($updatePublished !== \OmegaUp\ProblemParams::UPDATE_PUBLISHED_NONE) {
+            [
+                $problem->commit,
+                $problem->current_version
+            ] = \OmegaUp\Controllers\Problem::resolveCommit(
+                $problem,
+                $problemDeployer->publishedCommit
+            );
+
+            if ($updatePublished !== \OmegaUp\ProblemParams::UPDATE_PUBLISHED_NON_PROBLEMSET) {
+                \OmegaUp\DAO\ProblemsetProblems::updateVersionToCurrent(
+                    $problem,
+                    $user,
+                    $updatePublished
+                );
+            }
+
+            \OmegaUp\DAO\Problems::update($problem);
+        }
+    }
+    /**
+     * Validates and reads an uploaded file, returning full and truncated contents.
+     *
+     * @param array $fileInfo File information from $_FILES
+     * @param int $limitBytes Maximum size before truncation
+     *
+     * @return array{full:string,truncated:string}|null  Array with full and truncated content, or null if no file
+     *
+     * @throws \OmegaUp\Exceptions\InvalidParameterException
+     */
+    private static function processUploadedFile(
+        array $fileInfo,
+        int $limitBytes = \OmegaUp\Validators::ZIP_CASE_SIZE_LIMIT_BYTES
+    ): ?array {
+        if (
+            !isset(
+                $fileInfo['error']
+            ) || $fileInfo['error'] === UPLOAD_ERR_NO_FILE
+        ) {
+            return null;
+        }
+
+        if ($fileInfo['error'] !== UPLOAD_ERR_OK) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'fileUploadError'
+            );
+        }
+
+        $tmpName = $fileInfo['tmp_name'];
+        if (!file_exists($tmpName)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'fileUploadError'
+            );
+        }
+
+        $fullContent = file_get_contents($tmpName);
+        if ($fullContent === false) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'fileUploadError'
+            );
+        }
+
+        $fileSize = strlen($fullContent);
+        if ($fileSize > $limitBytes) {
+            $truncatedContent = substr(
+                $fullContent,
+                0,
+                $limitBytes
+            ) . ' ...[TRUNCATED]';
+        } else {
+            $truncatedContent = $fullContent;
+        }
+
+        return [
+            'full' => $fullContent,
+            'truncated' => $truncatedContent
+        ];
+    }
+    /**
+     * Finds a case in the CDP by its ID.
+     *
+     * @param CDP $cdp CDP structure
+     * @param string $caseID Case identifier
+     *
+     * @return array{case:CDPCase,caseIndex:int,group:CDPGroup,groupIndex:int}|null Case and group metadata, or null if not found
+     */
+    private static function findCaseInCDP(array $cdp, string $caseID): ?array {
+        if (
+            !isset(
+                $cdp['casesStore']
+            )  || !isset(
+                $cdp['casesStore']['groups']
+            )
+        ) {
+            return null;
+        }
+        /** @var list<CDPGroup> $groups */
+        $groups = $cdp['casesStore']['groups'];
+
+        foreach ($groups as $groupIndex => $group) {
+            if (!isset($group['cases'])) {
+                continue;
+            }
+            /** @var CDPGroup $group */
+            foreach ($group['cases'] as $caseIndex => $case) {
+                /** @var CDPCase $case */
+                if (($case['caseID'] ?? '') === $caseID) {
+                    $group['cases'] = [];
+                    return [
+                        'case' => $case,
+                        'caseIndex' => $caseIndex,
+                        'group' => $group,
+                        'groupIndex' => $groupIndex
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds a group in the CDP by its ID.
+     *
+     * @param CDP rray $cdp CDP structure
+     * @param string $groupID Group identifier
+     *
+     * @return array{group:CDPGroup,groupIndex:int}|null Group metadata, or null if not found
+     */
+    private static function findGroupInCDP(
+        array $cdp,
+        string $groupID
+    ): ?array {
+        if (
+            !isset(
+                $cdp['casesStore']
+            )  || !isset(
+                $cdp['casesStore']['groups']
+            )
+        ) {
+            return null;
+        }
+        /** @var list<CDPGroup> $groups */
+        $groups = $cdp['casesStore']['groups'];
+
+        foreach ($groups as $groupIndex => $group) {
+            /** @var CDPGroup $group */
+            if (($group['groupID'] ?? '') === $groupID) {
+                $group['cases'] = [];
+                return [
+                    'group' => $group,
+                    'groupIndex' => $groupIndex
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Builds a multiline string from CDP line data.
+     *
+     * @param array $data Case or input data with a 'lines' list of CDPLine entries
+     *
+     * @return string Concatenated lines separated by newlines
+     */
+    private static function getLineValues(array $data): string {
+        $allLinesString = '';
+
+        if (!isset($data['lines']) || !is_array($data['lines'])) {
+            return '';
+        }
+
+        foreach ($data['lines'] as $line) {
+            if (isset($line['data']['value'])) {
+                $allLinesString .= $line['data']['value'];
+            }
+            $allLinesString .= "\n";
+        }
+
+        return rtrim($allLinesString, "\n");
+    }
+
+    /**
+     * Convert an uploaded ZIP file to CDP.
+     *
+     * @param \OmegaUp\Request $r
+     * @return array{status: 'ok', cdp: CDP}
+     *
+     * @throws \OmegaUp\Exceptions\InvalidParameterException If the ZIP is invalid or a validation fails.
+     */
+    public static function apiConvertZipToCdp(\OmegaUp\Request $r): array {
+        $fileInfo = \OmegaUp\Validators::validateZipUploadedFile();
+        $tempFilePath = $fileInfo['tmpFilePath'];
+        $problemName = $fileInfo['problemName'];
+
+        // Convert ZIP to CDP
+        $cdp = \OmegaUp\ZipToCdpConverter::convert(
+            $tempFilePath,
+            $problemName
+        );
+
+        return [
+            'status' => 'ok',
+            'cdp' => $cdp
         ];
     }
 }

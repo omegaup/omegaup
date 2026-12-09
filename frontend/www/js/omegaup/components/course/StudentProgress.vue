@@ -1,5 +1,5 @@
 <template>
-  <tr>
+  <tr :class="studentProgress.username">
     <th scope="row" class="text-center align-middle">
       <a :href="studentProgressUrl">
         <omegaup-user-username
@@ -188,6 +188,13 @@ export default class StudentProgress extends Vue {
 
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
+
+th {
+  position: sticky;
+  left: 0;
+  background: white;
+  z-index: 1;
+}
 
 .box {
   width: 20px;

@@ -130,35 +130,18 @@
                 </div>
                 <div class="mt-3">
                   <a
-                    class="text-primary"
+                    class="btn btn-sm btn-primary"
                     role="button"
                     data-show-feedback-form
                     @click="showFeedbackForm = !showFeedbackForm"
-                    >{{
-                      selectedRun.feedback == null
-                        ? T.submissionFeedbackSendButton
-                        : T.submissionFeedbackUpdateButton
-                    }}</a
+                    >{{ T.submissionFeedbackSendButton }}</a
                   >
                   <div v-show="showFeedbackForm" class="form-group">
-                    <textarea
-                      v-model="feedback"
-                      class="form-control"
-                      rows="3"
-                      maxlength="200"
-                    ></textarea>
-                    <button
-                      class="btn btn-sm btn-primary mt-1"
-                      data-feedback-button
-                      :disabled="!feedback || feedback.length < 2"
-                      @click.prevent="sendFeedback"
-                    >
-                      {{
-                        selectedRun.feedback == null
-                          ? T.submissionSendFeedback
-                          : T.submissionUpdateFeedback
-                      }}
-                    </button>
+                    <p>{{ T.submissionFeedbackAnimationButton }}</p>
+                    <img
+                      src="/media/submission_feedback_demo.gif"
+                      :alt="T.submissionFeedbackDemoAlt"
+                    />
                   </div>
                 </div>
               </template>
@@ -205,7 +188,7 @@ import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import { types } from '../../api_types';
 
-import omegaup_Markdown from '../Markdown.vue';
+import omegaup_problemMarkdown from '../problem/ProblemMarkdown.vue';
 import user_Username from '../user/Username.vue';
 
 import T from '../../lang';
@@ -214,7 +197,7 @@ import * as time from '../../time';
 
 @Component({
   components: {
-    'omegaup-markdown': omegaup_Markdown,
+    'omegaup-markdown': omegaup_problemMarkdown,
     'omegaup-user-username': user_Username,
   },
 })
@@ -226,6 +209,7 @@ export default class CourseViewStudent extends Vue {
   @Prop({ default: null }) problem!: null | types.CourseProblem;
   @Prop() problems!: types.CourseProblem[];
   @Prop() students!: types.StudentProgress[];
+  @Prop({ default: null }) feedback!: string;
 
   T = T;
   time = time;
@@ -235,7 +219,7 @@ export default class CourseViewStudent extends Vue {
   selectedStudent: string | null = this.student?.username ?? null;
   selectedRun: Partial<types.CourseRun> | null = null;
   showFeedbackForm = false;
-  feedback = '';
+  updatedFeedback: null | string = this.feedback;
 
   get problemsWithPoints(): types.CourseProblem[] {
     return this.problems.filter(
@@ -296,17 +280,17 @@ export default class CourseViewStudent extends Vue {
   }
 
   sendFeedback(): void {
-    if (this.feedback.length < 2) {
+    if (this.updatedFeedback != null && this.updatedFeedback.length < 2) {
       return;
     }
     this.$emit('set-feedback', {
       guid: this.selectedRun?.guid,
-      feedback: this.feedback,
+      feedback: this.updatedFeedback,
       isUpdate: this.selectedRun?.feedback != null,
       assignmentAlias: this.selectedAssignment,
       studentUsername: this.selectedStudent,
     });
-    this.feedback = '';
+    this.updatedFeedback = '';
     this.showFeedbackForm = false;
   }
 
@@ -369,6 +353,15 @@ export default class CourseViewStudent extends Vue {
   onSelectedProblemChange(newVal: types.CourseProblem) {
     this.selectedRun = newVal.runs?.[0] ?? null;
     window.location.hash = `#${this.selectedProblem?.alias}`;
+  }
+
+  @Watch('selectedRun')
+  onSelectedRunChanged(newVal: Partial<types.CourseRun> | null = null) {
+    if (newVal == null || newVal.feedback == null) {
+      this.updatedFeedback = null;
+      return;
+    }
+    this.updatedFeedback = newVal.feedback.feedback;
   }
 }
 </script>

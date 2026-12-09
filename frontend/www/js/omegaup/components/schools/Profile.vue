@@ -1,10 +1,10 @@
 <template>
-  <div class="container-lg p-5">
+  <div class="py-0 px-0 mx-auto my-0">
     <h2 class="text-center mb-4">
       <span v-if="rank !== 0" class="rank-number">#{{ rank }} </span>
       {{ name }}
     </h2>
-    <div class="row mb-4">
+    <div class="row mb-3">
       <div class="col-md-4">
         <ul v-if="country" class="list-group mb-3">
           <li class="list-group-item">
@@ -16,24 +16,16 @@
             <strong>{{ T.profileState }}:</strong> {{ stateName }}
           </li>
         </ul>
-        <omegaup-grid-paginator
-          :columns="1"
+        <omegaup-table-paginator
+          :column-names="columnNames"
           :items="codersOfTheMonth"
-          :items-per-page="5"
+          :items-per-page="3"
           :title="T.codersOfTheMonth"
         >
-          <template #table-header>
-            <thead>
-              <tr>
-                <th>{{ T.codersOfTheMonthUser }}</th>
-                <th class="numericColumn">{{ T.codersOfTheMonthDate }}</th>
-              </tr>
-            </thead>
-          </template>
-        </omegaup-grid-paginator>
+        </omegaup-table-paginator>
       </div>
-      <div class="col-md-8">
-        <div class="card">
+      <div class="col-md-8 pl-0">
+        <div class="card h-100">
           <div class="card-body">
             <highcharts :options="chartOptions"></highcharts>
           </div>
@@ -42,8 +34,8 @@
     </div>
     <div class="row">
       <div class="col-md-12">
-        <omegaup-grid-paginator
-          :columns="1"
+        <omegaup-table-paginator
+          :column-names="userColumnNames"
           :show-page-offset="true"
           :items="schoolUsers"
           :items-per-page="30"
@@ -51,17 +43,6 @@
           :sort-options="sortOptions"
           @sort-option-change="updateUsers"
         >
-          <template #table-header>
-            <thead>
-              <tr>
-                <th scope="col" class="text-center">
-                  {{ T.profileContestsTablePlace }}
-                </th>
-                <th scope="col">{{ T.username }}</th>
-                <th scope="col" class="text-right">{{ sortByTableTitle }}</th>
-              </tr>
-            </thead>
-          </template>
           <template #item-data="slotProps">
             <omegaup-username
               :username="slotProps.item.toString()"
@@ -69,90 +50,145 @@
               :linkify="true"
             ></omegaup-username>
           </template>
-        </omegaup-grid-paginator>
+        </omegaup-table-paginator>
       </div>
     </div>
   </div>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import * as ui from '../../ui';
-
 import CountryFlag from '../CountryFlag.vue';
-import GridPaginator from '../common/GridPaginator.vue';
-import UserName from '../user/Username.vue';
+import common_TablePaginator from '../common/TablePaginator.vue';
+import user_Username from '../user/Username.vue';
 import { types } from '../../api_types';
 import { SchoolCoderOfTheMonth, SchoolUser } from '../../linkable_resource';
 import { Chart } from 'highcharts-vue';
 
-@Component({
+export default defineComponent({
+  name: 'SchoolProfile',
   components: {
     'omegaup-country-flag': CountryFlag,
-    'omegaup-grid-paginator': GridPaginator,
-    'omegaup-username': UserName,
+    'omegaup-table-paginator': common_TablePaginator,
+    'omegaup-username': user_Username,
     highcharts: Chart,
   },
-})
-export default class SchoolProfile extends Vue {
-  @Prop() name!: string;
-  @Prop() rank!: number;
-  @Prop() country!: omegaup.Country;
-  @Prop() stateName!: string;
-  @Prop() monthlySolvedProblemsCount!: types.SchoolProblemsSolved[];
-  @Prop() users!: SchoolUser[];
-  @Prop() codersOfTheMonth!: SchoolCoderOfTheMonth;
-  @Prop() chartOptions!: Chart;
-
-  T = T;
-  ui = ui;
-  sortBy = 'solved_problems';
-  sortOptions = [
-    {
-      title: T.profileSolvedProblems,
-      value: 'solved_problems',
+  props: {
+    name: {
+      type: String,
+      required: true,
     },
-    {
-      title: T.profileCreatedProblems,
-      value: 'created_problems',
+    rank: {
+      type: Number,
+      required: true,
     },
-    {
-      title: T.profileOrganizedContests,
-      value: 'organized_contests',
+    country: {
+      type: Object as PropType<omegaup.Country | null>,
+      default: null,
     },
-  ];
-
-  get schoolUsers(): SchoolUser[] {
-    return this.users.sort((userA, userB) => {
-      if (userA.getDisplayValue() < userB.getDisplayValue()) return 1;
-      if (userA.getDisplayValue() > userB.getDisplayValue()) return -1;
-      return 0;
-    });
-  }
-
-  get sortByTableTitle(): string {
-    switch (this.sortBy) {
-      case 'solved_problems':
-        return T.profileSolvedProblems;
-      case 'created_problems':
-        return T.profileCreatedProblems;
-      case 'organized_contests':
-        return T.profileOrganizedContests;
-      default:
-        return '';
-    }
-  }
-
-  updateUsers(newSortBy: string): void {
-    this.users.forEach((user) => (user.displayField = newSortBy));
-    this.sortBy = newSortBy;
-  }
-}
+    stateName: {
+      type: String as PropType<string | null>,
+      default: null,
+    },
+    monthlySolvedProblemsCount: {
+      type: Array as PropType<types.SchoolProblemsSolved[]>,
+      default: () => [],
+    },
+    users: {
+      type: Array as PropType<SchoolUser[]>,
+      required: true,
+    },
+    codersOfTheMonth: {
+      type: [Array, Object] as PropType<
+        SchoolCoderOfTheMonth[] | SchoolCoderOfTheMonth
+      >,
+      required: true,
+    },
+    chartOptions: {
+      type: Object,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      sortBy: 'solved_problems',
+      sortOptions: [
+        {
+          title: T.profileSolvedProblems,
+          value: 'solved_problems',
+        },
+        {
+          title: T.profileCreatedProblems,
+          value: 'created_problems',
+        },
+        {
+          title: T.profileOrganizedContests,
+          value: 'organized_contests',
+        },
+      ],
+    };
+  },
+  computed: {
+    columnNames(): Array<{ name: string; style: string }> {
+      return [
+        { name: T.codersOfTheMonthUser, style: '' },
+        { name: T.codersOfTheMonthDate, style: 'text-right' },
+      ];
+    },
+    userColumnNames(): Array<{ name: string; style: string }> {
+      return [
+        { name: T.profileContestsTablePlace, style: 'col-1 text-left' },
+        { name: T.username, style: 'text-center' },
+        { name: this.sortByTableTitle, style: 'text-right' },
+      ];
+    },
+    schoolUsers(): SchoolUser[] {
+      const sortField = this.sortBy as
+        | 'solved_problems'
+        | 'created_problems'
+        | 'organized_contests';
+      return [...this.users]
+        .map((user) => {
+          const userCopy = new SchoolUser(user);
+          userCopy.displayField = sortField;
+          return userCopy;
+        })
+        .sort((userA, userB) => {
+          const valueA = userA[sortField] ?? 0;
+          const valueB = userB[sortField] ?? 0;
+          if (valueA < valueB) return 1;
+          if (valueA > valueB) return -1;
+          return 0;
+        });
+    },
+    sortByTableTitle(): string {
+      switch (this.sortBy) {
+        case 'solved_problems':
+          return T.profileSolvedProblems;
+        case 'created_problems':
+          return T.profileCreatedProblems;
+        case 'organized_contests':
+          return T.profileOrganizedContests;
+        default:
+          return '';
+      }
+    },
+  },
+  methods: {
+    updateUsers(newSortBy: string): void {
+      this.sortBy = newSortBy;
+    },
+  },
+});
 </script>
 
-<style>
+<style scoped lang="scss">
 .list-group-item strong {
   display: inline-block;
   width: 60px;
@@ -160,5 +196,10 @@ export default class SchoolProfile extends Vue {
 
 .rank-number {
   color: gray;
+}
+
+h2 {
+  font-size: 1.8rem;
+  letter-spacing: 0.01rem;
 }
 </style>

@@ -7,16 +7,8 @@
           :show-edit-link="user.admin"
         ></omegaup-problem-settings-summary>
         <div v-if="problem.karel_problem" class="karel-js-link my-3">
-          <a
-            class="p-3"
-            :href="`/karel.js/${
-              problem.sample_input
-                ? `#mundo:${encodeURIComponent(problem.sample_input)}`
-                : ''
-            }`"
-            target="_blank"
-          >
-            {{ T.openInKarelJs }}
+          <a class="p-3" :href="karelIdeUrl" target="_blank">
+            {{ openInKarelIdeText }}
             <font-awesome-icon :icon="['fas', 'external-link-alt']" />
           </a>
         </div>
@@ -79,7 +71,7 @@
         </omegaup-overlay>
         <template v-if="problem.accepts_submissions">
           <omegaup-arena-ephemeral-grader
-            v-if="!problem.karel_problem"
+            v-if="shouldShowEphemeralGrader"
             :problem="problem"
             :can-submit="false"
             :accepted-languages="filteredLanguages"
@@ -96,8 +88,12 @@
                 })
             "
           >
-            <template #title><div></div></template>
-            <template #runs><div></div></template>
+            <template #title>
+              <div></div>
+            </template>
+            <template #runs>
+              <div></div>
+            </template>
           </omegaup-arena-runs-v2>
         </template>
       </b-tab>
@@ -113,8 +109,12 @@
           :show-user="true"
           :problemset-problems="[]"
         >
-          <template #title><div></div></template>
-          <template #runs><div></div></template>
+          <template #title>
+            <div></div>
+          </template>
+          <template #runs>
+            <div></div>
+          </template>
         </omegaup-arena-runs>
       </b-tab>
       <b-tab :title="T.wordsClarifications">a</b-tab>
@@ -134,7 +134,7 @@ import arena_RunSubmitPopup from '../arena/RunSubmitPopup.vue';
 import arena_Runs from '../arena/Runs.vue';
 import arena_Runsv2 from '../arena/Runsv2.vue';
 import problem_SettingsSummary from './SettingsSummary.vue';
-import omegaup_Markdown from '../Markdown.vue';
+import omegaup_problemMarkdown from './ProblemMarkdown.vue';
 import omegaup_Overlay from '../Overlay.vue';
 import user_Username from '../user/Username.vue';
 
@@ -163,7 +163,7 @@ export enum PopupDisplayed {
     'omegaup-arena-runsubmit-popup': arena_RunSubmitPopup,
     'omegaup-arena-runs': arena_Runs,
     'omegaup-arena-runs-v2': arena_Runsv2,
-    'omegaup-markdown': omegaup_Markdown,
+    'omegaup-markdown': omegaup_problemMarkdown,
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-problem-settings-summary': problem_SettingsSummary,
     'omegaup-username': user_Username,
@@ -174,10 +174,12 @@ export default class ProblemDetails extends Vue {
   @Prop() currentRunDetails!: types.RunDetails | null;
   @Prop({ default: null }) languages!: null | string[];
   @Prop() problem!: types.ProblemDetails;
+  @Prop({ default: true }) ephemeralGraderEnabled!: boolean;
   @Prop() user!: types.UserInfoForProblem;
   @Prop() userRuns!: types.Run[];
 
-  @Ref('statement-markdown') readonly statementMarkdown!: omegaup_Markdown;
+  @Ref('statement-markdown')
+  readonly statementMarkdown!: omegaup_problemMarkdown;
 
   T = T;
   ui = ui;
@@ -185,6 +187,22 @@ export default class ProblemDetails extends Vue {
 
   PopupDisplayed = PopupDisplayed;
   currentPopupDisplayed = PopupDisplayed.None;
+
+  get isReKarelProblem(): boolean {
+    return this.filteredLanguages.includes('rk');
+  }
+
+  get karelIdeUrl(): string {
+    return this.isReKarelProblem ? '/rekarel/' : '/karel.js/';
+  }
+
+  get openInKarelIdeText(): string {
+    return this.isReKarelProblem ? T.openInReKarel : T.openInKarelJs;
+  }
+
+  get shouldShowEphemeralGrader(): boolean {
+    return !this.problem.karel_problem && this.ephemeralGraderEnabled;
+  }
 
   get filteredLanguages(): string[] {
     if (!this.languages) {

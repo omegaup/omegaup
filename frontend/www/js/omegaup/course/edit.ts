@@ -5,6 +5,7 @@ import * as ui from '../ui';
 import T from '../lang';
 import Vue from 'vue';
 import course_Edit from '../components/course/Edit.vue';
+import { AdmissionMode } from '../components/common/Publish.vue';
 import Sortable from 'sortablejs';
 
 Vue.directive('Sortable', {
@@ -35,7 +36,7 @@ OmegaUp.on('ready', () => {
       initialTab: window.location.hash
         ? window.location.hash.substring(1)
         : 'course',
-      invalidParameterName: '',
+      invalidParameterName: null as null | string,
       token: '',
       searchResultUsers: searchResultEmpty,
       searchResultProblems: searchResultEmpty,
@@ -78,11 +79,14 @@ OmegaUp.on('ready', () => {
           })
           .catch(ui.apiError);
       },
-      refreshCourseAdmins: (): void => {
+      refreshCourseAdminsAndTeachingAssistants: (): void => {
         api.Course.admins({ course_alias: courseAlias })
           .then((response) => {
             courseEdit.data.admins = response.admins;
             courseEdit.data.groupsAdmins = response.group_admins;
+            courseEdit.data.teachingAssistants = response.teaching_assistants;
+            courseEdit.data.groupsTeachingAssistants =
+              response.group_teaching_assistants;
           })
           .catch(ui.apiError);
       },
@@ -115,6 +119,7 @@ OmegaUp.on('ready', () => {
           searchResultProblems: this.searchResultProblems,
           searchResultGroups: this.searchResultGroups,
           searchResultSchools: this.searchResultSchools,
+          readOnly: !this.data.course.is_admin && !this.data.course.is_curator,
         },
         on: {
           'update-search-result-groups': (query: string) => {
@@ -320,11 +325,15 @@ OmegaUp.on('ready', () => {
               problemParams.commit = problem.commit;
             }
             api.Course.addProblem(problemParams)
-              .then(() => {
+              .then((data) => {
                 if (assignment.assignment_type == 'lesson') {
                   ui.success(T.courseAssignmentLectureAdded);
                 } else {
-                  ui.success(T.courseAssignmentProblemAdded);
+                  if (data.solutionStatus === 'not_found') {
+                    ui.success(T.courseAssignmentProblemAdded);
+                  } else {
+                    ui.warning(T.warningPublicSolution);
+                  }
                 }
                 this.refreshProblemList(assignment);
               })
@@ -382,15 +391,22 @@ OmegaUp.on('ready', () => {
               })
               .catch(ui.apiError);
           },
-          'update-admission-mode': (admissionMode: string) => {
+          'update-admission-mode': ({
+            admissionMode,
+            showInPublicCoursesList,
+          }: {
+            admissionMode: AdmissionMode;
+            showInPublicCoursesList: boolean;
+          }) => {
             courseEdit.data.course.admission_mode = admissionMode;
             api.Course.update({
               alias: courseAlias,
               admission_mode: admissionMode,
+              recommended: showInPublicCoursesList,
             })
               .then(() => {
                 ui.success(T.courseEditCourseEdited);
-                if (admissionMode === 'registration') {
+                if (admissionMode === AdmissionMode.Registration) {
                   this.refreshStudentList();
                 }
               })
@@ -457,7 +473,18 @@ OmegaUp.on('ready', () => {
             })
               .then(() => {
                 ui.success(T.adminAdded);
-                this.refreshCourseAdmins();
+                this.refreshCourseAdminsAndTeachingAssistants();
+              })
+              .catch(ui.apiError);
+          },
+          'add-teaching-assistant': (username: string) => {
+            api.Course.addTeachingAssistant({
+              course_alias: courseAlias,
+              usernameOrEmail: username,
+            })
+              .then(() => {
+                ui.success(T.courseEditTeachingAssistantAddedSuccessfully);
+                this.refreshCourseAdminsAndTeachingAssistants();
               })
               .catch(ui.apiError);
           },
@@ -467,8 +494,19 @@ OmegaUp.on('ready', () => {
               usernameOrEmail: username,
             })
               .then(() => {
-                this.refreshCourseAdmins();
+                this.refreshCourseAdminsAndTeachingAssistants();
                 ui.success(T.adminRemoved);
+              })
+              .catch(ui.apiError);
+          },
+          'remove-teaching-assistant': (username: string) => {
+            api.Course.removeTeachingAssistant({
+              course_alias: courseAlias,
+              usernameOrEmail: username,
+            })
+              .then(() => {
+                this.refreshCourseAdminsAndTeachingAssistants();
+                ui.success(T.courseEditTeachingAssistantRemovedSuccessfully);
               })
               .catch(ui.apiError);
           },
@@ -479,7 +517,18 @@ OmegaUp.on('ready', () => {
             })
               .then(() => {
                 ui.success(T.groupAdminAdded);
-                this.refreshCourseAdmins();
+                this.refreshCourseAdminsAndTeachingAssistants();
+              })
+              .catch(ui.apiError);
+          },
+          'add-group-teaching-assistant': (groupAlias: string) => {
+            api.Course.addGroupTeachingAssistant({
+              course_alias: courseAlias,
+              group: groupAlias,
+            })
+              .then(() => {
+                ui.success(T.courseEditGroupTeachingAssistantAdded);
+                this.refreshCourseAdminsAndTeachingAssistants();
               })
               .catch(ui.apiError);
           },
@@ -489,8 +538,19 @@ OmegaUp.on('ready', () => {
               group: groupAlias,
             })
               .then(() => {
-                this.refreshCourseAdmins();
+                this.refreshCourseAdminsAndTeachingAssistants();
                 ui.success(T.groupAdminRemoved);
+              })
+              .catch(ui.apiError);
+          },
+          'remove-group-teaching-assistant': (groupAlias: string) => {
+            api.Course.removeGroupTeachingAssistant({
+              course_alias: courseAlias,
+              group: groupAlias,
+            })
+              .then(() => {
+                this.refreshCourseAdminsAndTeachingAssistants();
+                ui.success(T.courseEditGroupTeachingAssistantRemoved);
               })
               .catch(ui.apiError);
           },
@@ -506,7 +566,7 @@ OmegaUp.on('ready', () => {
                   ui.formatString(T.courseEditCourseClonedSuccessfully, {
                     course_alias: alias,
                   }),
-                  /*autoHide=*/ false,
+                  { autoHide: false },
                 );
               })
               .catch(ui.apiError);
@@ -570,10 +630,28 @@ OmegaUp.on('ready', () => {
               })
               .catch(ui.apiError);
           },
+          'invalid-languages': () => {
+            ui.error(T.courseNewFormLanguagesRequired);
+            this.invalidParameterName = 'languages';
+          },
+          'clear-language-error': () => {
+            if (this.invalidParameterName === 'languages') {
+              this.invalidParameterName = null;
+              ui.dismissNotifications();
+            }
+          },
         },
         ref: 'component',
       });
     },
   });
   const component = courseEdit.$refs.component as course_Edit;
+
+  // Handle browser back/forward navigation for hash-based tabs
+  const onHashChange = () => {
+    const hash = window.location.hash.substring(1).split('#')[0];
+    courseEdit.$data.initialTab = hash || 'course';
+  };
+
+  window.addEventListener('hashchange', onHashChange);
 });

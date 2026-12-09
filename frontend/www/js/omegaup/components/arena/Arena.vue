@@ -1,11 +1,12 @@
 <template>
   <div data-arena-wrapper :class="backgroundClass">
     <div class="text-center mt-4 pt-2">
-      <h2 class="mb-4">
+      <h2 v-if="title !== null" class="mb-4">
         <span>{{ title }}</span>
         <slot name="socket-status">
           <sup class="socket-status-error" title="WebSocket">✗</sup>
         </slot>
+        <slot name="edit-button"></slot>
       </h2>
       <slot name="clock"><div class="clock">∞</div></slot>
     </div>
@@ -65,7 +66,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
+import { Vue, Component, Prop, Emit, Watch } from 'vue-property-decorator';
 import { types } from '../../api_types';
 import T from '../../lang';
 import { Tab } from '../problem/Details.vue';
@@ -113,6 +114,11 @@ export default class Arena extends Vue {
       },
     ];
     return tabs.filter((tab) => tab.visible);
+  }
+
+  @Watch('activeTab')
+  onActiveTabChanged(newTab: string) {
+    this.selectedTab = newTab;
   }
 
   @Emit('update:activeTab')
@@ -166,13 +172,10 @@ export default class Arena extends Vue {
 }
 
 .navleft .navbar {
-  width: 21em;
-  float: left;
   background: transparent;
 }
 
 .navleft .main {
-  margin-left: 20em;
   border: 1px solid var(--arena-navbar-left-border-color);
   border-width: 0 0 1px 1px;
 }
@@ -180,11 +183,26 @@ export default class Arena extends Vue {
 .problem {
   background: var(--arena-problem-background-color);
   padding: 1em;
-  margin-top: -1.5em;
-  margin-right: -1em;
 }
 
 .unread {
   font-weight: bold;
+}
+
+@media only screen and (min-width: 960px) {
+  .navleft {
+    .navbar {
+      width: 21em;
+      float: left;
+    }
+
+    .main {
+      margin-left: 20em;
+    }
+  }
+  .problem {
+    margin-top: -1.5em;
+    margin-right: -1em;
+  }
 }
 </style>

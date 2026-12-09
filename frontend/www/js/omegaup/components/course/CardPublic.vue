@@ -9,28 +9,17 @@
           >
             <div>
               <h5 class="card-title mb-0">
-                <a v-if="loggedIn" :href="`/course/${course.alias}/`">{{
-                  course.name
-                }}</a>
-                <template v-else>{{ course.name }}</template>
+                <a :href="`/course/${course.alias}/`">{{ course.name }}</a>
               </h5>
               <p class="card-text">
                 <small>{{ course.school_name }}</small>
               </p>
             </div>
             <div class="card-text course-data">
-              <p class="mb-0">
-                {{
-                  ui.formatString(T.publicCourseCardMetrics, {
-                    lessonCount: course.lessonCount,
-                    studentCount:
-                      course.studentCount >= 1000
-                        ? `${(course.studentCount / 1000).toFixed(1)}k`
-                        : course.studentCount,
-                  })
-                }}
+              <p class="mb-2">
+                {{ getFormattedLessonAndStudentCount(course) }}
               </p>
-              <p class="mb-0">{{ courseLevelText(course.level) }}</p>
+              <p class="mb-2">{{ courseLevelText(course) }}</p>
               <div v-if="loggedIn" class="text-center mt-1">
                 <a
                   class="btn btn-primary text-white"
@@ -72,8 +61,11 @@ export default class CourseCardPublic extends Vue {
   T = T;
   ui = ui;
 
-  courseLevelText(level: null | string): string {
-    switch (level) {
+  courseLevelText(course: types.CourseCardPublic): string {
+    if (!course.level) {
+      return '';
+    }
+    switch (course.level) {
       case 'introductory':
         return T.courseCardPublicLevelIntroductory;
       case 'intermediate':
@@ -83,6 +75,29 @@ export default class CourseCardPublic extends Vue {
       default:
         return '';
     }
+  }
+
+  getFormattedLessonAndStudentCount(course: types.CourseCardPublic): string {
+    let response = '';
+    if (course.lessonCount === 1) {
+      response += T.publicCourseCardMetricsOneLesson;
+    } else {
+      response += ui.formatString(T.publicCourseCardMetricsLessons, {
+        lessonCount: course.lessonCount,
+      });
+    }
+    response += ' | ';
+    if (course.studentCount === 1) {
+      response += T.publicCourseCardMetricsOneStudent;
+    } else {
+      response += ui.formatString(T.publicCourseCardMetricsStudents, {
+        studentCount:
+          course.studentCount >= 1000
+            ? `${(course.studentCount / 1000).toFixed(1)}k`
+            : course.studentCount,
+      });
+    }
+    return response;
   }
 }
 </script>

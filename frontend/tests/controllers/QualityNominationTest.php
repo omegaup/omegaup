@@ -1,7 +1,4 @@
 <?php
-// phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UndefinedVariable
-// phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-
 class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
     public function setUp(): void {
         parent::setUp();
@@ -47,7 +44,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
     public function testGetByIdHasAuthorAndNominatorSet() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $result = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -73,7 +70,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
     public function testApiDetailsReturnsFieldsRequiredByUI() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $contents = json_encode([
                  'statements' => [
@@ -146,7 +143,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testMustSolveBeforeNominatingItForPromotion() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -214,7 +211,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testCategoryTagOnQualityTagNomination() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         try {
@@ -224,7 +221,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'nomination' => 'quality_tag',
                 'contents' => json_encode([
                     'quality_seal' => false,
-                    'tag' => 'problemLevelAdvancedCompetitiveProgramming',
                     'tags' => ['problemTagFunctions', 'problemTagRecursion'],
                 ]),
             ]));
@@ -233,9 +229,8 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             $this->assertSame('userNotAllowed', $e->getMessage());
         }
 
-        $reviewerLogin = self::login(
-            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
-        );
+        $reviewer = \OmegaUp\Test\Factories\QualityNomination::$reviewers[0];
+        $reviewerLogin = self::login($reviewer);
         try {
             \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
@@ -243,7 +238,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'nomination' => 'quality_tag',
                 'contents' => json_encode([
                     'quality_seal' => false,
-                    'tag' => 'problemLevel',
+                    'level' => 'problemLevel',
                     'tags' => ['problemTagFunctions', 'problemTagRecursion'],
                 ]),
             ]));
@@ -259,7 +254,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'nomination' => 'quality_tag',
                 'contents' => json_encode([
                     'quality_seal' => false,
-                    'tag' => 'problemLevelAdvancedCompetitiveProgramming',
                     'tags' => ['problemTopic'],
                 ]),
             ]));
@@ -278,25 +272,25 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             ]),
         ]));
 
-        try {
-            \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
-                'auth_token' => $reviewerLogin->auth_token,
-                'problem_alias' => $problemData['request']['problem_alias'],
-                'nomination' => 'quality_tag',
-                'contents' => json_encode([
-                    'quality_seal' => false,
-                    'tag' => 'problemLevelAdvancedCompetitiveProgramming',
-                ]),
-            ]));
-            $this->fail(
-                'Reviewer can not send again a nomination for the same problem'
-            );
-        } catch (\Omegaup\Exceptions\PreconditionFailedException $e) {
-            $this->assertSame(
-                'qualityNominationReviewerHasAlreadySentNominationForProblem',
-                $e->getMessage()
-            );
-        }
+        // Now the reviewer can edit a nomination for a problem
+        $contents = [
+            'quality_seal' => false,
+            'level' => 'problemLevelBasicKarel',
+        ];
+        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $reviewerLogin->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+            'nomination' => 'quality_tag',
+            'contents' => json_encode($contents),
+        ]));
+        $qualityNomination = \OmegaUp\DAO\QualityNominations::getQualityNominationContentsForProblemAndReviewer(
+            $reviewer,
+            $problemData['problem']
+        );
+        $this->assertSame(
+            $contents,
+            json_decode($qualityNomination['contents'], true)
+        );
     }
 
     /**
@@ -305,7 +299,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testMustSolveBeforeSuggesting() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -350,7 +344,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testNominatingForDemotion() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -393,7 +387,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testDemotionCannotBeResolvedByRegularUser(string $status) {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -407,7 +401,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         ]));
 
         try {
-            $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+            \OmegaUp\Controllers\QualityNomination::apiResolve(
                 new \OmegaUp\Request([
                     'auth_token' => $login->auth_token,
                     'status' => $status,
@@ -430,7 +424,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         int $visibility
     ) {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -451,7 +445,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $reviewerLogin = self::login(
             \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
         );
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => $status,
@@ -482,7 +476,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         );
 
         // Revert ban.
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => 'resolved',
@@ -522,7 +516,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         int $visibility
     ) {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -557,7 +551,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $reviewerLogin = self::login(
             \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
         );
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => $status,
@@ -600,7 +594,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         );
 
         // Revert ban.
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => 'resolved',
@@ -673,7 +667,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
         );
 
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => $status,
@@ -700,6 +694,8 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'something else',
             $emailSender->listEmails[0]['body']
         );
+
+        unset($scopedSender);
     }
 
     /**
@@ -727,7 +723,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                  'reason' => 'offensive',
             ]),
         ]));
-        $qualitynomination1 = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
             'auth_token' => $login->auth_token,
             'problem_alias' => $problemData['request']['problem_alias'],
             'nomination' => 'demotion',
@@ -745,7 +741,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $reviewerLogin = self::login(
             \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
         );
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => $status,
@@ -773,6 +769,8 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'something else',
             $emailSender->listEmails[0]['body']
         );
+
+        unset($scopedSender);
     }
 
     /**
@@ -848,7 +846,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
         // Revert ban.
         $rationale = 'problem solved';
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             new \OmegaUp\Request([
                 'auth_token' => $reviewerLogin->auth_token,
                 'status' => 'resolved',
@@ -885,7 +883,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem(new \OmegaUp\Test\Factories\ProblemParams([
             'visibility' => 'public'
         ]));
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -913,7 +911,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
             'rationale' => 'ew'
         ]);
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             $request
         );
 
@@ -929,6 +927,113 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             \OmegaUp\ProblemParams::VISIBILITY_PUBLIC,
             $problem['visibility'],
             'Problem should have remained public'
+        );
+    }
+
+    /**
+     * Check that getDemotionRationales returns rationales for problems with warning/banned status
+     * and that warningReasons is included in Problem API response for the problem owner.
+     * @dataProvider qualityNominationsDemotionStatusProvider
+     */
+    public function testDemotionRationalesDisplayedToOwner(
+        string $status,
+        int $visibility
+    ) {
+        // Create a problem with a known author
+        ['identity' => $author] = \OmegaUp\Test\Factories\User::createUser();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem(new \OmegaUp\Test\Factories\ProblemParams([
+            'visibility' => 'public',
+            'author' => $author,
+        ]));
+
+        ['identity' => $reporter] = \OmegaUp\Test\Factories\User::createUser();
+
+        // Reporter creates a demotion nomination with a rationale
+        $reporterLogin = self::login($reporter);
+        $rationale1 = 'This problem contains offensive content';
+        $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $reporterLogin->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+            'nomination' => 'demotion',
+            'contents' => json_encode([
+                'statements' => [
+                    'es' => [
+                        'markdown' => 'a + b',
+                    ],
+                ],
+                'rationale' => $rationale1,
+                'reason' => 'offensive',
+            ]),
+        ]));
+
+        // Login as a reviewer and approve ban/warning
+        $reviewerLogin = self::login(
+            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
+        );
+        $rationale2 = 'Verified: problem has inappropriate content';
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
+            new \OmegaUp\Request([
+                'auth_token' => $reviewerLogin->auth_token,
+                'status' => $status,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
+                'rationale' => $rationale2,
+            ])
+        );
+
+        // Verify getDemotionRationales returns the rationale
+        $rationales = \OmegaUp\DAO\QualityNominations::getDemotionRationales(
+            $problemData['problem']->problem_id
+        );
+        $this->assertNotEmpty(
+            $rationales,
+            'Should have at least one rationale'
+        );
+        $this->assertContains(
+            $rationale2,
+            $rationales,
+            'Should contain the reviewer rationale'
+        );
+
+        // Verify the author can see warningReasons in Problem API
+        $authorLogin = self::login($author);
+        $problem = \OmegaUp\Controllers\Problem::apiDetails(new \OmegaUp\Request([
+            'auth_token' => $authorLogin->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+        ]));
+
+        $this->assertSame(
+            $visibility,
+            $problem['visibility'],
+            "Problem should have {$status} visibility"
+        );
+        $this->assertArrayHasKey(
+            'warningReasons',
+            $problem,
+            'warningReasons should be included for problem owner'
+        );
+        $this->assertNotEmpty(
+            $problem['warningReasons'],
+            'warningReasons should not be empty'
+        );
+        $this->assertContains(
+            $rationale2,
+            $problem['warningReasons'],
+            'warningReasons should contain the reviewer rationale'
+        );
+
+        // Verify a non-owner cannot see warningReasons
+        ['identity' => $otherUser] = \OmegaUp\Test\Factories\User::createUser();
+        $otherLogin = self::login($otherUser);
+        $problemForOther = \OmegaUp\Controllers\Problem::apiDetails(new \OmegaUp\Request([
+            'auth_token' => $otherLogin->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+        ]));
+
+        $this->assertArrayNotHasKey(
+            'warningReasons',
+            $problemForOther,
+            'warningReasons should NOT be visible to non-owners'
         );
     }
 
@@ -1018,7 +1123,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $visibility
     ) {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -1046,7 +1151,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
             'rationale' => 'ew plus something else'
         ]);
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             $request
         );
 
@@ -1072,7 +1177,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
             'rationale' => 'ew'
         ]);
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             $request
         );
 
@@ -1103,7 +1208,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem(new \OmegaUp\Test\Factories\ProblemParams([
             'visibility' => 'private'
         ]));
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -1131,7 +1236,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
             'rationale' => 'ew plus something else'
         ]);
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             $request
         );
 
@@ -1158,7 +1263,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
             'rationale' => 'ew'
         ]);
-        $response = \OmegaUp\Controllers\QualityNomination::apiResolve(
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
             $request
         );
 
@@ -1184,7 +1289,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testBeforeAcNomination() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
 
@@ -1269,7 +1374,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
     public function testNominatingForDuplicate() {
         $originalProblemData = \OmegaUp\Test\Factories\Problem::createProblem();
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
 
@@ -1332,7 +1437,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testNominationList() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -1394,7 +1499,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testTagsForDuplicate() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -1469,7 +1574,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
     public function testIncorrectTag() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -1521,7 +1626,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testNominationListDoesntShowSuggestionsOrDismisssal() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -1547,7 +1652,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         ]));
 
         // Create demotion nomination.
-        $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
             'auth_token' => $login->auth_token,
             'problem_alias' => $problemData['request']['problem_alias'],
             'nomination' => 'demotion',
@@ -1604,7 +1709,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testMustSolveBeforeDismissed() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
-        ['user' => $contestant, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
             $problemData,
             $identity
@@ -1666,67 +1771,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
-    public function testGetGlobalDifficultyAndQuality() {
-        $problemData[0] = \OmegaUp\Test\Factories\Problem::createProblem();
-        $problemData[1] = \OmegaUp\Test\Factories\Problem::createProblem();
-        self::setUpSyntheticSuggestions($problemData);
-
-        $globalContents = \OmegaUp\DAO\QualityNominations::getAllNominations();
-        $actualGlobals = \OmegaUp\DAO\QualityNominations::calculateGlobalDifficultyAndQuality(
-            $globalContents
-        );
-        $expectedGlobals = [23 / 13 /*quality*/, 54 / 16 /*difficulty*/];
-
-        $this->assertSame($expectedGlobals, $actualGlobals);
-    }
-
-    public function testGetSuggestionRowMap() {
-        $problemData[0] = \OmegaUp\Test\Factories\Problem::createProblem();
-        $problemData[1] = \OmegaUp\Test\Factories\Problem::createProblem();
-        self::setUpSyntheticSuggestions($problemData);
-        $contents[0] = \OmegaUp\DAO\QualityNominations::getAllSuggestionsPerProblem(
-            $problemData[0]['problem']->problem_id
-        );
-        $actualResult[0] = \OmegaUp\DAO\QualityNominations::calculateProblemSuggestionAggregates(
-            $contents[0]
-        );
-        $contents[1] = \OmegaUp\DAO\QualityNominations::getAllSuggestionsPerProblem(
-            $problemData[1]['problem']->problem_id
-        );
-        $actualResult[1] = \OmegaUp\DAO\QualityNominations::calculateProblemSuggestionAggregates(
-            $contents[1]
-        );
-
-        $expectedResult[0] = [
-            'quality_sum' => 13,
-            'quality_n' => 7,
-            'difficulty_sum' => 25,
-            'difficulty_n' => 7,
-            'tags_n' => 15,
-            'tags' => [
-                'problemTopicDynamicProgramming' => 6,
-                'problemTopicMath' => 6,
-                'problemTopicMatrices' => 1,
-                'problemTopicGreedy' => 2,
-                ]
-            ];
-        $expectedResult[1] = [
-            'quality_sum' => 10,
-            'quality_n' => 6,
-            'difficulty_sum' => 29,
-            'difficulty_n' => 9,
-            'tags_n' => 15,
-            'tags' => [
-                'problemTopicSorting' => 6,
-                'problemTopicGeometry' => 4,
-                'problemTopicMatrices' => 1,
-                'problemTopicMath' => 2,
-                'problemTopicDynamicProgramming' => 2,
-            ],
-        ];
-        $this->assertSame($expectedResult, $actualResult);
-    }
-
     /*
         Creates 5 problems and 5 users.
          - The first time the cronjob is executed, the problems are voted by
@@ -1735,13 +1779,14 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
            the number of problems they solved
     */
     public function testAggregateFeedback() {
+        $problemData = [];
+        $newProblem = [];
         for ($i = 0; $i < 5; $i++) {
             $problemData[$i] = \OmegaUp\Test\Factories\Problem::createProblem();
         }
-        $userData = [];
         $identityData = [];
         for ($i = 0; $i < 5; $i++) {
-            ['user' => $userData[$i], 'identity' => $identityData[$i]] = \OmegaUp\Test\Factories\User::createUser();
+            ['identity' => $identityData[$i]] = \OmegaUp\Test\Factories\User::createUser();
         }
         self::setUpRankForUsers($problemData, $identityData, true);
 
@@ -1932,6 +1977,114 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'problemTopicSorting',
                 'problemRestrictedTagLanguage'
             ]
+        );
+    }
+
+    /**
+     * Creates a problem and `$numUsers` new users who have solved it.
+     *
+     * @return array{0: string, 1: list<\OmegaUp\DAO\VO\Identities>}
+     */
+    private static function createProblemSolvedByUsers(int $numUsers): array {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $identities = [];
+        for ($i = 0; $i < $numUsers; $i++) {
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+            $identities[] = $identity;
+        }
+        return [$problemData['request']['problem_alias'], $identities];
+    }
+
+    private static function createSuggestionWithScores(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias,
+        int $difficulty,
+        int $quality
+    ): void {
+        \OmegaUp\Test\Factories\QualityNomination::createSuggestion(
+            $identity,
+            $problemAlias,
+            $difficulty,
+            $quality,
+            null, /* tags */
+            false /* beforeAC */
+        );
+    }
+
+    private static function createDemotion(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias
+    ): void {
+        $login = self::login($identity);
+        \OmegaUp\Controllers\QualityNomination::apiCreate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'problem_alias' => $problemAlias,
+                'nomination' => 'demotion',
+                'contents' => json_encode([
+                    'rationale' => 'ew',
+                    'reason' => 'offensive',
+                ]),
+            ])
+        );
+    }
+
+    /**
+     * A demotion filed after a suggestion must not hide that suggestion from
+     * the problem's aggregated feedback.
+     */
+    public function testAggregateFeedbackKeepsSuggestionFollowedByDemotion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+    }
+
+    /**
+     * Only the latest suggestion of each user counts, even when another kind
+     * of nomination is filed after it.
+     */
+    public function testAggregateFeedbackCountsOnlyLatestSuggestion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        // The first user files an older suggestion that the next one replaces.
+        self::createSuggestionWithScores($identities[0], $problemAlias, 0, 0);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'Only the latest suggestion of each user must be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'Only the latest suggestion of each user must be counted.'
         );
     }
 
@@ -2218,12 +2371,15 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             $syntheticProblems[1]['problem']->problem_id,
             $problemOfTheWeek[0]->problem_id
         );
-        // TODO(heduenas): Make assertation for hard problem of the week when that gets implmented.
+        // TODO(heduenas): Make assertion for hard problem of the week when that gets implemented.
     }
 
     public function setUpSyntheticSuggestionsForProblemOfTheWeek() {
         // Setup synthetic data.
         $numberOfProblems = 4;
+        $problemData = [];
+        $difficultyRatings = [];
+        $qualityRatings = [];
         for ($i = 0; $i < $numberOfProblems; $i++) {
             $problemData[$i] = \OmegaUp\Test\Factories\Problem::createProblem();
         }
@@ -2280,6 +2436,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     public function testAutogeneratedTagsWithConflicts() {
+        $problemData = [];
         $problemData[0] = \OmegaUp\Test\Factories\Problem::createProblem();
         $problemData[1] = \OmegaUp\Test\Factories\Problem::createProblem();
         self::setUpSyntheticSuggestions($problemData);
@@ -2331,10 +2488,9 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
     public function setUpSyntheticSuggestions($problemData) {
         // Setup synthetic data.
-        $contestants = [];
         $identities = [];
         for ($i = 0; $i < 10; $i++) {
-            ['user' => $contestants[], 'identity' => $identities[]] = \OmegaUp\Test\Factories\User::createUser();
+            ['identity' => $identities[]] = \OmegaUp\Test\Factories\User::createUser();
             for ($j = 0; $j < 2; $j++) {
                 $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
                     $problemData[$j],
@@ -2507,68 +2663,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         );
     }
 
-    public function testMostVotedTags() {
-        $tags = [
-            'problemTopicDynamicProgramming' => 15,
-            'problemTopicGraphTheory' => 10,
-            'problemTopicBinarySearch' => 5,
-            'problemTopicMath' => 2,
-            'problemTopicGreedy' => 1,
-        ];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.25),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory', 'problemTopicBinarySearch']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.5),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.9),
-            ['problemTopicDynamicProgramming']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.9),
-            ['problemTopicDynamicProgramming']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.01),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory', 'problemTopicBinarySearch', 'problemTopicMath', 'problemTopicGreedy']
-        );
-
-        $tagsWithLittleVotes = [
-            'problemTopicDynamicProgramming' => 2,
-            'problemTopicGraphTheory' => 1,
-        ];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags(
-                $tagsWithLittleVotes,
-                0.25
-            ),
-            [],
-            'There must be at least 5 votes.'
-        );
-
-        $tooManyTagsWithMaxVotes = [
-            'T1' => 9, 'T2' => 9, 'T3' => 9, 'T4' => 9, 'T5' => 9, 'T6' => 9,
-            'T7' => 9, 'T8' => 9, 'T9' => 9, 'T10' => 9, 'T11' => 9, 'T12' => 9];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags(
-                $tooManyTagsWithMaxVotes,
-                0.25
-            ),
-            [],
-            'There must be a maximum number of tags to be assigned.'
-        );
-    }
-
     /**
      * A PHPUnit data provider for all the tests that can accept a status.
      *
@@ -2663,7 +2757,7 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'title' => 'problem_1'
             ]
         ));
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
@@ -2740,5 +2834,64 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 );
             }
         }
+    }
+
+    /**
+     * Test that if a quality nomination from a reviewer does not include a
+     * level tag, the cronjob does not fail and simply ignores that nomination.
+     */
+    public function testNominationSkippedIfMissingLevelTag() {
+        // Create two problems
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $karelProblemData = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        $reviewerLogin = self::login(
+            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
+        );
+        // Reviewer nominates both problems for quality review, the first one
+        // has a level tag, the second one does not.
+        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $reviewerLogin->auth_token,
+            'problem_alias' => $karelProblemData['request']['problem_alias'],
+            'nomination' => 'quality_tag',
+            'contents' => json_encode([
+                'quality_seal' => true,
+                'tag' => 'problemLevelBasicKarel',
+                'tags' => ['problemTagBitManipulation', 'problemTagRecursion'],
+            ]),
+        ]));
+        \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $reviewerLogin->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+            'nomination' => 'quality_tag',
+            'contents' => json_encode([
+                'quality_seal' => true,
+                'tags' => ['problemTagBitManipulation', 'problemTagRecursion'],
+            ]),
+        ]));
+
+        // Run the cronjob to process nominations
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        // Check that the first problem has the selected level tag and the
+        // second one has the default tag level, and the application does not
+        // crash
+        [
+            'results' => $problems,
+            'total' => $total,
+        ] = \OmegaUp\Controllers\Problem::apiList(
+            new \OmegaUp\Request([
+                'auth_token' => $reviewerLogin->auth_token,
+            ])
+        );
+        $this->assertSame($total, 2);
+        $this->assertSame(
+            $problems[0]['tags'][0]['name'],
+            'problemLevelBasicKarel'
+        );
+        $this->assertSame(
+            $problems[1]['tags'][0]['name'],
+            'problemLevelBasicIntroductionToProgramming'
+        );
     }
 }

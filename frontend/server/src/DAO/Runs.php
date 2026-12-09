@@ -12,6 +12,21 @@ namespace OmegaUp\DAO;
  * @package docs
  */
 class Runs extends \OmegaUp\DAO\Base\Runs {
+    /** @var string */
+    private static $ctesubmissionFeedbackForProblemset = 'WITH ssff AS (
+        SELECT
+            ss.submission_id,
+            COUNT(*) AS suggestions
+        FROM
+            Submission_Feedback sf
+        INNER JOIN
+            Submissions ss
+        ON
+            ss.submission_id = sf.submission_id
+        GROUP BY
+            ss.submission_id
+    )';
+
     /**
      * Gets an array of the best solving runs for a problem.
      * @return list<array{classname: string, username: string, language: string, runtime: float, memory: float, time: \OmegaUp\Timestamp}>
@@ -105,7 +120,102 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * @return array{runs: list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}>, totalRuns: int}
+     * @return string
+     */
+    final public static function getRunExtraFields() {
+        /** @var string */
+        return '
+        COALESCE(
+        ( SELECT
+            IF(
+                verdict IN ("OLE", "OL"), "OUTPUT_EXCEEDED",
+            IF(
+                verdict IN ("WA", "PA"), "OUTPUT_INCORRECT",
+            IF(
+                verdict IN ("JE", "VE", "CE", "FO", "RFE", "RE", "RTE", "MLE", "TLE"), "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT"
+            )))
+        AS output
+        FROM
+            Runs_Groups
+        WHERE
+            run_id = r.run_id
+        GROUP BY
+            output
+        ORDER BY
+            field(output, "OUTPUT_EXCEEDED", "OUTPUT_INCORRECT", "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT")
+        LIMIT 1
+            ), "OUTPUT_INTERRUPTED") AS output,
+            COALESCE(
+        ( SELECT
+            IF(
+                verdict = "JE", "EXECUTION_JUDGE_ERROR",
+            IF(
+                verdict = "VE", "EXECUTION_VALIDATOR_ERROR",
+            IF(
+                verdict = "CE", "EXECUTION_COMPILATION_ERROR",
+            IF(
+                verdict IN ("OF", "RFE"), "EXECUTION_RUNTIME_FUNCTION_ERROR",
+            IF(
+                verdict IN ("RE", "RTE"), "EXECUTION_RUNTIME_ERROR",
+            IF(
+                verdict IN ("ML", "MLE", "TLE", "OLE", "TO", "OL"), "EXECUTION_INTERRUPTED", "EXECUTION_FINISHED")
+            )))))
+            AS execution
+        FROM
+            Runs_Groups
+        WHERE
+            run_id = r.run_id
+        GROUP BY
+            execution
+        ORDER BY
+            field(
+                execution,
+                "EXECUTION_JUDGE_ERROR",
+                "EXECUTION_VALIDATOR_ERROR",
+                "EXECUTION_COMPILATION_ERROR",
+                "EXECUTION_RUNTIME_FUNCTION_ERROR",
+                "EXECUTION_RUNTIME_ERROR",
+                "EXECUTION_INTERRUPTED",
+                "EXECUTION_FINISHED"
+            )
+        LIMIT 1
+            ), "EXECUTION_COMPILATION_ERROR")AS execution,
+            COALESCE(
+        ( SELECT
+            IF(
+                verdict IN ("JE", "CE"), "RUNTIME_NOT_AVAILABLE",
+            IF(
+                verdict IN ("TLE", "TO"), "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE"
+            ))
+            AS status_runtime
+        FROM
+            Runs_Groups
+        WHERE
+            run_id = r.run_id
+        ORDER BY
+            field(status_runtime, "RUNTIME_NOT_AVAILABLE", "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE")
+                LIMIT 1
+            ), "RUNTIME_NOT_AVAILABLE" )AS status_runtime,
+            COALESCE(
+        ( SELECT
+            IF(
+                verdict IN ("JE", "CE"), "MEMORY_NOT_AVAILABLE",
+            IF(
+                verdict IN ("ML", "MLE"), "MEMORY_EXCEEDED", "MEMORY_AVAILABLE"
+            ))
+        AS status_memory
+        FROM
+            Runs_Groups
+        WHERE
+            run_id = r.run_id
+        ORDER BY
+            field(status_memory, "MEMORY_NOT_AVAILABLE", "MEMORY_EXCEEDED", "MEMORY_AVAILABLE")
+        LIMIT 1
+            ), "MEMORY_NOT_AVAILABLE" )AS status_memory';
+    }
+
+    /**
+     * @return array{runs: list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: string, guid: string, language: string, memory: int, output: string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: string, status_runtime: string, submit_delay: int, suggestions: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}>, totalRuns: int}
      */
     final public static function getAllRuns(
         ?int $problemsetId,
@@ -115,12 +225,22 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         ?string $language,
         ?int $identityId,
         ?int $offset = 0,
-        ?int $rowCount = 100
+        ?int $rowCount = 100,
+        ?string $execution = null,
+        ?string $output = null,
     ): array {
         $where = [];
         $val = [];
+        $cteSubmissionsFeedback = '';
+        $suggestionsCountField = '0 AS suggestions';
+        $suggestionsJoin = '';
 
         if (!is_null($problemsetId)) {
+            $cteSubmissionsFeedback = self::$ctesubmissionFeedbackForProblemset;
+
+            $suggestionsCountField = 'IFNULL(ssff.suggestions, 0) AS suggestions';
+            $suggestionsJoin = 'LEFT JOIN ssff ON ssff.submission_id = s.submission_id';
+
             $where[] = 's.problemset_id = ?';
             $val[] = $problemsetId;
         }
@@ -149,14 +269,30 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 $where[] = 's.verdict = ?';
                 $val[] = $verdict;
             }
+        } else {
+            if (!is_null($execution)) {
+                $executionArgs = \OmegaUp\Controllers\Run::EXECUTION[$execution];
+                $placeholders = array_fill(0, count($executionArgs), '?');
+                $placeholders = join(',', $placeholders);
+                $where[] = "s.verdict IN ({$placeholders})";
+                $val = array_merge($val, $executionArgs);
+            }
+
+            if (!is_null($output)) {
+                $outputArgs = \OmegaUp\Controllers\Run::OUTPUT[$output];
+                $placeholders = array_fill(0, count($outputArgs), '?');
+                $placeholders = join(',', $placeholders);
+                $where[] = "s.verdict IN ({$placeholders})";
+                $val = array_merge($val, $outputArgs);
+            }
         }
 
-        $sqlCount = '
+        $sqlCount = "{$cteSubmissionsFeedback}
             SELECT
                 COUNT(*) AS total
             FROM
                 Submissions s
-        ';
+        ";
         if (!empty($where)) {
             $sqlCount .= 'WHERE ' . implode(' AND ', $where) . ' ';
         }
@@ -174,7 +310,9 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             $rowCount = 100;
         }
 
-        $sql = '
+        $extraFields = self::getRunExtraFields();
+
+        $sql = "{$cteSubmissionsFeedback}
             SELECT
                 `r`.`run_id`,
                 `s`.`guid`,
@@ -185,12 +323,12 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 `r`.`penalty`,
                 `r`.`memory`,
                 IF(
-                    `c`.`score_mode` = \'all_or_nothing\' AND `r`.`score` <> 1,
+                    `c`.`score_mode` = 'all_or_nothing' AND `r`.`score` <> 1,
                         0,
                         `r`.`score`
                 ) AS `score`,
                 IF(
-                    `c`.`score_mode` = \'all_or_nothing\' AND `r`.`score` <> 1,
+                    `c`.`score_mode` = 'all_or_nothing' AND `r`.`score` <> 1,
                         0,
                         `r`.`contest_score`
                 ) AS `contest_score`,
@@ -199,94 +337,14 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 `s`.`type`,
                 `i`.`username`,
                 `p`.`alias`,
-                IFNULL(`i`.`country_id`, "xx") `country`,
+                IFNULL(`i`.`country_id`, 'xx') `country`,
                 `c`.`alias` AS `contest_alias`,
-                IFNULL(ur.classname, "user-rank-unranked") `classname`,
-                ( SELECT
-                    IF(
-                        verdict IN ("OLE", "OL"), "OUTPUT_EXCEEDED",
-                    IF(
-                        verdict IN ("WA", "PA"), "OUTPUT_INCORRECT",
-                    IF(
-                        verdict IN ("JE", "VE", "CE", "FO", "RFE", "RE", "RTE", "MLE", "TLE"), "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT"
-                    )))
-                AS output
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = `r`.`run_id`
-                GROUP BY
-                    output
-                ORDER BY
-                    field(output, "OUTPUT_EXCEEDED", "OUTPUT_INCORRECT", "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT")
-                LIMIT 1
-                ) AS output,
-                ( SELECT
-                    IF(
-                        verdict = "JE", "EXECUTION_JUDGE_ERROR",
-                    IF(
-                        verdict = "VE", "EXECUTION_VALIDATOR_ERROR",
-                    IF(
-                        verdict = "CE", "EXECUTION_COMPILATION_ERROR",
-                    IF(
-                        verdict IN ("OF", "RFE"), "EXECUTION_RUNTIME_FUNCTION_ERROR",
-                    IF(
-                        verdict IN ("RE", "RTE"), "EXECUTION_RUNTIME_ERROR",
-                    IF(
-                        verdict IN ("ML", "MLE", "TLE", "OLE", "TO", "OL"), "EXECUTION_INTERRUPTED", "EXECUTION_FINISHED")
-                    )))))
-                    AS execution
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = `r`.`run_id`
-                GROUP BY
-                    execution
-                ORDER BY
-                    field(
-                        execution,
-                        "EXECUTION_JUDGE_ERROR",
-                        "EXECUTION_VALIDATOR_ERROR",
-                        "EXECUTION_COMPILATION_ERROR",
-                        "EXECUTION_RUNTIME_FUNCTION_ERROR",
-                        "EXECUTION_RUNTIME_ERROR",
-                        "EXECUTION_INTERRUPTED",
-                        "EXECUTION_FINISHED"
-                    )
-                LIMIT 1
-                ) AS execution,
-                ( SELECT
-                    IF(
-                        verdict IN ("JE", "CE"), "RUNTIME_NOT_AVAILABLE",
-                    IF(
-                        verdict IN ("TLE", "TO"), "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE"
-                    ))
-                    AS status_runtime
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = `r`.`run_id`
-                ORDER BY
-                    field(status_runtime, "RUNTIME_NOT_AVAILABLE", "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE")
-				        LIMIT 1
-                ) AS status_runtime,
-                ( SELECT
-                    IF(
-                        verdict IN ("JE", "CE"), "MEMORY_NOT_AVAILABLE",
-                    IF(
-                        verdict IN ("ML", "MLE"), "MEMORY_EXCEEDED", "MEMORY_AVAILABLE"
-                    ))
-                AS status_memory
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = `r`.`run_id`
-                ORDER BY
-                    field(status_memory, "MEMORY_NOT_AVAILABLE", "MEMORY_EXCEEDED", "MEMORY_AVAILABLE")
-                LIMIT 1
-                ) AS status_memory
+                IFNULL(ur.classname, 'user-rank-unranked') `classname`,
+                {$extraFields},
+                {$suggestionsCountField}
             FROM
                 Submissions s
+            {$suggestionsJoin}
             INNER JOIN
                 Runs r ON r.run_id = s.current_run_id
             INNER JOIN
@@ -297,7 +355,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 User_Rank ur ON ur.user_id = i.user_id
             LEFT JOIN
                 Contests c ON c.problemset_id = s.problemset_id
-        ';
+        ";
         if (!empty($where)) {
             $sql .= 'WHERE ' . implode(' AND ', $where);
         }
@@ -308,7 +366,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         $val[] = $offset * $rowCount;
         $val[] = $rowCount;
 
-        /** @var list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}> */
+        /** @var list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: string, guid: string, language: string, memory: int, output: string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: string, status_runtime: string, submit_delay: int, suggestions: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}> */
         $runs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $val);
 
         return [
@@ -597,9 +655,9 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         } else {
             $val = [$problemsetId];
             if (is_null($filterUsersBy)) {
-                $sqlUserFilter = '';
+                $whereUserFilter = '';
             } else {
-                $sqlUserFilter = ' AND i.username LIKE ?';
+                $whereUserFilter = ' WHERE i.username LIKE ?';
                 $val[] = $filterUsersBy . '%';
             }
             $sql = "
@@ -611,19 +669,22 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                     FALSE AS is_invited,
                     IFNULL(ur.classname, 'user-rank-unranked') AS classname
                 FROM
-                    Submissions s
+                    (
+                        SELECT DISTINCT
+                            s.identity_id
+                        FROM
+                            Submissions s
+                        WHERE
+                            s.problemset_id = ? AND
+                            s.type = 'normal' AND
+                            s.status = 'ready' AND
+                            s.verdict NOT IN ('CE', 'JE', 'VE')
+                    ) AS s
                 INNER JOIN
                     Identities i ON i.identity_id = s.identity_id
                 LEFT JOIN
                     User_Rank ur ON ur.user_id = i.user_id
-                WHERE
-                    s.problemset_id = ? AND
-                    s.type = 'normal' AND
-                    s.status = 'ready' AND
-                    s.verdict NOT IN ('CE', 'JE', 'VE')
-                    $sqlUserFilter
-                GROUP BY
-                    s.identity_id;";
+                $whereUserFilter;";
         }
 
         $result = [];
@@ -684,7 +745,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * @return list<array{contest_score: float, guid: string, identity_id: int, penalty: int, problem_id: int, score: float, submit_delay: int, time: \OmegaUp\Timestamp, type: string}>
+     * @return list<array{contest_score: float, guid: string, identity_id: int, penalty: int|null, problem_id: int, score: float, score_by_group: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string}>
      */
     final public static function getProblemsetRuns(
         int $problemsetId,
@@ -716,7 +777,18 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 IFNULL(s.`type`, 'normal') AS `type`,
                 s.`time`,
                 s.submit_delay,
-                s.guid
+                s.guid,
+                IFNULL(
+                    (
+                        SELECT JSON_OBJECTAGG(
+                            IFNULL(rg.group_name, ''),
+                            rg.score
+                        )
+                        FROM Runs_Groups rg
+                        WHERE rg.run_id = r.run_id
+                    ),
+                    JSON_OBJECT('', NULL)
+                ) AS score_by_group
             FROM
                 Problemset_Problems pp
             INNER JOIN
@@ -736,7 +808,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             ORDER BY
                 s.submission_id;";
 
-        /** @var list<array{contest_score: float, guid: string, identity_id: int, penalty: int, problem_id: int, score: float, submit_delay: int, time: \OmegaUp\Timestamp, type: string}> */
+        /** @var list<array{contest_score: float, guid: string, identity_id: int, penalty: int|null, problem_id: int, score: float, score_by_group: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$problemsetId]
@@ -856,35 +928,38 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * @return \OmegaUp\DAO\VO\Runs|null
+     * @return array{commit: string, contest_score: float|null, execution: null|string, judged_by: null|string, memory: int, output: null|string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: null|string, status_runtime: null|string, submission_id: int, time: \OmegaUp\Timestamp, verdict: string, version: string}|null
      */
     final public static function getByGUID(string $guid) {
+        $extraFields = self::getRunExtraFields();
+
         $sql = '
             SELECT
                 ' .  \OmegaUp\DAO\DAO::getFields(
             \OmegaUp\DAO\VO\Runs::FIELD_NAMES,
             'r'
-        ) . '
-            FROM
-                `Runs` `r`
-            INNER JOIN
-                `Submissions` `s`
-            ON
-                `r`.`submission_id` = `s`.`submission_id`
-            WHERE
-                `s`.`guid` = ?
-            LIMIT
-                1;
+        ) . ',
+            ' . $extraFields . '
+        FROM
+            `Runs` `r`
+        INNER JOIN
+            `Submissions` `s`
+        ON
+            `r`.`submission_id` = `s`.`submission_id`
+        WHERE
+            `s`.`guid` = ?
+        LIMIT
+            1;
         ';
 
-        /** @var array{commit: string, contest_score: float|null, judged_by: null|string, memory: int, penalty: int, run_id: int, runtime: int, score: float, status: string, submission_id: int, time: \OmegaUp\Timestamp, verdict: string, version: string}|null */
-        $row = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, [$guid]);
+        /** @var array{commit: string, contest_score: float|null, execution: string, judged_by: null|string, memory: int, output: string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: string, status_runtime: string, submission_id: int, time: \OmegaUp\Timestamp, verdict: string, version: string}|null */
+        $run = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, [$guid]);
 
-        if (is_null($row)) {
+        if (is_null($run)) {
             return null;
         }
 
-        return new \OmegaUp\DAO\VO\Runs($row);
+        return $run;
     }
 
     /**
@@ -919,14 +994,29 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * @return list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string, username: string, verdict: string}>
+     * @return list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, suggestions: int, time: \OmegaUp\Timestamp, type: string, username: string, verdict: string}>
      */
     final public static function getForProblemDetails(
         int $problemId,
         ?int $problemsetId,
         int $identityId
-    ): array {
-        $sql = '
+    ) {
+        $extraFields = self::getRunExtraFields();
+        $cteSubmissionsFeedback = '';
+        $suggestionsCountField = '0 AS suggestions';
+        $suggestionsJoin = '';
+        $whereClause = '';
+        $params = [$problemId, $identityId];
+
+        if (!is_null($problemsetId)) {
+            $cteSubmissionsFeedback = self::$ctesubmissionFeedbackForProblemset;
+            $suggestionsCountField = 'IFNULL(ssff.suggestions, 0) AS suggestions';
+            $suggestionsJoin = 'LEFT JOIN ssff ON ssff.submission_id = s.submission_id';
+            $whereClause = ' AND s.problemset_id = ?';
+            $params = [$problemId, $identityId, $problemsetId];
+        }
+
+        $sql = "{$cteSubmissionsFeedback}
             SELECT
                 p.alias,
                 s.guid,
@@ -937,109 +1027,35 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 r.penalty,
                 r.memory,
                 IF(
-                    c.score_mode = "all_or_nothing" AND r.score <> 1,
+                    c.score_mode = 'all_or_nothing' AND r.score <> 1,
                         0,
                         r.score
                 ) AS score,
                 IF(
-                    c.score_mode = "all_or_nothing" AND r.score <> 1,
+                    c.score_mode = 'all_or_nothing' AND r.score <> 1,
                         0,
                         r.contest_score
                 ) AS contest_score,
                 s.`time`,
                 s.submit_delay,
-                i.username, IFNULL(i.country_id, "xx") AS country,
-                c.alias AS contest_alias, IFNULL(s.`type`, "normal") AS `type`,
-                IFNULL(ur.classname, "user-rank-unranked") AS classname,
-                ( SELECT
-                    IF(
-                        verdict IN ("OLE", "OL"), "OUTPUT_EXCEEDED",
-                    IF(
-                        verdict IN ("WA", "PA"), "OUTPUT_INCORRECT",
-                    IF(
-                        verdict IN ("JE", "VE", "CE", "FO", "RFE", "RE", "RTE", "MLE", "TLE"), "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT"
-                    )))
-                AS output
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = r.run_id
-                GROUP BY
-                    output
-                ORDER BY
-                    field(output, "OUTPUT_EXCEEDED", "OUTPUT_INCORRECT", "OUTPUT_INTERRUPTED", "OUTPUT_CORRECT")
-                LIMIT 1
-                ) AS output,
-                ( SELECT
-                    IF(
-                        verdict = "JE", "EXECUTION_JUDGE_ERROR",
-                    IF(
-                        verdict = "VE", "EXECUTION_VALIDATOR_ERROR",
-                    IF(
-                        verdict = "CE", "EXECUTION_COMPILATION_ERROR",
-                    IF(
-                        verdict IN ("OF", "RFE"), "EXECUTION_RUNTIME_FUNCTION_ERROR",
-                    IF(
-                        verdict IN ("RE", "RTE"), "EXECUTION_RUNTIME_ERROR",
-                    IF(
-                        verdict IN ("ML", "MLE", "TLE", "OLE", "TO", "OL"), "EXECUTION_INTERRUPTED", "EXECUTION_FINISHED")
-                    )))))
-                    AS execution
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = r.run_id
-                GROUP BY
-                    execution
-                ORDER BY
-                    field(
-                        execution,
-                        "EXECUTION_JUDGE_ERROR",
-                        "EXECUTION_VALIDATOR_ERROR",
-                        "EXECUTION_COMPILATION_ERROR",
-                        "EXECUTION_RUNTIME_FUNCTION_ERROR",
-                        "EXECUTION_RUNTIME_ERROR",
-                        "EXECUTION_INTERRUPTED",
-                        "EXECUTION_FINISHED"
-                    )
-                LIMIT 1
-                ) AS execution,
-                ( SELECT
-                    IF(
-                        verdict IN ("JE", "CE"), "RUNTIME_NOT_AVAILABLE",
-                    IF(
-                        verdict IN ("TLE", "TO"), "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE"
-                    ))
-                    AS status_runtime
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = r.run_id
-                ORDER BY
-                    field(status_runtime, "RUNTIME_NOT_AVAILABLE", "RUNTIME_EXCEEDED", "RUNTIME_AVAILABLE")
-				        LIMIT 1
-                ) AS status_runtime,
-                ( SELECT
-                    IF(
-                        verdict IN ("JE", "CE"), "MEMORY_NOT_AVAILABLE",
-                    IF(
-                        verdict IN ("ML", "MLE"), "MEMORY_EXCEEDED", "MEMORY_AVAILABLE"
-                    ))
-                AS status_memory
-                FROM
-                    Runs_Groups
-                WHERE
-                    run_id = r.run_id
-                ORDER BY
-                    field(status_memory, "MEMORY_NOT_AVAILABLE", "MEMORY_EXCEEDED", "MEMORY_AVAILABLE")
-                LIMIT 1
-                ) AS status_memory
+                i.username, IFNULL(i.country_id, 'xx') AS country,
+                c.alias AS contest_alias, IFNULL(s.`type`, 'normal') AS `type`,
+                IFNULL(ur.classname, 'user-rank-unranked') AS classname,
+                {$extraFields},
+                JSON_OBJECTAGG(
+                    IFNULL(rg.group_name, ''),
+                    rg.score
+                ) AS score_by_group,
+                {$suggestionsCountField}
             FROM
                 Submissions s
             INNER JOIN
                 Runs r
             ON
                 r.run_id = s.current_run_id
+            {$suggestionsJoin}
+            LEFT JOIN
+                Runs_Groups rg ON r.run_id = rg.run_id
             INNER JOIN
                 Identities i
             ON
@@ -1057,15 +1073,30 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             ON
                 c.problemset_id = s.problemset_id
             WHERE
-                s.problem_id = ? AND s.identity_id = ?
-        ';
-        $params = [$problemId, $identityId];
-        if (!is_null($problemsetId)) {
-            $sql .= ' AND s.problemset_id = ?';
-            $params[] = $problemsetId;
+                s.problem_id = ? AND s.identity_id = ? {$whereClause}
+            GROUP BY
+                c.score_mode,
+                c.alias,
+                s.guid
+        ;";
+
+        /** @var list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: string, guid: string, language: string, memory: int, output: string, penalty: int, runtime: int, score: float, score_by_group: null|string, status: string, status_memory: string, status_runtime: string, submit_delay: int, suggestions: int, time: \OmegaUp\Timestamp, type: string, username: string, verdict: string}> */
+        $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
+
+        $runs = [];
+        foreach ($rs as &$record) {
+            /** @var array<string, float|null>|null */
+            $record['score_by_group'] = json_decode(
+                $record['score_by_group'] ?? '',
+                associative: true
+            );
+            if (is_null($record['score_by_group'])) {
+                unset($record['score_by_group']);
+            }
+            $runs[] = $record;
         }
-        /** @var list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string, username: string, verdict: string}> */
-        return \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
+
+        return $runs;
     }
 
     /**
@@ -1166,7 +1197,9 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * Returns the time of the next submission to the current problem
+     * Returns the time of the next submission to the current problem.
+     * The calculation logic for the next submission time is delegated to
+     * `getTimeGap`.
      */
     final public static function nextSubmissionTimestamp(
         ?\OmegaUp\DAO\VO\Contests $contest = null,
@@ -1180,14 +1213,36 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 intval($contest->submissions_gap)
             );
         }
+        return self::getTimeGap($submissionGap, $lastSubmissionTime);
+    }
 
-        if (is_null($lastSubmissionTime)) {
+    /**
+     * Returns the time of the next execution to the current problem.
+     * The calculation logic for the next execution time is delegated to
+     * `getTimeGap`.
+     */
+    final public static function nextExecutionTimestamp(
+        ?\OmegaUp\Timestamp $lastExecutionTime = null
+    ): \OmegaUp\Timestamp {
+        return self::getTimeGap(
+            \OmegaUp\Controllers\Run::$defaultExecutionGap,
+            $lastExecutionTime
+        );
+    }
+
+    /**
+     * Calculates the timestamp for the next activity based on a specified
+     * time gap.
+     */
+    public static function getTimeGap(
+        int $initialGap,
+        ?\OmegaUp\Timestamp $lastActivityTime = null
+    ): \OmegaUp\Timestamp {
+        if (is_null($lastActivityTime)) {
             return new \OmegaUp\Timestamp(\OmegaUp\Time::get());
         }
 
-        return new \OmegaUp\Timestamp(
-            $lastSubmissionTime->time + $submissionGap
-        );
+        return new \OmegaUp\Timestamp($lastActivityTime->time + $initialGap);
     }
 
     /**
@@ -1284,16 +1339,18 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     /**
      * Recalculate contest runs with the following rules:
      *
-     * + If penalty_type is none then:
+     * + If penaltyType is none then:
      *   - penalty = 0.
-     * + If penalty_type is runtime then:
+     * + If penaltyType is runtime then:
      *   - penalty = runtime.
-     * + If penalty_type is anything else then:
+     * + If penaltyType is anything else then:
      *   - penalty = submit_delay
      */
-    public static function recalculatePenaltyForContest(\OmegaUp\DAO\VO\Contests $contest): int {
-        $penalty_type = $contest->penalty_type;
-        if ($penalty_type == 'none') {
+    public static function recalculatePenaltyForContest(
+        \OmegaUp\DAO\VO\Contests $contest
+    ): int {
+        $penaltyType = $contest->penalty_type;
+        if ($penaltyType == 'none') {
             $sql = '
                 UPDATE
                     Runs r
@@ -1305,7 +1362,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 WHERE
                     s.problemset_id = ?;
             ';
-        } elseif ($penalty_type == 'runtime') {
+        } elseif ($penaltyType == 'runtime') {
             $sql = '
                 UPDATE
                     Runs r
@@ -1317,26 +1374,26 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 WHERE
                     s.problemset_id = ?;
             ';
-        } elseif ($penalty_type == 'contest_start') {
+        } elseif ($penaltyType == 'contest_start') {
             $sql = '
                 UPDATE
                     `Runs` r
                 INNER JOIN
                     `Submissions` s
-                    ON s.submission_id = r.run_id
+                    ON s.submission_id = r.submission_id
                 INNER JOIN `Contests` c ON (c.problemset_id = s.problemset_id)
                 SET
                     r.penalty = ROUND(TIME_TO_SEC(TIMEDIFF(s.time, c.start_time))/60)
                 WHERE
                     s.problemset_id = ?;
             ';
-        } elseif ($penalty_type == 'problem_open') {
+        } elseif ($penaltyType == 'problem_open') {
             $sql = '
                 UPDATE
                     `Runs` r
                 INNER JOIN
                     `Submissions` s
-                    ON s.submission_id = r.run_id
+                    ON s.submission_id = r.submission_id
                 INNER JOIN
                     `Problemset_Problem_Opened` ppo
                     ON (ppo.problemset_id = s.problemset_id
@@ -1367,12 +1424,17 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         $sql = '
             INSERT IGNORE INTO
                 Runs (
-                    submission_id, version, commit, verdict
+                    submission_id, version, commit, verdict, penalty, `time`
                 )
             SELECT
-                s.submission_id, ?, ?, "JE"
+                s.submission_id, ?, ?, "JE",
+                IFNULL(r.penalty, s.submit_delay), s.`time`
             FROM
                 Submissions s
+            LEFT JOIN
+                Runs r
+            ON
+                r.run_id = s.current_run_id
             WHERE
                 s.problem_id = ?
             ORDER BY

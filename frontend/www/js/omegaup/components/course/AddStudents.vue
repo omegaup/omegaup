@@ -2,6 +2,7 @@
   <div class="omegaup-course-addstudent card">
     <div class="card-body">
       <form
+        v-if="students.length > 0 || formVisible"
         class="form"
         @submit.prevent="
           $emit('emit-add-student', { participant, participants });
@@ -33,7 +34,8 @@
           <label>{{ T.wordsMultipleUser }}</label>
           <textarea
             v-model="participants"
-            class="form-control pariticipants"
+            data-course-multiple-students-add
+            class="form-control participants"
             rows="4"
           ></textarea>
         </div>
@@ -47,15 +49,18 @@
           </button>
         </div>
       </form>
-      <div v-if="students.length == 0">
-        <div class="empty-category">
-          {{ T.courseStudentsEmpty }}
-        </div>
-      </div>
+      <omegaup-common-empty-state
+        v-if="students.length == 0 && !formVisible"
+        icon="users"
+        :title="T.courseStudentsEmptyTitle"
+        :description="T.courseStudentsEmptyDescription"
+        :button-text="T.courseEditAddStudentsAdd"
+        @action="showAddStudentForm"
+      ></omegaup-common-empty-state>
       <table v-else class="table table-striped table-over">
         <thead>
           <tr>
-            <th>{{ T.wordsUser }}</th>
+            <th>{{ T.courseEditAddStudentsStudent }}</th>
             <th class="align-right">
               {{ T.contestEditRegisteredAdminDelete }}
             </th>
@@ -63,7 +68,7 @@
         </thead>
         <tbody>
           <tr v-for="student in students" :key="student.username">
-            <td>
+            <td data-uploaded-students>
               <a :href="studentProgressUrl(student)">{{
                 student.name || student.username
               }}</a>
@@ -80,6 +85,11 @@
           </tr>
         </tbody>
       </table>
+      <div v-if="students.length > 0" class="float-right">
+        <a class="btn btn-primary" :href="studentsProgressUrl()">
+          {{ T.courseStudentsProgress }}
+        </a>
+      </div>
     </div>
     <omegaup-common-requests
       :data="identityRequests"
@@ -96,11 +106,13 @@ import { types } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import common_Requests from '../common/Requests.vue';
+import common_EmptyState from '../common/EmptyState.vue';
 
 @Component({
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-common-requests': common_Requests,
+    'omegaup-common-empty-state': common_EmptyState,
   },
 })
 export default class CourseAddStudents extends Vue {
@@ -113,10 +125,15 @@ export default class CourseAddStudents extends Vue {
   studentUsername = '';
   participant: null | types.ListItem = null;
   participants = '';
+  formVisible = false;
   requests: types.IdentityRequest[] = [];
 
   studentProgressUrl(student: types.CourseStudent): string {
     return `/course/${this.courseAlias}/student/${student.username}/`;
+  }
+
+  studentsProgressUrl(): string {
+    return `/course/${this.courseAlias}/students/`;
   }
 
   addParticipantToList(): void {
@@ -126,6 +143,16 @@ export default class CourseAddStudents extends Vue {
     this.participants += this.participant?.key;
 
     this.participant = null;
+  }
+  showAddStudentForm(): void {
+    this.formVisible = true;
+    this.$nextTick(() => {
+      this.focusParticipantInput();
+    });
+  }
+  focusParticipantInput(): void {
+    const input = this.$el.querySelector<HTMLInputElement>('input');
+    input?.focus();
   }
 
   @Watch('identityRequests')

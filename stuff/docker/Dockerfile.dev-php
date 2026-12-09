@@ -12,17 +12,28 @@ RUN apt-get update -y && \
     apt-get autoremove -y && \
     apt-get clean
 
-RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash - && \
+# Minimum Node.js version required at build time.
+ARG NODE_MIN_SECURE_VERSION=24.22.1
+
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y nodejs && \
-    curl -sS https://dl.yarnpkg.com/debian/pubkey.gpg | apt-key add - && \
-    echo "deb https://dl.yarnpkg.com/debian/ stable main" > /etc/apt/sources.list.d/yarn.list
+    corepack enable
+
+RUN set -eu; \
+    min="${NODE_MIN_SECURE_VERSION}"; \
+    ver="$(node -v)"; \
+    ver="${ver#v}"; \
+    if ! dpkg --compare-versions "$ver" ge "$min"; then \
+        echo "FATAL: node $ver is older than $min"; exit 1; \
+    fi; \
+    echo "OK: node $ver >= $min"
 
 RUN apt-get update -y && \
     apt-get install --no-install-recommends -y \
+        build-essential \
         git \
         mysql-client-core-8.0 \
         nginx \
-        nodejs \
         openjdk-18-jre-headless \
         php8.1 \
         php8.1-apcu \
@@ -40,12 +51,11 @@ RUN apt-get update -y && \
         supervisor \
         wait-for-it \
         xz-utils \
-        yarn \
         && \
     apt-get autoremove -y && \
     apt-get clean
 
-RUN curl -sL https://getcomposer.org/download/2.2.4/composer.phar -o /usr/bin/composer && \
+RUN curl --compressed -sL https://getcomposer.org/download/2.2.4/composer.phar -o /usr/bin/composer && \
     chmod +x /usr/bin/composer
 
 RUN curl -sL https://github.com/omegaup/gitserver/releases/download/v1.9.13/omegaup-gitserver.tar.xz | tar xJ -C /
@@ -65,8 +75,12 @@ COPY ./etc/nginx/* /etc/nginx/
 COPY ./etc/sudoers.d/* /etc/sudoers.d/
 RUN chmod 440 /etc/sudoers.d/ubuntu
 COPY ./usr/bin/* /usr/bin/
-RUN chmod +x /usr/bin/yarn-dev.sh /usr/bin/developer-environment.sh
+RUN chmod +x /usr/bin/pnpm-dev.sh /usr/bin/developer-environment.sh
+# Copy MySQL config to both locations: /home/ubuntu/.my.cnf is needed for Linux
+# (where ~ resolves to /home/ubuntu), and /.my.cnf is needed for macOS users
+# (where ~ may resolve to / inside the container depending on the user context).
 COPY ./my.cnf /home/ubuntu/.my.cnf
+COPY ./my.cnf /.my.cnf
 
 RUN mkdir /opt/omegaup && chown -R ubuntu /opt/omegaup
 USER ubuntu
@@ -80,4 +94,8 @@ ENV PATH=/opt/omegaup/stuff/venv/bin:$PATH
 
 CMD ["wait-for-it", "grader:36663", "gitserver:33861", "broadcaster:22291", "mysql:13306", "--", \
      "/bin/bash", "-c", \
-     "while [[ ! -d /opt/omegaup/frontend/server ]]; do sleep 1; done; exec /usr/bin/supervisord"]
+     "while [[ ! -d /opt/omegaup/frontend/server ]]; do sleep 1; done; \
+      cd /opt/omegaup && \
+      pnpm install --frozen-lockfile && \
+      pnpm run dev-all & \
+      exec /usr/bin/supervisord"]

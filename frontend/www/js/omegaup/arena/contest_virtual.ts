@@ -14,7 +14,11 @@ import {
   refreshContestClarifications,
   trackClarifications,
 } from './clarifications';
-import { navigateToProblem, NavigationType } from './navigation';
+import {
+  getScoreModeEnum,
+  navigateToProblem,
+  NavigationType,
+} from './navigation';
 import clarificationStore from './clarificationsStore';
 import {
   showSubmission,
@@ -27,11 +31,41 @@ import { EventsSocket } from './events_socket';
 import rankingStore from './rankingStore';
 import socketStore from './socketStore';
 import { myRunsStore } from './runsStore';
+import { enforceSingleTab } from './singleTabEnforcer';
 
 OmegaUp.on('ready', async () => {
   time.setSugarLocale();
   const payload = types.payloadParsers.ContestDetailsPayload();
   const commonPayload = types.payloadParsers.CommonPayload();
+
+  // Enforce single tab for virtual contests
+  let isBlocked = false;
+  let blockedMessage: string | null = null;
+  const TAB_ENFORCER_TIMEOUT_MS = 1000;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+
+    const timeoutId = window.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve();
+    }, TAB_ENFORCER_TIMEOUT_MS);
+
+    enforceSingleTab(payload.contest.alias, (message: string) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      isBlocked = true;
+      blockedMessage = message;
+      window.clearTimeout(timeoutId);
+      resolve();
+    });
+  });
+
   const activeTab = window.location.hash
     ? window.location.hash.substr(1).split('/')[0]
     : 'problems';
@@ -85,6 +119,7 @@ OmegaUp.on('ready', async () => {
               startTime: contest.start_time,
               finishTime: contest.finish_time,
               currentUsername,
+              scoreMode: getScoreModeEnum(contest.score_mode),
             });
           })
           .catch(ui.apiError);
@@ -109,6 +144,7 @@ OmegaUp.on('ready', async () => {
       startTime: payload.contest.start_time,
       finishTime: payload.contest.finish_time,
       currentUsername: commonPayload.currentUsername,
+      scoreMode: getScoreModeEnum(payload.contest.score_mode),
     });
     virtualContestRefreshInterval = setInterval(() => {
       loadVirtualRanking({
@@ -128,6 +164,13 @@ OmegaUp.on('ready', async () => {
     );
   }
 
+  let nextExecutionTimestamp: null | Date = null;
+  if (problemDetails?.nextExecutionTimestamp != null) {
+    nextExecutionTimestamp = time.remoteTime(
+      problemDetails?.nextExecutionTimestamp.getTime(),
+    );
+  }
+
   const contestContestant = new Vue({
     el: '#main-container',
     components: { 'omegaup-arena-contest': arena_Contest },
@@ -142,7 +185,10 @@ OmegaUp.on('ready', async () => {
       digitsAfterDecimalPoint: 2,
       showPenalty: true,
       nextSubmissionTimestamp,
+      nextExecutionTimestamp,
       runDetailsData: runDetails,
+      isBlocked,
+      blockedMessage,
     }),
     render: function (createElement) {
       return createElement('omegaup-arena-contest', {
@@ -168,7 +214,10 @@ OmegaUp.on('ready', async () => {
           socketStatus: socketStore.state.socketStatus,
           runs: myRunsStore.state.runs,
           nextSubmissionTimestamp: this.nextSubmissionTimestamp,
+          nextExecutionTimestamp: this.nextExecutionTimestamp,
           runDetailsData: this.runDetailsData,
+          isBlocked: this.isBlocked,
+          blockedMessage: this.blockedMessage,
         },
         on: {
           'navigate-to-problem': ({
@@ -182,6 +231,7 @@ OmegaUp.on('ready', async () => {
               target: contestContestant,
               problems: this.problems,
               contestAlias: payload.contest.alias,
+              contestMode: getScoreModeEnum(payload.contest.score_mode),
             });
           },
           'show-run': (request: SubmissionRequest) => {
@@ -199,6 +249,19 @@ OmegaUp.on('ready', async () => {
                   run,
                 });
               });
+          },
+          'execute-run': ({
+            target,
+          }: {
+            target: Vue & { currentNextExecutionTimestamp: Date };
+          }) => {
+            api.Run.execute()
+              .then(time.remoteTimeAdapter)
+              .then((response) => {
+                target.currentNextExecutionTimestamp =
+                  response.nextExecutionTimestamp;
+              })
+              .catch(ui.apiError);
           },
           'submit-run': ({
             problem,
@@ -322,7 +385,7 @@ OmegaUp.on('ready', async () => {
     navbarProblems: payload.problems,
     currentUsername: commonPayload.currentUsername,
     intervalInMilliseconds: 5 * 60 * 1000,
-    isContestModeMaxPerGroup: payload.contest.score_mode === 'max_per_group',
+    scoreMode: getScoreModeEnum(payload.contest.score_mode),
   });
   socket.connect();
 

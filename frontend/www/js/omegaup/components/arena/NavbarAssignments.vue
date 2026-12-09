@@ -1,36 +1,33 @@
 <template>
   <div class="w-100 mt-2">
+    <!-- Previous Assignment -->
     <button
-      class="btn btn-primary col-md-12 col-sm-12 col-xs-12 mb-2"
-      :disabled="previousAssignment === null"
-      :title="previousAssignment !== null ? previousAssignment.name : ''"
+      v-if="previousAssignment"
+      class="btn btn-primary w-100 mb-2"
+      :title="previousAssignment.name"
       role="button"
       @click="$emit('navigate-to-assignment', previousAssignment.alias)"
     >
-      <font-awesome-icon
-        v-if="previousAssignment !== null"
-        :icon="['fas', 'chevron-circle-left']"
-      />
-      {{ previousAssignment !== null ? previousAssignment.name : '-' }}
+      <font-awesome-icon :icon="['fas', 'chevron-circle-left']" />
+      {{ previousAssignment.name }}
     </button>
+
+    <!-- Next Assignment -->
     <button
-      class="btn btn-primary col-md-12 col-sm-12 col-xs-12"
-      :disabled="nextAssignment === null"
-      :title="nextAssignment !== null ? nextAssignment.name : ''"
+      v-if="nextAssignment"
+      class="btn btn-primary w-100"
+      :title="nextAssignment.name"
       role="button"
       @click="$emit('navigate-to-assignment', nextAssignment.alias)"
     >
-      {{ nextAssignment !== null ? nextAssignment.name : '-' }}
-      <font-awesome-icon
-        v-if="nextAssignment !== null"
-        :icon="['fas', 'chevron-circle-right']"
-      />
+      {{ nextAssignment.name }}
+      <font-awesome-icon :icon="['fas', 'chevron-circle-right']" />
     </button>
   </div>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 
@@ -40,41 +37,51 @@ import {
   faChevronCircleLeft,
   faChevronCircleRight,
 } from '@fortawesome/free-solid-svg-icons';
+
 library.add(faChevronCircleLeft);
 library.add(faChevronCircleRight);
 
-@Component({
+export default defineComponent({
+  name: 'ArenaNavbarAssignments',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class ArenaNavbarAssignments extends Vue {
-  @Prop() assignments!: omegaup.Assignment[];
-  @Prop() currentAssignment!: omegaup.Assignment;
-
-  T = T;
-
-  get previousAssignment(): omegaup.Assignment | null {
-    if (this.currentAssignmentIndex === 0) {
-      return null;
-    }
-    return this.assignments[this.currentAssignmentIndex - 1];
-  }
-
-  get nextAssignment(): omegaup.Assignment | null {
-    if (this.currentAssignmentIndex === this.assignments.length - 1) {
-      return null;
-    }
-    return this.assignments[this.currentAssignmentIndex + 1];
-  }
-
-  private get currentAssignmentIndex(): number {
-    // Getting index of current assignment
-    return this.assignments.findIndex(
-      (assignment) => assignment.alias === this.currentAssignment.alias,
-    );
-  }
-}
+  props: {
+    assignments: {
+      type: Array as PropType<omegaup.Assignment[]>,
+      default: () => [],
+    },
+    currentAssignment: {
+      type: Object as PropType<omegaup.Assignment>,
+      required: true,
+    },
+  },
+  emits: ['navigate-to-assignment'],
+  data() {
+    return {
+      T,
+    };
+  },
+  computed: {
+    currentAssignmentIndex(): number {
+      return this.assignments.findIndex(
+        (assignment) => assignment.alias === this.currentAssignment.alias,
+      );
+    },
+    previousAssignment(): omegaup.Assignment | null {
+      if (this.currentAssignmentIndex === 0) {
+        return null;
+      }
+      return this.assignments[this.currentAssignmentIndex - 1];
+    },
+    nextAssignment(): omegaup.Assignment | null {
+      if (this.currentAssignmentIndex === this.assignments.length - 1) {
+        return null;
+      }
+      return this.assignments[this.currentAssignmentIndex + 1];
+    },
+  },
+});
 </script>
 
 <style>

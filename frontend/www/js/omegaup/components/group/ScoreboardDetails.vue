@@ -9,7 +9,7 @@
           <tr>
             <th></th>
             <th></th>
-            <th>{{ T.wordsUser }}</th>
+            <th>{{ T.groupScoreboardDetailsCoder }}</th>
             <th v-for="(contest, index) in contests" :key="contest.alias">
               <a :href="`/arena/${contest.alias}`" :title="contest.title">{{
                 index
@@ -24,7 +24,7 @@
             <td class="legend"></td>
             <td class="user">
               {{ rank.username }}
-              {{ rank.name == rank.username ? '' : `(${rank.name})'` }}
+              {{ rank.name == rank.username ? '' : `(${rank.name})` }}
             </td>
             <td
               v-for="contest in contests"

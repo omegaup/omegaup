@@ -57,8 +57,10 @@ abstract class UserRank {
                     `school_id`,
                     `author_score`,
                     `author_ranking`,
-                    `classname`
+                    `classname`,
+                    `timestamp`
                 ) VALUES (
+                    ?,
                     ?,
                     ?,
                     ?,
@@ -97,6 +99,9 @@ abstract class UserRank {
                 null
             ),
             $User_Rank->classname,
+            \OmegaUp\DAO\DAO::toMySQLTimestamp(
+                $User_Rank->timestamp
+            ),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
         return \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();
@@ -126,7 +131,8 @@ abstract class UserRank {
                 `school_id` = ?,
                 `author_score` = ?,
                 `author_ranking` = ?,
-                `classname` = ?
+                `classname` = ?,
+                `timestamp` = ?
             WHERE
                 (
                     `user_id` = ?
@@ -155,6 +161,9 @@ abstract class UserRank {
                 intval($User_Rank->author_ranking)
             ),
             $User_Rank->classname,
+            \OmegaUp\DAO\DAO::toMySQLTimestamp(
+                $User_Rank->timestamp
+            ),
             (
                 is_null($User_Rank->user_id) ?
                 null :
@@ -191,7 +200,8 @@ abstract class UserRank {
                 `User_Rank`.`school_id`,
                 `User_Rank`.`author_score`,
                 `User_Rank`.`author_ranking`,
-                `User_Rank`.`classname`
+                `User_Rank`.`classname`,
+                `User_Rank`.`timestamp`
             FROM
                 `User_Rank`
             WHERE
@@ -234,6 +244,25 @@ abstract class UserRank {
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params);
         return $count > 0;
+    }
+
+    /**
+     * Contar todos los registros en `User_Rank`.
+     *
+     * Este método obtiene el número total de filas de la tabla **sin cargar campos**,
+     * útil para pruebas donde sólo se valida el conteo.
+     *
+     * @return int Número total de registros.
+     */
+    final public static function countAll(): int {
+        $sql = '
+            SELECT
+                COUNT(*)
+            FROM
+                `User_Rank`;';
+        /** @var int */
+        $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, []);
+        return intval($count);
     }
 
     /**
@@ -288,7 +317,7 @@ abstract class UserRank {
      *
      * @param ?int $pagina Página a ver.
      * @param int $filasPorPagina Filas por página.
-     * @param ?string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
+     * @param string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
      * @param string $tipoDeOrden 'ASC' o 'DESC' el default es 'ASC'
      *
      * @return list<\OmegaUp\DAO\VO\UserRank> Un arreglo que contiene objetos del tipo
@@ -297,10 +326,21 @@ abstract class UserRank {
     final public static function getAll(
         ?int $pagina = null,
         int $filasPorPagina = 100,
-        ?string $orden = null,
+        string $orden = 'user_id',
         string $tipoDeOrden = 'ASC'
     ): array {
-        $sql = '
+        $sanitizedOrder = \OmegaUp\MySQLConnection::getInstance()->escape(
+            $orden
+        );
+        \OmegaUp\Validators::validateInEnum(
+            $tipoDeOrden,
+            'order_type',
+            [
+                'ASC',
+                'DESC',
+            ]
+        );
+        $sql = "
             SELECT
                 `User_Rank`.`user_id`,
                 `User_Rank`.`ranking`,
@@ -313,18 +353,13 @@ abstract class UserRank {
                 `User_Rank`.`school_id`,
                 `User_Rank`.`author_score`,
                 `User_Rank`.`author_ranking`,
-                `User_Rank`.`classname`
+                `User_Rank`.`classname`,
+                `User_Rank`.`timestamp`
             FROM
                 `User_Rank`
-        ';
-        if (!is_null($orden)) {
-            $sql .= (
-                ' ORDER BY `' .
-                \OmegaUp\MySQLConnection::getInstance()->escape($orden) .
-                '` ' .
-                ($tipoDeOrden == 'DESC' ? 'DESC' : 'ASC')
-            );
-        }
+            ORDER BY
+                `{$sanitizedOrder}` {$tipoDeOrden}
+        ";
         if (!is_null($pagina)) {
             $sql .= (
                 ' LIMIT ' .
@@ -375,8 +410,10 @@ abstract class UserRank {
                     `school_id`,
                     `author_score`,
                     `author_ranking`,
-                    `classname`
+                    `classname`,
+                    `timestamp`
                 ) VALUES (
+                    ?,
                     ?,
                     ?,
                     ?,
@@ -419,6 +456,9 @@ abstract class UserRank {
                 intval($User_Rank->author_ranking)
             ),
             $User_Rank->classname,
+            \OmegaUp\DAO\DAO::toMySQLTimestamp(
+                $User_Rank->timestamp
+            ),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
         $affectedRows = \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();

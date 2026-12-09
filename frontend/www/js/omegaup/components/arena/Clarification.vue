@@ -6,33 +6,43 @@
       'border border-primary': selected,
     }"
   >
-    <td
-      v-if="
-        'assignment_alias' in clarification && clarification.assignment_alias
-      "
-      class="text-center align-middle"
-    >
-      {{ clarification.assignment_alias }}
-    </td>
-    <td class="text-center align-middle">
+    <td class="column-info text-center align-middle">
+      <span
+        v-if="
+          'assignment_alias' in clarification && clarification.assignment_alias
+        "
+      >
+        <span class="font-weight-bold">{{ T.clarificationHomework }}</span>
+        {{ clarification.assignment_alias }}
+      </span>
+      <span class="font-weight-bold">{{
+        'contest_alias' in clarification && clarification.contest_alias
+          ? T.clarificationContest
+          : T.clarificationProblem
+      }}</span>
       {{
         'contest_alias' in clarification && clarification.contest_alias
           ? clarification.contest_alias
           : clarification.problem_alias
       }}
-    </td>
-    <td class="text-center align-middle" data-author>
-      {{ clarificationAuthorReceiver }}
-    </td>
-    <td class="text-center align-middle">
+      <span data-author>
+        <span class="font-weight-bold">{{ T.clarificationsAskedBy }}</span>
+        {{ clarificationAuthorReceiver }}
+      </span>
+      <span class="font-weight-bold">{{ T.clarificationTime }}</span>
       {{ time.formatDateTime(clarification.time) }}
     </td>
-    <td class="align-middle">
-      <pre>{{ clarification.message }}</pre>
+
+    <td class="column-message align-middle" data-form-clarification-message>
+      <span class="text-monospace text-dark">{{ clarification.message }}</span>
     </td>
-    <td v-if="isAdmin" class="align-middle">
+    <td
+      v-if="isAdmin"
+      class="column-answer align-middle"
+      data-form-clarification-resolved-answer
+    >
       <template v-if="clarification.answer">
-        <pre>{{ clarification.answer }}</pre>
+        <span class="text-monospace text-dark">{{ clarification.answer }}</span>
         <div v-if="!showUpdateAnswer" class="form-check mt-2 mt-xl-0">
           <label class="form-check-label">
             <input
@@ -50,7 +60,7 @@
         data-form-clarification-answer
         @submit.prevent="sendClarificationResponse"
       >
-        <div class="form-group">
+        <div class="form-group mb-0">
           <select
             v-model="selectedResponse"
             class="form-control"
@@ -65,116 +75,135 @@
             </option>
           </select>
         </div>
-        <div
-          v-if="selectedResponse === 'other'"
-          class="form-group mt-2 mt-xl-0"
-        >
+        <div v-if="selectedResponse === 'other'" class="form-group mt-1 mb-0">
           <textarea v-model="message" :placeholder="T.wordsAnswer"> </textarea>
         </div>
-        <div class="form-check mt-2 mt-xl-0">
-          <label class="form-check-label">
-            <input
-              v-model="isPublic"
-              class="form-check-input"
-              type="checkbox"
-            />
-            {{ T.wordsPublic }}
-          </label>
+        <div class="d-flex justify-content-between w-100">
+          <div class="form-check mt-2 mt-xl-0">
+            <label class="form-check-label">
+              <input
+                v-model="isPublic"
+                class="form-check-input"
+                type="checkbox"
+              />
+              {{ T.wordsPublic }}
+            </label>
+          </div>
+          <button class="btn btn-primary btn-sm mt-2" type="submit">
+            {{ T.wordsSend }}
+          </button>
         </div>
-        <button class="btn btn-primary btn-sm mt-2 mt-lg-2" type="submit">
-          {{ T.wordsSend }}
-        </button>
       </form>
     </td>
-    <td v-else class="align-middle">
-      <pre v-if="clarification.answer">{{ clarification.answer }}</pre>
+    <td
+      v-else
+      class="column-answer align-middle"
+      data-clarification-answer-text
+    >
+      <span v-if="clarification.answer" class="text-monospace text-dark">{{
+        clarification.answer
+      }}</span>
     </td>
   </tr>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as time from '../../time';
 import * as ui from '../../ui';
 
-@Component
-export default class ArenaClarification extends Vue {
-  @Prop() clarification!: types.Clarification;
-  @Prop({ default: false }) isAdmin!: boolean;
-  @Prop({ default: false }) selected!: boolean;
-
-  T = T;
-  time = time;
-
-  isPublic = this.clarification.public;
-  message = '';
-  selectedResponse = 'yes';
-  showUpdateAnswer = false;
-  responses = [
-    {
-      value: 'yes',
-      text: T.wordsYes,
+export default defineComponent({
+  name: 'Clarification',
+  props: {
+    clarification: {
+      type: Object as PropType<types.Clarification>,
+      required: true,
     },
-    {
-      value: 'no',
-      text: T.wordsNo,
+    isAdmin: {
+      type: Boolean,
+      default: false,
     },
-    {
-      value: 'nocomment',
-      text: T.wordsNoComment,
+    selected: {
+      type: Boolean,
+      default: false,
     },
-    {
-      value: 'readAgain',
-      text: T.wordsReadAgain,
-    },
-    {
-      value: 'other',
-      text: T.wordsOther,
-    },
-  ];
-
-  get clarificationAuthorReceiver(): string {
-    if (this.clarification.receiver) {
-      return ui.formatString(T.clarificationsOnBehalf, {
-        author: this.clarification.author,
-        receiver: this.clarification.receiver,
-      });
-    }
-    return this.clarification.author;
-  }
-
-  get isDirectMessage(): boolean {
-    return (
-      this.clarification.answer == null && this.clarification.receiver != null
-    );
-  }
-
-  get responseText(): string {
-    const response = this.responses.find(
-      (response) => response.value === this.selectedResponse,
-    );
-    if (!response) {
-      return this.selectedResponse;
-    }
-    return this.selectedResponse === 'other' ? this.message : response.text;
-  }
-
-  sendClarificationResponse(): void {
-    const response: types.Clarification = {
-      clarification_id: this.clarification.clarification_id,
-      author: this.clarification.author,
-      answer: this.responseText,
-      public: this.isPublic,
-      message: this.message,
-      problem_alias: this.clarification.problem_alias,
-      time: new Date(),
+  },
+  emits: ['clarification-response'],
+  data() {
+    return {
+      T,
+      time,
+      isPublic: this.clarification.public,
+      message: '',
+      selectedResponse: 'yes',
+      showUpdateAnswer: false,
+      responses: [
+        {
+          value: 'yes',
+          text: T.wordsYes,
+        },
+        {
+          value: 'no',
+          text: T.wordsNo,
+        },
+        {
+          value: 'nocomment',
+          text: T.wordsNoComment,
+        },
+        {
+          value: 'readAgain',
+          text: T.wordsReadAgain,
+        },
+        {
+          value: 'other',
+          text: T.wordsOther,
+        },
+      ],
     };
-    this.showUpdateAnswer = false;
-    this.$emit('clarification-response', response);
-  }
-}
+  },
+  computed: {
+    clarificationAuthorReceiver(): string {
+      if (this.clarification.receiver) {
+        return ui.formatString(T.clarificationsOnBehalf, {
+          author: this.clarification.author,
+          receiver: this.clarification.receiver,
+        });
+      }
+      return this.clarification.author;
+    },
+    isDirectMessage(): boolean {
+      return (
+        this.clarification.answer == null && this.clarification.receiver != null
+      );
+    },
+    responseText(): string {
+      const response = this.responses.find(
+        (response) => response.value === this.selectedResponse,
+      );
+      if (!response) {
+        return this.selectedResponse;
+      }
+      return this.selectedResponse === 'other' ? this.message : response.text;
+    },
+  },
+  methods: {
+    sendClarificationResponse(): void {
+      const response: types.Clarification = {
+        clarification_id: this.clarification.clarification_id,
+        author: this.clarification.author,
+        answer: this.responseText,
+        public: this.isPublic,
+        message: this.message,
+        problem_alias: this.clarification.problem_alias,
+        time: new Date(),
+      };
+      this.showUpdateAnswer = false;
+      this.$emit('clarification-response', response);
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
@@ -200,5 +229,20 @@ export default class ArenaClarification extends Vue {
 
 .border {
   border-width: 3px !important;
+}
+
+span {
+  font-size: 14px;
+}
+.column-info {
+  min-width: 13rem;
+  max-width: 14rem;
+}
+.column-message {
+  min-width: 25rem;
+  font-size: 14px;
+}
+.column-answer {
+  min-width: 15rem;
 }
 </style>

@@ -41,7 +41,8 @@ abstract class CoderOfTheMonth {
                 `school_id` = ?,
                 `category` = ?,
                 `score` = ?,
-                `problems_solved` = ?
+                `problems_solved` = ?,
+                `certificate_status` = ?
             WHERE
                 (
                     `coder_of_the_month_id` = ?
@@ -73,6 +74,7 @@ abstract class CoderOfTheMonth {
             $Coder_Of_The_Month->category,
             floatval($Coder_Of_The_Month->score),
             intval($Coder_Of_The_Month->problems_solved),
+            $Coder_Of_The_Month->certificate_status,
             intval($Coder_Of_The_Month->coder_of_the_month_id),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
@@ -104,7 +106,8 @@ abstract class CoderOfTheMonth {
                 `Coder_Of_The_Month`.`school_id`,
                 `Coder_Of_The_Month`.`category`,
                 `Coder_Of_The_Month`.`score`,
-                `Coder_Of_The_Month`.`problems_solved`
+                `Coder_Of_The_Month`.`problems_solved`,
+                `Coder_Of_The_Month`.`certificate_status`
             FROM
                 `Coder_Of_The_Month`
             WHERE
@@ -147,6 +150,25 @@ abstract class CoderOfTheMonth {
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params);
         return $count > 0;
+    }
+
+    /**
+     * Contar todos los registros en `Coder_Of_The_Month`.
+     *
+     * Este método obtiene el número total de filas de la tabla **sin cargar campos**,
+     * útil para pruebas donde sólo se valida el conteo.
+     *
+     * @return int Número total de registros.
+     */
+    final public static function countAll(): int {
+        $sql = '
+            SELECT
+                COUNT(*)
+            FROM
+                `Coder_Of_The_Month`;';
+        /** @var int */
+        $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, []);
+        return intval($count);
     }
 
     /**
@@ -201,7 +223,7 @@ abstract class CoderOfTheMonth {
      *
      * @param ?int $pagina Página a ver.
      * @param int $filasPorPagina Filas por página.
-     * @param ?string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
+     * @param string $orden Debe ser una cadena con el nombre de una columna en la base de datos.
      * @param string $tipoDeOrden 'ASC' o 'DESC' el default es 'ASC'
      *
      * @return list<\OmegaUp\DAO\VO\CoderOfTheMonth> Un arreglo que contiene objetos del tipo
@@ -210,10 +232,21 @@ abstract class CoderOfTheMonth {
     final public static function getAll(
         ?int $pagina = null,
         int $filasPorPagina = 100,
-        ?string $orden = null,
+        string $orden = 'coder_of_the_month_id',
         string $tipoDeOrden = 'ASC'
     ): array {
-        $sql = '
+        $sanitizedOrder = \OmegaUp\MySQLConnection::getInstance()->escape(
+            $orden
+        );
+        \OmegaUp\Validators::validateInEnum(
+            $tipoDeOrden,
+            'order_type',
+            [
+                'ASC',
+                'DESC',
+            ]
+        );
+        $sql = "
             SELECT
                 `Coder_Of_The_Month`.`coder_of_the_month_id`,
                 `Coder_Of_The_Month`.`user_id`,
@@ -225,18 +258,13 @@ abstract class CoderOfTheMonth {
                 `Coder_Of_The_Month`.`school_id`,
                 `Coder_Of_The_Month`.`category`,
                 `Coder_Of_The_Month`.`score`,
-                `Coder_Of_The_Month`.`problems_solved`
+                `Coder_Of_The_Month`.`problems_solved`,
+                `Coder_Of_The_Month`.`certificate_status`
             FROM
                 `Coder_Of_The_Month`
-        ';
-        if (!is_null($orden)) {
-            $sql .= (
-                ' ORDER BY `' .
-                \OmegaUp\MySQLConnection::getInstance()->escape($orden) .
-                '` ' .
-                ($tipoDeOrden == 'DESC' ? 'DESC' : 'ASC')
-            );
-        }
+            ORDER BY
+                `{$sanitizedOrder}` {$tipoDeOrden}
+        ";
         if (!is_null($pagina)) {
             $sql .= (
                 ' LIMIT ' .
@@ -285,8 +313,10 @@ abstract class CoderOfTheMonth {
                     `school_id`,
                     `category`,
                     `score`,
-                    `problems_solved`
+                    `problems_solved`,
+                    `certificate_status`
                 ) VALUES (
+                    ?,
                     ?,
                     ?,
                     ?,
@@ -325,6 +355,7 @@ abstract class CoderOfTheMonth {
             $Coder_Of_The_Month->category,
             floatval($Coder_Of_The_Month->score),
             intval($Coder_Of_The_Month->problems_solved),
+            $Coder_Of_The_Month->certificate_status,
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
         $affectedRows = \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();

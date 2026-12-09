@@ -1,11 +1,10 @@
 <template>
-  <div>
-    <ul class="nav nav-tabs">
+  <div class="card ranking-width">
+    <ul class="nav nav-tabs justify-content-around">
       <li class="nav-item">
         <a
           href="#"
           class="nav-link"
-          data-toggle="tab"
           role="tab"
           aria-controls="allSchoolsOfTheMonth"
           :class="{ active: selectedTab === 'allSchoolsOfTheMonth' }"
@@ -19,7 +18,6 @@
         <a
           href="#"
           class="nav-link"
-          data-toggle="tab"
           role="tab"
           aria-controls="schoolsOfPreviousMonth"
           :class="{ active: selectedTab === 'schoolsOfPreviousMonth' }"
@@ -33,7 +31,6 @@
         <a
           href="#"
           class="nav-link"
-          data-toggle="tab"
           role="tab"
           aria-controls="candidatesToSchoolOfTheMonth"
           :class="{
@@ -46,7 +43,13 @@
         </a>
       </li>
     </ul>
-    <table class="table table-striped table-hover">
+    <div v-if="isDisabled" class="system-in-maintainance m-5 text-center">
+      <omegaup-markdown
+        :markdown="T.schoolOfTheMonthSystemInMaintainance"
+      ></omegaup-markdown>
+      <font-awesome-icon :icon="['fas', 'cogs']" />
+    </div>
+    <table v-else class="table table-striped table-hover">
       <thead>
         <tr>
           <th scope="col" class="text-center">{{ T.wordsCountryRegion }}</th>
@@ -59,7 +62,7 @@
             {{ T.wordsDate }}
           </th>
           <template v-else-if="selectedTab === 'candidatesToSchoolOfTheMonth'">
-            <th scope="col" class="text-right">
+            <th scope="col" class="text-center">
               {{ T.rankScore }}
             </th>
             <th v-if="isMentor" scope="col" class="text-center">
@@ -84,7 +87,7 @@
             {{ school.time }}
           </td>
           <template v-else-if="selectedTab === 'candidatesToSchoolOfTheMonth'">
-            <td class="text-right">
+            <td class="text-center">
               {{ school.score }}
             </td>
             <td v-if="isMentor" class="text-center">
@@ -104,37 +107,100 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import country_Flag from '../CountryFlag.vue';
+import omegaup_Markdown from '../Markdown.vue';
+import { library } from '@fortawesome/fontawesome-svg-core';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import { faCogs } from '@fortawesome/free-solid-svg-icons';
+library.add(faCogs);
 
-@Component({
+export default defineComponent({
+  name: 'SchoolOfTheMonthList',
   components: {
     'omegaup-country-flag': country_Flag,
+    'omegaup-markdown': omegaup_Markdown,
+    'font-awesome-icon': FontAwesomeIcon,
   },
-})
-export default class SchoolOfTheMonth extends Vue {
-  @Prop() schoolsOfPreviousMonths!: omegaup.SchoolOfTheMonth[];
-  @Prop() schoolsOfPreviousMonth!: omegaup.SchoolOfTheMonth[];
-  @Prop() candidatesToSchoolOfTheMonth!: omegaup.SchoolOfTheMonth[];
-  @Prop() isMentor!: boolean;
-  @Prop() canChooseSchool!: boolean;
-  @Prop() schoolIsSelected!: boolean;
-
-  T = T;
-  selectedTab = 'allSchoolsOfTheMonth';
-
-  get visibleSchools(): omegaup.SchoolOfTheMonth[] {
-    switch (this.selectedTab) {
-      case 'allSchoolsOfTheMonth':
-      default:
-        return this.schoolsOfPreviousMonths;
-      case 'schoolsOfPreviousMonth':
-        return this.schoolsOfPreviousMonth;
-      case 'candidatesToSchoolOfTheMonth':
-        return this.candidatesToSchoolOfTheMonth;
-    }
-  }
-}
+  props: {
+    schoolsOfPreviousMonths: {
+      type: Array as PropType<omegaup.SchoolOfTheMonth[]>,
+      default: () => [],
+    },
+    schoolsOfPreviousMonth: {
+      type: Array as PropType<omegaup.SchoolOfTheMonth[]>,
+      default: () => [],
+    },
+    candidatesToSchoolOfTheMonth: {
+      type: Array as PropType<omegaup.SchoolOfTheMonth[]>,
+      default: () => [],
+    },
+    isMentor: {
+      type: Boolean,
+      default: false,
+    },
+    canChooseSchool: {
+      type: Boolean,
+      default: false,
+    },
+    schoolIsSelected: {
+      type: Boolean,
+      default: false,
+    },
+    isDisabled: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      selectedTab: 'allSchoolsOfTheMonth',
+    };
+  },
+  computed: {
+    visibleSchools(): omegaup.SchoolOfTheMonth[] {
+      switch (this.selectedTab) {
+        case 'allSchoolsOfTheMonth':
+        default:
+          return this.schoolsOfPreviousMonths;
+        case 'schoolsOfPreviousMonth':
+          return this.schoolsOfPreviousMonth;
+        case 'candidatesToSchoolOfTheMonth':
+          return this.candidatesToSchoolOfTheMonth;
+      }
+    },
+  },
+});
 </script>
+
+<style scoped>
+.nav-link.active,
+.nav-link:hover {
+  border: none;
+  border-left: 0.0625rem solid #dee2e6;
+  border-right: 0.0625rem solid #dee2e6;
+  border-top-left-radius: 0rem;
+  border-top-right-radius: 0rem;
+}
+.nav .nav-tabs {
+  border-bottom: 0rem;
+}
+
+.nav-link {
+  font-weight: medium;
+  letter-spacing: 0.022rem;
+  padding: 0.65rem 1rem;
+}
+.ranking-width {
+  max-width: 55rem;
+  margin: 0 auto;
+}
+.system-in-maintainance {
+  font-size: 180%;
+  color: var(--general-in-maintainance-color);
+}
+</style>

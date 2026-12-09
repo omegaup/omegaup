@@ -28,7 +28,7 @@
         <div class="container-lg py-4 px-5">
           <blockquote class="blockquote text-center">
             <p class="mb-0">{{ testimonial.text[T.locale] }}</p>
-            <footer class="blockquote-footer mt-2">
+            <footer class="blockquote-footer mt-3">
               {{ testimonial.author.name }},
               <cite :title="testimonial.author.title[T.locale]">{{
                 testimonial.author.title[T.locale]
@@ -60,15 +60,19 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import T from '../../lang';
 import testimonialsConfig from '../../testimonials.config';
 
-@Component
-export default class Testimonials extends Vue {
-  T = T;
-  testimonials = testimonialsConfig;
-}
+export default defineComponent({
+  name: 'HomepageTestimonials',
+  data() {
+    return {
+      T,
+      testimonials: testimonialsConfig,
+    };
+  },
+});
 </script>
 
 <style lang="scss" scoped>
@@ -80,7 +84,7 @@ export default class Testimonials extends Vue {
 }
 
 .carousel-inner {
-  min-height: 12rem;
+  min-height: 31rem;
 
   .carousel-item {
     blockquote.blockquote {
@@ -91,6 +95,11 @@ export default class Testimonials extends Vue {
         color: wheat;
       }
     }
+  }
+}
+@media only screen and (min-width: 767px) {
+  .carousel-inner {
+    min-height: 12rem;
   }
 }
 </style>

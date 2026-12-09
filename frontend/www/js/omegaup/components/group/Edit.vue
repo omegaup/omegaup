@@ -136,6 +136,8 @@
         <omegaup-group-create-identities
           :group-alias="groupAlias"
           :user-error-row="userErrorRow"
+          :has-visited-section="hasVisitedSection"
+          :is-organizer="isOrganizer"
           @bulk-identities="
             (identities) => $emit('bulk-identities', identities)
           "
@@ -188,6 +190,7 @@ export default class GroupEdit extends Vue {
   @Prop() userErrorRow!: null | string;
   @Prop() searchResultUsers!: types.ListItem[];
   @Prop() searchResultSchools!: types.SchoolListItem[];
+  @Prop() hasVisitedSection!: boolean;
 
   T = T;
   ui = ui;
@@ -199,11 +202,16 @@ export default class GroupEdit extends Vue {
 
   @Watch('tab')
   onInitialTabChanged(newValue: AvailableTabs): void {
-    if (!Object.values(AvailableTabs).includes(this.tab)) {
+    if (!Object.values(AvailableTabs).includes(newValue)) {
       this.selectedTab = AvailableTabs.Members;
       return;
     }
     this.selectedTab = newValue;
+  }
+
+  @Watch('selectedTab')
+  onSelectedTabChanged(newValue: AvailableTabs): void {
+    this.$emit('update:tab', newValue);
   }
 
   @Watch('identities')
@@ -222,3 +230,11 @@ export default class GroupEdit extends Vue {
   }
 }
 </script>
+
+<style scoped lang="scss">
+@media (max-width: 576px) {
+  h2 {
+    text-align: center;
+  }
+}
+</style>

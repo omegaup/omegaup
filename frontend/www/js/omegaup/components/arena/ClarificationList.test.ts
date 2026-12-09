@@ -1,4 +1,5 @@
-import { shallowMount, mount } from '@vue/test-utils';
+import { ComponentOptions } from 'vue';
+import { mount } from '@vue/test-utils';
 import { types } from '../../api_types';
 
 import T from '../../lang';
@@ -32,16 +33,16 @@ describe('ClarificationList.vue', () => {
   ];
 
   it('Should handle contest clarifications', async () => {
-    const wrapper = shallowMount(arena_ClarificationList, {
+    const wrapper = mount(arena_ClarificationList as ComponentOptions<Vue>, {
       propsData: {
         clarifications,
       },
     });
-    expect(wrapper.find('th').text()).toBe(T.wordsProblem);
+    expect(wrapper.text()).toContain(T.clarificationProblem);
   });
 
   it('Should handle course clarifications', async () => {
-    const wrapper = mount(arena_ClarificationList, {
+    const wrapper = mount(arena_ClarificationList as ComponentOptions<Vue>, {
       propsData: {
         clarifications,
       },
@@ -50,7 +51,7 @@ describe('ClarificationList.vue', () => {
   });
 
   it('Should handle empty clarifications', async () => {
-    const wrapper = mount(arena_ClarificationList, {
+    const wrapper = mount(arena_ClarificationList as ComponentOptions<Vue>, {
       propsData: {
         clarifications: [],
       },

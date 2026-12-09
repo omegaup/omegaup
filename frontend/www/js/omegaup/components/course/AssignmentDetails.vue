@@ -14,6 +14,7 @@
               <input
                 ref="name"
                 v-model="name"
+                data-course-assignment-name
                 class="form-control name"
                 :class="{ 'is-invalid': invalidParameterName === 'name' }"
                 size="30"
@@ -29,6 +30,7 @@
                 icon="info-circle" />
               <input
                 v-model="alias"
+                data-course-assignment-alias
                 class="form-control alias"
                 :class="{
                   'is-invalid': invalidParameterName === 'alias',
@@ -76,6 +78,7 @@
                 icon="info-circle" />
               <omegaup-datetimepicker
                 v-model="startTime"
+                data-course-start-date
                 :enabled="!assignment.has_runs"
                 :finish="finishTimeCourse"
                 :start="startTimeCourse"
@@ -129,6 +132,7 @@
                 icon="info-circle" />
               <omegaup-datetimepicker
                 v-model="finishTime"
+                data-course-end-date
                 :enabled="!unlimitedDuration"
                 :readonly="false"
                 :finish="finishTimeCourse"
@@ -144,6 +148,7 @@
               >{{ T.courseNewFormDescription }}
               <textarea
                 v-model="description"
+                data-course-assignment-description
                 class="form-control"
                 :class="{
                   'is-invalid': invalidParameterName === 'description',
@@ -397,6 +402,73 @@ export default class CourseAssignmentDetails extends Vue {
     this.name = this.assignment.name;
     this.startTime = this.assignment.start_time || new Date();
     this.unlimitedDuration = !this.assignment.finish_time;
+  }
+
+  get hasUnsavedChanges(): boolean {
+    if (this.assignmentFormMode === omegaup.AssignmentFormMode.Default) {
+      return false;
+    }
+
+    const isNew = this.assignmentFormMode === omegaup.AssignmentFormMode.New;
+
+    const formFieldsChanged =
+      this.name !== (this.assignment.name || '') ||
+      this.description !== (this.assignment.description || '') ||
+      this.alias !== (this.assignment.alias || '') ||
+      this.assignmentType !== (this.assignment.assignment_type || 'homework') ||
+      this.unlimitedDuration !== !this.assignment.finish_time ||
+      Boolean(
+        this.startTime &&
+          this.assignment.start_time &&
+          this.startTime.getTime() !== this.assignment.start_time.getTime(),
+      ) ||
+      Boolean(
+        this.finishTime &&
+          this.assignment.finish_time &&
+          this.finishTime.getTime() !== this.assignment.finish_time.getTime(),
+      );
+
+    const hasScheduledProblems =
+      (this.scheduledProblemList?.problems?.length ?? 0) > 0;
+    const hasAssignmentProblems = (this.assignmentProblems?.length ?? 0) > 0;
+
+    if (isNew) {
+      return (
+        formFieldsChanged ||
+        hasScheduledProblems ||
+        hasAssignmentProblems ||
+        Boolean(this.name || this.description || this.alias)
+      );
+    }
+
+    return formFieldsChanged;
+  }
+
+  @Watch('hasUnsavedChanges')
+  onHasUnsavedChangesChanged(newValue: boolean): void {
+    if (newValue) {
+      window.addEventListener('beforeunload', this.onBeforeUnload);
+    } else {
+      window.removeEventListener('beforeunload', this.onBeforeUnload);
+    }
+  }
+
+  mounted(): void {
+    if (this.hasUnsavedChanges) {
+      window.addEventListener('beforeunload', this.onBeforeUnload);
+    }
+  }
+
+  beforeDestroy(): void {
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.hasUnsavedChanges) {
+      return;
+    }
+    event.preventDefault();
+    event.returnValue = '';
   }
 
   @Watch('show')

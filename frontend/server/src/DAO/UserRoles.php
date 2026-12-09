@@ -216,14 +216,27 @@ class UserRoles extends \OmegaUp\DAO\Base\UserRoles {
                 `Users` u ON u.user_id = i.user_id
                 WHERE
                     gr.role_id IN (?,?)
-                    AND gr.acl_id IN (?));
-            ';
+                    AND gr.acl_id IN (?))
+            UNION DISTINCT
+            (SELECT DISTINCT
+                i.user_id,
+                i.username,
+                a.acl_id as acl
+            FROM
+                `ACLs` a
+            INNER JOIN
+                `Users` u ON u.user_id = a.owner_id
+            INNER JOIN
+                `Identities` i ON u.user_id = i.user_id
+            WHERE
+                a.acl_id IN (?));';
         $params = [
             \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE,
             \OmegaUp\Authorization::ADMIN_ROLE,
             $course->acl_id,
             \OmegaUp\Authorization::ADMIN_ROLE,
             \OmegaUp\Authorization::TEACHING_ASSISTANT_ROLE,
+            $course->acl_id,
             $course->acl_id,
         ];
 
@@ -235,7 +248,7 @@ class UserRoles extends \OmegaUp\DAO\Base\UserRoles {
     }
 
     /**
-     * @return list<array{role: 'admin'|'owner'|'site-admin', username: string}>
+     * @return list<array{user_id: int|null, role: 'admin'|'owner'|'site-admin', username: string}>
      */
     public static function getContestAdmins(\OmegaUp\DAO\VO\Contests $contest): array {
         return self::getAdmins(intval($contest->acl_id));
@@ -251,7 +264,7 @@ class UserRoles extends \OmegaUp\DAO\Base\UserRoles {
     }
 
     /**
-     * @return list<array{role: 'admin'|'owner'|'site-admin', username: string}>
+     * @return list<array{user_id: int|null, role: 'admin'|'owner'|'site-admin', username: string}>
      */
     public static function getProblemAdmins(\OmegaUp\DAO\VO\Problems $problem): array {
         return self::getAdmins(intval($problem->acl_id));
@@ -317,5 +330,112 @@ class UserRoles extends \OmegaUp\DAO\Base\UserRoles {
         }
 
         return $groups;
+    }
+
+    /**
+     * @param list<int> $aclIds
+     * @return list<array{acl_id: int, user_id: int, role_id: int, username: string}>
+     */
+    public static function getByAclIds(array $aclIds): array {
+        if (empty($aclIds)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($aclIds), '?'));
+        $sql = "
+            SELECT
+                ur.acl_id,
+                ur.user_id,
+                ur.role_id,
+                i.username
+            FROM
+                User_Roles ur
+            INNER JOIN
+                Identities i ON ur.user_id = i.user_id
+            WHERE
+                ur.acl_id IN ($placeholders)
+        ";
+
+        /** @var list<array{acl_id: int, user_id: int, role_id: int, username: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $aclIds);
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = [
+                'acl_id' => $row['acl_id'],
+                'user_id' => $row['user_id'],
+                'role_id' => $row['role_id'],
+                'username' => $row['username'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array{assignments: list<array{name: string, acl_id: int, resource_type: string, resource_alias: null|string}>, total_rows: int}
+     */
+    public static function getAssignmentsByRole(
+        int $roleId,
+        string $query,
+        int $page,
+        int $pageSize
+    ): array {
+        // Only the main identity of each user is used, so a user with several
+        // identities does not duplicate its assignments.
+        $from = '
+            User_Roles ur
+            INNER JOIN Users u ON u.user_id = ur.user_id
+            INNER JOIN Identities i ON i.identity_id = u.main_identity_id';
+        $where = 'ur.role_id = ?';
+        $params = [$roleId];
+        if ($query !== '') {
+            $where .= " AND i.username LIKE CONCAT(?, '%')";
+            $params[] = addcslashes($query, '%_\\');
+        }
+
+        /** @var int|null */
+        $total = \OmegaUp\MySQLConnection::getInstance()->GetOne(
+            "SELECT COUNT(*) FROM {$from} WHERE {$where};",
+            $params
+        );
+
+        $sql = "
+            SELECT
+                page.name,
+                page.acl_id,
+                CASE
+                    WHEN page.acl_id = ? THEN 'system'
+                    WHEN c.contest_id IS NOT NULL THEN 'contest'
+                    WHEN co.course_id IS NOT NULL THEN 'course'
+                    WHEN p.problem_id IS NOT NULL THEN 'problem'
+                    WHEN g.group_id IS NOT NULL THEN 'group'
+                    ELSE 'other'
+                END AS resource_type,
+                COALESCE(c.alias, co.alias, p.alias, g.alias) AS resource_alias
+            FROM (
+                SELECT i.username AS name, ur.acl_id
+                FROM {$from}
+                WHERE {$where}
+                ORDER BY i.username, ur.acl_id
+                LIMIT ?, ?
+            ) page
+            LEFT JOIN Contests c ON c.acl_id = page.acl_id
+            LEFT JOIN Courses co ON co.acl_id = page.acl_id
+            LEFT JOIN Problems p ON p.acl_id = page.acl_id
+            LEFT JOIN Groups_ g ON g.acl_id = page.acl_id
+            ORDER BY page.name, page.acl_id;";
+
+        /** @var list<array{acl_id: int, name: string, resource_alias: null|string, resource_type: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            array_merge(
+                [\OmegaUp\Authorization::SYSTEM_ACL],
+                $params,
+                [($page - 1) * $pageSize, $pageSize]
+            )
+        );
+
+        return ['assignments' => $rows, 'total_rows' => intval($total)];
     }
 }

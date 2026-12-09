@@ -10,28 +10,29 @@ import argparse
 import datetime
 import logging
 
-from typing import Any, Dict, Mapping
+from typing import Any, Dict
 
-from pythonjsonlogger import jsonlogger  # type: ignore
+from pythonjsonlogger import json  # type: ignore
 
 
-class _CustomJsonFormatter(jsonlogger.JsonFormatter):  # type: ignore
+class _CustomJsonFormatter(json.JsonFormatter):  # type: ignore
     """A JSON formatter that adds the level."""
+
     def add_fields(
             self,
-            log_record: Dict[str, str],
+            log_data: Dict[str, str],
             record: logging.LogRecord,
-            message_dict: Mapping[str, Any],
+            message_dict: Dict[str, Any],
     ) -> None:
         """Add fields to the record."""
-        super().add_fields(log_record, record, message_dict)
-        if not log_record.get('time'):
-            log_record['time'] = datetime.datetime.utcnow().strftime(
+        super().add_fields(log_data, record, message_dict)
+        if not log_data.get('time'):
+            log_data['time'] = datetime.datetime.utcnow().strftime(
                 '%Y-%m-%dT%H:%M:%S.%fZ')
-        if log_record.get('level'):
-            log_record['level'] = log_record['level'].lower()
+        if log_data.get('level'):
+            log_data['level'] = log_data['level'].lower()
         else:
-            log_record['level'] = record.levelname.lower()
+            log_data['level'] = record.levelname.lower()
 
 
 def configure_parser(parser: argparse.ArgumentParser) -> None:
@@ -76,8 +77,8 @@ def init(program: str, args: argparse.Namespace) -> None:
                             handlers=[log_handler],
                             force=True)
     else:
-        logging.basicConfig(filename=args.logfile,
-                            format='%%(asctime)s:%s:%%(message)s' % program,
+        logging.basicConfig(filename=args.logfile or '',
+                            format=f'%(asctime)s:{program}:%(message)s',
                             level=log_level)
 
 

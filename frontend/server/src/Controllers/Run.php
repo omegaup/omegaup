@@ -8,73 +8,24 @@
  * @psalm-type ProblemCasesContents=array<string, array{contestantOutput?: string, in: string, out: string}>
  * @psalm-type RunMetadata=array{memory: int, sys_time: int, time: float, verdict: string, wall_time: float}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
- * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp}
  * @psalm-type RunDetailsGroup=array{cases: list<CaseResult>, contest_score: float, group: string, max_score: float, score: float, verdict?: string}
- * @psalm-type RunDetails=array{admin: bool, alias: string, cases: ProblemCasesContents, compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, contest_score: float, groups?: list<RunDetailsGroup>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, feedback?: string, guid: string, judged_by?: string, language: string, logs?: string, show_diff: string, source?: string, source_link?: bool, source_name?: string, source_url?: string, feedback: null|SubmissionFeedback}
- * @psalm-type Run=array{guid: string, language: string, status: string, verdict: string, runtime: int, penalty: int, memory: int, score: float, contest_score: float|null, time: \OmegaUp\Timestamp, submit_delay: int, type: null|string, username: string, classname: string, alias: string, country: string, contest_alias: null|string, execution: null|string, output: null|string, status_memory: null|string, status_runtime: null|string}
+ * @psalm-type SubmissionFeedbackThread=array{author: string, authorClassname: string, submission_feedback_thread_id: int, text: string, timestamp: \OmegaUp\Timestamp}
+ * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int, feedback_thread?: list<SubmissionFeedbackThread>}
+ * @psalm-type RunDetails=array{admin: bool, alias: string, cases: ProblemCasesContents, compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, contest_score: float, groups?: list<RunDetailsGroup>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, feedback?: string, guid: string, judged_by?: string, language: string, logs?: string, show_diff: string, source?: string, source_link?: bool, source_name?: string, source_url?: string, feedback: list<SubmissionFeedback>}
+ * @psalm-type Run=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, suggestions?: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
  */
 class Run extends \OmegaUp\Controllers\Controller {
-    // All languages that runs can have.
-    public const SUPPORTED_LANGUAGES = [
-        'kp' => 'Karel (Pascal)',
-        'kj' => 'Karel (Java)',
-        'c11-gcc' => 'C11 (gcc 10.3)',
-        'c11-clang' => 'C11 (clang 10.0)',
-        'cpp11-gcc' => 'C++11 (g++ 10.3)',
-        'cpp11-clang' => 'C++11 (clang++ 10.0)',
-        'cpp17-gcc' => 'C++17 (g++ 10.3)',
-        'cpp17-clang' => 'C++17 (clang++ 10.0)',
-        'cpp20-gcc' => 'C++20 (g++ 10.3)',
-        'cpp20-clang' => 'C++20 (clang++ 10.0)',
-        'java' => 'Java (openjdk 16.0)',
-        'kt' => 'Kotlin (1.6.10)',
-        'py2' => 'Python (2.7)',
-        'py3' => 'Python (3.9)',
-        'rb' => 'Ruby (2.7)',
-        'cs' => 'C# (10, dotnet 6.0)',
-        'pas' => 'Pascal (fpc 3.0)',
-        'cat' => 'Output Only',
-        'hs' => 'Haskell (ghc 8.8)',
-        'lua' => 'Lua (5.3)',
-        'go' => 'Go (1.18.beta2)',
-        'rs' => 'Rust (1.56.1)',
-        'js' => 'JavaScript (Node.js 16)',
-    ];
-
-    // These languages are aliases. They can be shown to the user, but should
-    // not appear as selectable mostly anywhere.
+    // this variable is not used anywhere
     public const LANGUAGE_ALIASES = [
         'c' => 'C11 (gcc 9.3)',
         'cpp' => 'C++03 (gcc 9.3)',
         'cpp11' => 'C++11 (gcc 9.3)',
         'py' => 'Python 2.7',
     ];
-
-    public const DEFAULT_LANGUAGES = [
-        'c11-gcc',
-        'c11-clang',
-        'cpp11-gcc',
-        'cpp11-clang',
-        'cpp17-gcc',
-        'cpp17-clang',
-        'cpp20-gcc',
-        'cpp20-clang',
-        'java',
-        'kt',
-        'py2',
-        'py3',
-        'rb',
-        'cs',
-        'pas',
-        'hs',
-        'lua',
-        'go',
-        'rs',
-        'js',
-    ];
-
     /** @var int */
     public static $defaultSubmissionGap = 60; // seconds.
+    /** @var int */
+    public static $defaultExecutionGap = 30; // initial default execution gap.
 
     public const VERDICTS = [
         'AC',
@@ -91,7 +42,69 @@ class Run extends \OmegaUp\Controllers\Controller {
         'NO-AC',
     ];
 
+    public const EXECUTION = [
+        'EXECUTION_INTERRUPTED' => ['ML', 'MLE', 'TLE', 'OLE', 'TO', 'OL'],
+        'EXECUTION_FINISHED' => ['AC', 'WA', 'PA'],
+        'EXECUTION_RUNTIME_ERROR' => ['RE', 'RTE'],
+        'EXECUTION_RUNTIME_FUNCTION_ERROR' => ['OF', 'RFE'],
+        'EXECUTION_COMPILATION_ERROR' => ['CE'],
+        'EXECUTION_VALIDATOR_ERROR' => ['VE'],
+        'EXECUTION_JUDGE_ERROR' => ['JE'],
+    ];
+
+    public const OUTPUT = [
+        'OUTPUT_INTERRUPTED' => ['JE', 'VE', 'CE', 'FO', 'RFE', 'RE', 'RTE', 'MLE', 'TLE'],
+        'OUTPUT_CORRECT' => ['AC'],
+        'OUTPUT_INCORRECT' => ['WA', 'PA'],
+        'OUTPUT_EXCEEDED' => ['OLE', 'OL'],
+    ];
+
     public const STATUS = ['new', 'waiting', 'compiling', 'running', 'ready'];
+
+    /**
+     *
+     * @return array<string, string>
+     */
+    public static function SUPPORTED_LANGUAGES(): array {
+        static $supportedLanguages = [];
+
+        if (empty($supportedLanguages)) {
+            $languagesFile = __DIR__ . '/../../../data/languages.json';
+            $languagesJsonArray = json_decode(
+                file_get_contents(
+                    $languagesFile
+                ),
+                true
+            );
+            foreach ($languagesJsonArray as $key => $languageInfo) {
+                $supportedLanguages[$key] = $languageInfo['name'];
+            }
+        }
+
+        return $supportedLanguages;
+    }
+
+    /**
+     *
+     * @return list<string>
+     */
+    public static function DEFAULT_LANGUAGES(): array {
+        static $defaultLanguages = [];
+
+        if (empty($defaultLanguages)) {
+            $supportedLanguages = self::SUPPORTED_LANGUAGES();
+            $filterList = ['cat', 'kp', 'kj', 'rk'];
+
+            $defaultLanguages = array_keys(array_filter($supportedLanguages, function (
+                $languageName,
+                $key
+            ) use ($filterList) {
+                return !in_array($key, $filterList, true);
+            }, ARRAY_FILTER_USE_BOTH));
+        }
+
+        return $defaultLanguages;
+    }
 
     /**
      * Validates that a run is happening within the submission gap.
@@ -106,36 +119,22 @@ class Run extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\VO\Problems $problem,
         ?\OmegaUp\DAO\VO\Contests $contest
     ): void {
+        $isInsideSubmissionGap = \OmegaUp\DAO\Submissions::isInsideSubmissionGap(
+            $submission,
+            intval($problem->problem_id),
+            intval($identity->identity_id),
+            $contest
+        );
         if (is_null($contest)) {
-            if (
-                !\OmegaUp\DAO\Submissions::isInsideSubmissionGap(
-                    $submission,
-                    null,
-                    null,
-                    intval($problem->problem_id),
-                    intval($identity->identity_id)
-                ) &&
-                !\OmegaUp\Authorization::isSystemAdmin($identity)
-            ) {
-                    throw new \OmegaUp\Exceptions\NotAllowedToSubmitException(
-                        'runWaitGap'
-                    );
-            }
+            $isAdmin = \OmegaUp\Authorization::isSystemAdmin($identity);
         } else {
-            if (
-                !\OmegaUp\DAO\Submissions::isInsideSubmissionGap(
-                    $submission,
-                    intval($contest->problemset_id),
-                    $contest,
-                    intval($problem->problem_id),
-                    intval($identity->identity_id)
-                ) &&
-                !\OmegaUp\Authorization::isAdmin($identity, $contest)
-            ) {
-                throw new \OmegaUp\Exceptions\NotAllowedToSubmitException(
-                    'runWaitGap'
-                );
-            }
+            $isAdmin = \OmegaUp\Authorization::isAdmin($identity, $contest);
+        }
+
+        if (!$isInsideSubmissionGap && !$isAdmin) {
+            throw new \OmegaUp\Exceptions\NotAllowedToSubmitException(
+                'runWaitGap'
+            );
         }
     }
 
@@ -149,10 +148,10 @@ class Run extends \OmegaUp\Controllers\Controller {
      *
      * @return array{isPractice: bool, problem: \OmegaUp\DAO\VO\Problems, contest: null|\OmegaUp\DAO\VO\Contests, problemsetContainer: null|\OmegaUp\DAO\VO\Contests|\OmegaUp\DAO\VO\Assignments, problemset: null|\OmegaUp\DAO\VO\Problemsets}
      *
-     * @omegaup-request-param string $contest_alias
-     * @omegaup-request-param string $language
-     * @omegaup-request-param string $problem_alias
-     * @omegaup-request-param mixed $problemset_id
+     * @omegaup-request-param null|string $contest_alias Alias of the contest
+     * @omegaup-request-param string $language Programming language used for the solution
+     * @omegaup-request-param string $problem_alias Alias of the problem
+     * @omegaup-request-param int|null $problemset_id ID of the problemset associated with the submission
      */
     private static function validateCreateRequest(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
@@ -187,7 +186,7 @@ class Run extends \OmegaUp\Controllers\Controller {
 
         /** @var list<string> $allowedLanguages */
         $allowedLanguages = array_intersect(
-            array_keys(self::SUPPORTED_LANGUAGES),
+            array_keys(self::SUPPORTED_LANGUAGES()),
             explode(',', $problem->languages)
         );
         $language = $r->ensureString('language');
@@ -197,34 +196,32 @@ class Run extends \OmegaUp\Controllers\Controller {
             'language',
             $allowedLanguages
         );
+        $problemsetId = $r->ensureOptionalInt('problemset_id');
+        $contestAlias = $r->ensureOptionalString(
+            'contest_alias',
+            required: false,
+            validator: fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
 
         // Can't set both problemset_id and contest_alias at the same time.
-        if (!empty($r['problemset_id']) && !empty($r['contest_alias'])) {
+        if (!is_null($problemsetId) && !is_null($contestAlias)) {
             throw new \OmegaUp\Exceptions\InvalidParameterException(
                 'incompatibleArgs',
                 'problemset_id and contest_alias'
             );
         }
 
-        /** @var null|int */
-        $problemsetId = null;
         /** @var null|\OmegaUp\DAO\VO\Contests|\OmegaUp\DAO\VO\Assignments */
         $problemsetContainer = null;
         /** @var null|\OmegaUp\DAO\VO\Contests */
         $contest = null;
-        if (!empty($r['problemset_id'])) {
-            // Got a problemset id directly.
-            $problemsetId = intval($r['problemset_id']);
+        if (!is_null($problemsetId)) {
             $problemsetContainer = \OmegaUp\DAO\Problemsets::getProblemsetContainer(
                 $problemsetId
             );
-        } elseif (!empty($r['contest_alias'])) {
+        } elseif (!is_null($contestAlias)) {
             // Got a contest alias, need to fetch the problemset id.
             // Validate contest
-            $contestAlias = $r->ensureString(
-                'contest_alias',
-                fn (string $alias) => \OmegaUp\Validators::alias($alias)
-            );
             $contest = \OmegaUp\DAO\Contests::getByAlias($contestAlias);
             if (is_null($contest)) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
@@ -369,6 +366,39 @@ class Run extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * Get the next execution timestamp, no user session required, as the IDE
+     * runs independently.
+     *
+     * @return array{nextExecutionTimestamp: \OmegaUp\Timestamp}
+     */
+    public static function apiExecuteForIDE(\OmegaUp\Request $r): array {
+        return [
+            'nextExecutionTimestamp' => \OmegaUp\DAO\Runs::nextExecutionTimestamp(
+                lastExecutionTime: new \OmegaUp\Timestamp(\OmegaUp\Time::get()),
+            )
+        ];
+    }
+
+    /**
+     * Get the next execution timestamp for a specific problemset:
+     * - Contest
+     * - Virtual contest
+     * - Practice contest
+     * - Course
+     *
+     * @return array{nextExecutionTimestamp: \OmegaUp\Timestamp}
+     */
+    public static function apiExecute(\OmegaUp\Request $r): array {
+        $r->ensureIdentity();
+
+        return [
+            'nextExecutionTimestamp' => \OmegaUp\DAO\Runs::nextExecutionTimestamp(
+                lastExecutionTime: new \OmegaUp\Timestamp(\OmegaUp\Time::get()),
+            )
+        ];
+    }
+
+    /**
      * Create a new run
      *
      * @throws \Exception
@@ -376,18 +406,19 @@ class Run extends \OmegaUp\Controllers\Controller {
      *
      * @return array{guid: string, submit_delay: int, submission_deadline: \OmegaUp\Timestamp, nextSubmissionTimestamp: \OmegaUp\Timestamp}
      *
-     * @omegaup-request-param string $contest_alias
-     * @omegaup-request-param string $language
-     * @omegaup-request-param string $problem_alias
-     * @omegaup-request-param mixed $problemset_id
-     * @omegaup-request-param string $source
+     * @omegaup-request-param null|string $contest_alias Alias of the contest
+     * @omegaup-request-param string $language Programming language used for the solution
+     * @omegaup-request-param string $problem_alias Alias of the problem
+     * @omegaup-request-param int|null $problemset_id ID of the problemset associated with the submission
+     * @omegaup-request-param string $source Source code of the solution
+
      */
     public static function apiCreate(\OmegaUp\Request $r): array {
         // Authenticate user
         $r->ensureIdentity();
 
         // Validate request
-        \OmegaUp\Validators::validateStringNonEmpty($r['source'], 'source');
+        $source = $r->ensureString('source');
         [
             'isPractice' => $isPractice,
             'problem' => $problem,
@@ -448,7 +479,7 @@ class Run extends \OmegaUp\Controllers\Controller {
 
                     default:
                         self::$log->error(
-                            'penalty_type for this contests is not a valid option, asuming `none`.'
+                            'penalty_type for this contests is not a valid option, assuming `none`.'
                         );
                         $start = null;
                 }
@@ -513,9 +544,14 @@ class Run extends \OmegaUp\Controllers\Controller {
             'verdict' => 'JE',
         ]);
 
-        try {
-            \OmegaUp\DAO\DAO::transBegin();
-
+        // Use TransactionHelper to handle potential deadlocks in submission creation
+        \OmegaUp\TransactionHelper::executeWithRetry(function () use (
+            $submission,
+            $r,
+            $problem,
+            $contest,
+            $run
+        ) {
             // _Now_ that we are in a transaction, we can check whether the run
             // is within the submission gap.
             self::validateWithinSubmissionGap(
@@ -531,15 +567,11 @@ class Run extends \OmegaUp\Controllers\Controller {
             \OmegaUp\DAO\Runs::create($run);
             $submission->current_run_id = $run->run_id;
             \OmegaUp\DAO\Submissions::update($submission);
-            \OmegaUp\DAO\DAO::transEnd();
-        } catch (\Exception $e) {
-            \OmegaUp\DAO\DAO::transRollback();
-            throw $e;
-        }
+        });
 
         // Call Grader
         try {
-            \OmegaUp\Grader::getInstance()->grade($run, trim($r['source']));
+            \OmegaUp\Grader::getInstance()->grade($run, trim($source));
         } catch (\Exception $e) {
             // Welp, it failed. We cannot make this a real transaction
             // because the Run row would not be visible from the Grader
@@ -572,8 +604,11 @@ class Run extends \OmegaUp\Controllers\Controller {
             ),
         ]));
 
-        $problem->submissions++;
-        \OmegaUp\DAO\Problems::update($problem);
+        \OmegaUp\DAO\Problems::incrementSubmissions(
+            intval(
+                $problem->problem_id
+            )
+        );
 
         $response = [
             'guid' => strval($submission->guid),
@@ -615,6 +650,17 @@ class Run extends \OmegaUp\Controllers\Controller {
         // Expire rank cache
         \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
 
+        if (!is_null($problemsetId)) {
+            $assignment = \OmegaUp\DAO\Assignments::getAssignmentForProblemset(
+                $problemsetId
+            );
+            if (!is_null($assignment) && !is_null($assignment->course_id)) {
+                \OmegaUp\Cache::invalidateAllKeys(
+                    \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+                );
+            }
+        }
+
         return $response;
     }
 
@@ -654,6 +700,7 @@ class Run extends \OmegaUp\Controllers\Controller {
      * @return Run
      *
      * @omegaup-request-param string $run_alias
+     * @omegaup-request-param null|string $username
      */
     public static function apiStatus(\OmegaUp\Request $r): array {
         // Get the user who is calling this API
@@ -663,10 +710,29 @@ class Run extends \OmegaUp\Controllers\Controller {
             'run_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        [
-            'run' => $run,
-            'submission' => $submission,
-        ] = self::validateDetailsRequest($runAlias);
+        $username = $r->ensureOptionalString(
+            'username',
+            false
+        );
+        $submission = \OmegaUp\DAO\Submissions::getByGuid($runAlias);
+        if (
+            is_null(
+                $submission
+            ) || is_null(
+                $submission->current_run_id
+            ) || is_null(
+                $submission->guid
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
+        }
+
+        $run = \OmegaUp\DAO\Runs::getByGUID(
+            $submission->guid
+        );
+        if (is_null($run)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
+        }
         $problem = \OmegaUp\DAO\Problems::getByPK(
             intval($submission->problem_id)
         );
@@ -700,9 +766,7 @@ class Run extends \OmegaUp\Controllers\Controller {
             $submission->asFilteredArray([
                 'guid', 'language', 'time', 'submit_delay', 'type',
             ]) +
-            $run->asFilteredArray([
-                'status', 'verdict', 'runtime', 'penalty', 'memory', 'score', 'contest_score',
-            ])
+            $run
         );
         /** @var \OmegaUp\Timestamp $filtered['time'] */
         $result = [
@@ -724,13 +788,13 @@ class Run extends \OmegaUp\Controllers\Controller {
             'username' => (
                 ($submission->identity_id == $r->identity->identity_id) ?
                 $r->identity->username
-                : ''
+                : $username ?? ''
             ),
             'classname' => 'user-rank-unranked',
-            'execution' => null,
-            'output' => null,
-            'status_memory' => null,
-            'status_runtime' => null,
+            'execution' => strval($filtered['execution']),
+            'output' => strval($filtered['output']),
+            'status_memory' => strval($filtered['status_memory']),
+            'status_runtime' => strval($filtered['status_runtime']),
         ];
         if (!is_null($filtered['contest_score'])) {
             if (
@@ -789,6 +853,8 @@ class Run extends \OmegaUp\Controllers\Controller {
 
         self::$log->info("Run {$run->run_id} being rejudged");
 
+        $previousVerdict = $run->verdict;
+
         // Reset fields.
         $run->status = 'new';
         try {
@@ -814,18 +880,34 @@ class Run extends \OmegaUp\Controllers\Controller {
 
         self::invalidateCacheOnRejudge($run);
 
-        // Expire ranks
-        \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        if (
+            $previousVerdict === 'AC'
+            && $submission->type === 'normal'
+        ) {
+            \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        }
 
         return ['status' => 'ok'];
     }
 
     /**
-     * Disqualify a submission
+     * Disqualify one or more submissions based on the received parameters:
      *
-     * @return array{status: string}
+     * - When a run_alias is provided, it will only disqualify a single
+     *   submission.
+     * - When run_alias is not provided, both the username and the contest_alias
+     *   are required.
+     * - If a problem_alias is provided, all submissions belonging to the user
+     *   for this problem and contest will be disqualified.
+     * - If a problem_alias is not provided, all submissions belonging to the
+     *   user in this contest will be disqualified.
      *
-     * @omegaup-request-param string $run_alias
+     * @return array{status: string, runs: list<array{guid: null|string, username: null|string}>}
+     *
+     * @omegaup-request-param null|string $run_alias
+     * @omegaup-request-param null|string $problem_alias
+     * @omegaup-request-param null|string $contest_alias
+     * @omegaup-request-param null|string $username
      *
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      */
@@ -833,37 +915,97 @@ class Run extends \OmegaUp\Controllers\Controller {
         // Get the user who is calling this API
         $r->ensureMainUserIdentity();
 
-        $runAlias = $r->ensureString(
+        $runAlias = $r->ensureOptionalString(
             'run_alias',
+            false,
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        [
-            'submission' => $submission,
-        ] = self::validateDetailsRequest($runAlias);
-
-        if (
-            !\OmegaUp\Authorization::canEditSubmission(
-                $r->identity,
-                $submission
+        $problemAlias = $r->ensureOptionalString(
+            'problem_alias',
+            false,
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+        $contestAlias = $r->ensureOptionalString(
+            'contest_alias',
+            false,
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+        $username = $r->ensureOptionalString(
+            'username',
+            false,
+            fn (string $user) => \OmegaUp\Validators::normalUsername(
+                $user
+            ) || \OmegaUp\Validators::identityUsername(
+                $user
+            ) || \OmegaUp\Validators::identityTeamUsername(
+                $user
             )
-        ) {
-            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
-                'userNotAllowed'
+        );
+        $runs = [];
+        $hadACVerdict = false;
+        if (!is_null($runAlias)) {
+            [
+                'submission' => $submission,
+            ] = self::validateDetailsRequest($runAlias);
+
+            if (
+                !\OmegaUp\Authorization::canEditSubmission(
+                    $r->identity,
+                    $submission
+                )
+            ) {
+                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                    'userNotAllowed'
+                );
+            }
+
+            if ($submission->type !== 'normal') {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'runCannotBeDisqualified'
+                );
+            }
+            if ($submission->verdict === 'AC') {
+                $hadACVerdict = true;
+            }
+            \OmegaUp\DAO\Submissions::disqualify($submission);
+            $runs[] = ['guid' => $runAlias, 'username' => $username];
+        } elseif (!is_null($username)) {
+            if (is_null($contestAlias)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterNotFound',
+                    'contest_alias'
+                );
+            }
+            $submissions = \OmegaUp\DAO\Submissions::getAllSubmissionsByUserContest(
+                $username,
+                $contestAlias,
+                $problemAlias
             );
+            foreach ($submissions as $submission) {
+                if (
+                    !\OmegaUp\Authorization::canEditSubmission(
+                        $r->identity,
+                        $submission
+                    )
+                ) {
+                    throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                        'userNotAllowed'
+                    );
+                }
+                if ($submission->verdict === 'AC') {
+                    $hadACVerdict = true;
+                }
+                \OmegaUp\DAO\Submissions::disqualify($submission);
+                $runs[] = ['guid' => $submission->guid, 'username' => $username];
+            }
         }
 
-        if ($submission->type !== 'normal') {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'runCannotBeDisqualified'
-            );
+        if ($hadACVerdict) {
+            \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
         }
-
-        \OmegaUp\DAO\Submissions::disqualify($submission);
-
-        // Expire ranks
-        \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
         return [
-            'status' => 'ok'
+            'status' => 'ok',
+            'runs' => $runs,
         ];
     }
 
@@ -907,8 +1049,9 @@ class Run extends \OmegaUp\Controllers\Controller {
 
         \OmegaUp\DAO\Submissions::requalify($submission);
 
-        // Expire ranks
-        \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        if ($submission->verdict === 'AC') {
+            \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        }
         return [
             'status' => 'ok'
         ];
@@ -952,11 +1095,35 @@ class Run extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * Get all the comments related to a submission feedback
+     *
+     * @return list<SubmissionFeedback>
+     *
+     * @omegaup-request-param string $run_alias
+     */
+    public static function apiGetSubmissionFeedback(\OmegaUp\Request $r) {
+        $r->ensureIdentity();
+
+        [
+            'submission' => $submission,
+        ] = self::validateDetailsRequest(
+            $r->ensureString(
+                'run_alias',
+                fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            )
+        );
+
+        return \OmegaUp\DAO\SubmissionFeedback::getSubmissionFeedback(
+            $submission
+        );
+    }
+
+    /**
      * Gets the details of a run. Includes admin details if admin.
      *
      * @return RunDetails
      *
-     * @omegaup-request-param string $run_alias
+     * @omegaup-request-param string $run_alias Alias (GUID) of the run
      */
     public static function apiDetails(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
@@ -1020,6 +1187,7 @@ class Run extends \OmegaUp\Controllers\Controller {
                 $submission
             ),
         ];
+
         $showRunDetails = !$response['admin'] ? self::shouldShowRunDetails(
             $r->identity->identity_id,
             $problem,
@@ -1208,7 +1376,7 @@ class Run extends \OmegaUp\Controllers\Controller {
      *
      * @return array{compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, contest_score: float, groups?: list<array{cases: list<CaseResult>, contest_score: float, group: string, max_score: float, score: float}>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, source: string}
      *
-     * @omegaup-request-param string $run_alias
+     * @omegaup-request-param string $run_alias Alias (GUID) of the run
      */
     public static function apiSource(\OmegaUp\Request $r): array {
         // Get the user who is calling this API
@@ -1332,12 +1500,84 @@ class Run extends \OmegaUp\Controllers\Controller {
             'run_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
+
+        $skipAuthorization = false;
+        if ($showDiff) {
+            $submission = \OmegaUp\DAO\Submissions::getByGuid($runAlias);
+            if (
+                is_null($submission)
+                || is_null($submission->problem_id)
+            ) {
+                throw new \OmegaUp\Exceptions\NotFoundException(
+                    'runNotFound'
+                );
+            }
+            if (
+                !\OmegaUp\Authorization::canViewSubmission(
+                    $r->identity,
+                    $submission
+                )
+            ) {
+                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                    'userNotAllowed'
+                );
+            }
+            $problem = \OmegaUp\DAO\Problems::getByPK(
+                $submission->problem_id
+            );
+            if (is_null($problem)) {
+                throw new \OmegaUp\Exceptions\NotFoundException(
+                    'problemNotFound'
+                );
+            }
+            if (
+                  $problem->show_diff
+                  === \OmegaUp\ProblemParams::SHOW_DIFFS_NONE
+            ) {
+                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                    'userNotAllowed'
+                );
+            }
+
+            // Block download during an active contest, unless the user is a contest admin.
+            if (!is_null($submission->problemset_id)) {
+                $problemset = \OmegaUp\DAO\Problemsets::getByPK(
+                    $submission->problemset_id
+                );
+                if (
+                    !is_null(
+                        $problemset
+                    ) && !is_null(
+                        $problemset->contest_id
+                    )
+                ) {
+                    $activeContest = \OmegaUp\DAO\Contests::getByPK(
+                        $problemset->contest_id
+                    );
+                    if (
+                        !is_null($activeContest) &&
+                        $activeContest->finish_time->time > \OmegaUp\Time::get() &&
+                        !\OmegaUp\Authorization::isContestAdmin(
+                            $r->identity,
+                            $activeContest
+                        )
+                    ) {
+                        throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                            'userNotAllowed'
+                        );
+                    }
+                }
+            }
+
+            $skipAuthorization = true;
+        }
+
         if (
             !self::downloadSubmission(
                 $runAlias,
                 $r->identity,
                 passthru: true,
-                skipAuthorization: $showDiff
+                skipAuthorization: $skipAuthorization
             )
         ) {
             http_response_code(404);
@@ -1439,7 +1679,7 @@ class Run extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * Given the run resouce path, fetches its contents from S3.
+     * Given the run resource path, fetches its contents from S3.
      *
      * @param  string       $resourcePath The run's resource path.
      * @param  bool         $passthru     Whether to output directly.
@@ -1462,7 +1702,7 @@ class Run extends \OmegaUp\Controllers\Controller {
             return null;
         }
 
-        if (strpos($resourcePath, '/') !== 0) {
+        if (!str_starts_with($resourcePath, '/')) {
             $resourcePath = "/{$resourcePath}";
         }
         $accessKeyId = AWS_CLI_ACCESS_KEY_ID;
@@ -1642,12 +1882,12 @@ class Run extends \OmegaUp\Controllers\Controller {
         // Check filter by problem, is optional
         /** @var null|\OmegaUp\DAO\VO\Problems */
         $problem = null;
-        if (!is_null($r['problem_alias'])) {
-            $problemAlias = $r->ensureString(
-                'problem_alias',
-                fn (string $alias) => \OmegaUp\Validators::alias($alias)
-            );
-
+        $problemAlias = $r->ensureOptionalString(
+            'problem_alias',
+            required: false,
+            validator: fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+        if (!is_null($problemAlias)) {
             $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
             if (is_null($problem)) {
                 throw new \OmegaUp\Exceptions\NotFoundException(
@@ -1657,16 +1897,19 @@ class Run extends \OmegaUp\Controllers\Controller {
         }
 
         // Get user if we have something in username
+        $username = $r->ensureOptionalString(
+            'username',
+            required: false,
+            validator: fn (string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
         /** @var null|\OmegaUp\DAO\VO\Identities */
         $identity = null;
-        if (!is_null($r['username'])) {
-            \OmegaUp\Validators::validateStringNonEmpty(
-                $r['username'],
-                'username'
-            );
+        if (!is_null($username)) {
             try {
                 $identity = \OmegaUp\Controllers\Identity::resolveIdentity(
-                    $r['username']
+                    $username
                 );
             } catch (\OmegaUp\Exceptions\NotFoundException $e) {
                 // If not found, simply ignore it
@@ -1684,13 +1927,13 @@ class Run extends \OmegaUp\Controllers\Controller {
      *
      * @return array{runs: list<Run>, totalRuns: int}
      *
-     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language
-     * @omegaup-request-param int $offset
-     * @omegaup-request-param string $problem_alias
-     * @omegaup-request-param int $rowcount
-     * @omegaup-request-param 'compiling'|'new'|'ready'|'running'|'waiting'|null $status
-     * @omegaup-request-param string $username
-     * @omegaup-request-param 'AC'|'CE'|'JE'|'MLE'|'NO-AC'|'OLE'|'PA'|'RFE'|'RTE'|'TLE'|'VE'|'WA'|null $verdict
+     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'rk'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language Filter runs by programming language
+     * @omegaup-request-param int $offset Number of runs to skip before returning results (used for pagination)
+     * @omegaup-request-param string $problem_alias Alias of the problem
+     * @omegaup-request-param int $rowcount Maximum number of runs to return
+     * @omegaup-request-param 'compiling'|'new'|'ready'|'running'|'waiting'|null $status Filter runs by grading status
+     * @omegaup-request-param string $username Filter runs by the user who submitted them
+     * @omegaup-request-param 'AC'|'CE'|'JE'|'MLE'|'NO-AC'|'OLE'|'PA'|'RFE'|'RTE'|'TLE'|'VE'|'WA'|null $verdict Filter runs by the judge's verdict
      */
     public static function apiList(\OmegaUp\Request $r): array {
         // Authenticate request
@@ -1701,7 +1944,7 @@ class Run extends \OmegaUp\Controllers\Controller {
             'identity' => $identity,
         ] = self::validateList($r);
 
-        $languagesKeys = array_keys(self::SUPPORTED_LANGUAGES);
+        $languagesKeys = array_keys(self::SUPPORTED_LANGUAGES());
         [
             'runs' => $runs,
             'totalRuns' => $totalRuns,

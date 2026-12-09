@@ -7,42 +7,61 @@ namespace OmegaUp\Controllers;
  *
  * @psalm-type PageItem=array{class: string, label: string, page: int, url?: string}
  * @psalm-type AuthorsRank=array{ranking: list<array{author_ranking: int|null, author_score: float, classname: string, country_id: null|string, name: null|string, username: string}>, total: int}
+ * @psalm-type TagDistribution=array{name: string, count: int}
  * @psalm-type AuthorRankTablePayload=array{length: int, page: int, ranking: AuthorsRank, pagerItems: list<PageItem>}
  * @psalm-type Badge=array{assignation_time: \OmegaUp\Timestamp|null, badge_alias: string, first_assignation: \OmegaUp\Timestamp|null, owners_count: int, total_users: int}
+ * @psalm-type ApiToken=array{name: string, timestamp: \OmegaUp\Timestamp, last_used: \OmegaUp\Timestamp, rate_limit: array{reset: \OmegaUp\Timestamp, limit: int, remaining: int}}
  * @psalm-type AssociatedIdentity=array{username: string, default: bool}
- * @psalm-type CommonPayload=array{associatedIdentities: list<AssociatedIdentity>, currentEmail: string, currentName: null|string, currentUsername: string, gravatarURL128: string, gravatarURL51: string, isAdmin: bool, inContest: bool, isLoggedIn: bool, isMainUserIdentity: bool, isReviewer: bool, lockDownImage: string, navbarSection: string, omegaUpLockDown: bool, profileProgress: float, userClassname: string, userCountry: string, userTypes: list<string>}
+ * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
+ * @psalm-type MaintenanceMessage=array{message: string, type: string}
+ * @psalm-type CommonPayload=array{associatedIdentities: list<AssociatedIdentity>, currentEmail: string, currentName: null|string, currentUsername: string, ephemeralGraderEnabled: bool, gravatarURL128: string, gravatarURL51: string, isAdmin: bool, isSupportTeamMember: bool, mentorCanChooseCoder: bool, isUnder13User: bool, userVerificationDeadline: \OmegaUp\Timestamp|null, inContest: bool, isLoggedIn: bool, isMainUserIdentity: bool, isReviewer: bool, lockDownImage: string, navbarSection: string, omegaUpLockDown: bool, profileProgress: float, userClassname: string, userCountry: string, userTypes: list<string>, apiTokens: list<ApiToken>, nextRegisteredContestForUser: ContestListItem|null, preferredLanguage: string, maintenanceMessage: MaintenanceMessage|null}
  * @psalm-type UserRankInfo=array{name: string, problems_solved: int, rank: int, author_ranking: int|null}
- * @psalm-type UserRank=array{rank: list<array{classname: string, country_id: null|string, name: null|string, problems_solved: int, ranking: null|int, score: float, user_id: int, username: string}>, total: int}
+ * @psalm-type UserRank=array{rank: list<array{classname: string, country_id: null|string, name: null|string, problems_solved: int, ranking: null|int, score: float, timestamp: \OmegaUp\Timestamp|null, user_id: int, username: string}>, total: int}
  * @psalm-type Problem=array{title: string, alias: string, submissions: int, accepted: int, difficulty: float, quality_seal: bool}
  * @psalm-type UserProfile=array{birth_date: \OmegaUp\Timestamp|null, classname: string, country: string, country_id: null|string, email: null|string, gender: null|string, graduation_date: \OmegaUp\Timestamp|null, gravatar_92: string, has_competitive_objective: bool|null, has_learning_objective: bool|null, has_scholar_objective: bool|null, has_teaching_objective: bool|null, hide_problem_tags: bool, is_own_profile: bool, is_private: bool, locale: string, name: null|string, preferred_language: null|string, scholar_degree: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: null|string, verified: bool}
  * @psalm-type ListItem=array{key: string, value: string}
- * @psalm-type UserRankTablePayload=array{availableFilters: array{country?: null|string, school?: null|string, state?: null|string}, filter: string, isIndex: false, isLogged: bool, length: int, page: int, ranking: UserRank, pagerItems: list<PageItem>}
+ * @psalm-type FollowUser=array{classname: string, name: null|string, username: string}
+ * @psalm-type UserRankTablePayload=array{availableFilters: array{country?: null|string, school?: null|string, state?: null|string}, filter: string, isIndex: false, isLogged: bool, length: int, page: int, ranking: UserRank, pagerItems: list<PageItem>, lastUpdated: \OmegaUp\Timestamp|null}
+ * @psalm-type UserRankTableLoggedOutPayload=array{isLogged: bool, length: int, page: int, ranking: UserRank, pagerItems: list<PageItem>, lastUpdated: \OmegaUp\Timestamp|null}
+ * @psalm-type UserDependent=array{classname: string, name: null|string, parent_email_verification_deadline: \OmegaUp\Timestamp|null, parent_verified: bool|null, username: string}
+ * @psalm-type UserDependentsPayload=array{dependents:list<UserDependent>}
  * @psalm-type CoderOfTheMonth=array{category: string, classname: string, coder_of_the_month_id: int, country_id: string, description: null|string, problems_solved: int, ranking: int, school_id: int|null, score: float, selected_by: int|null, time: string, user_id: int, username: string}
- * @psalm-type CoderOfTheMonthList=list<array{username: string, country_id: string, gravatar_32: string, date: string, classname: string}>
- * @psalm-type IndexPayload=array{coderOfTheMonthData: array{all: UserProfile|null, female: UserProfile|null}, currentUserInfo: array{username?: string}, userRank: list<CoderOfTheMonth>, schoolOfTheMonthData: array{country_id: null|string, country: null|string, name: string, school_id: int, state: null|string}|null, schoolRank: list<array{name: string, ranking: int, school_id: int, school_of_the_month_id: int, score: float}>}
- * @psalm-type CoderOfTheMonthPayload=array{codersOfCurrentMonth: CoderOfTheMonthList, codersOfPreviousMonth: CoderOfTheMonthList, candidatesToCoderOfTheMonth: list<array{category: string, classname: string, coder_of_the_month_id: int, country_id: string, description: null|string, problems_solved: int, ranking: int, school_id: int|null, score: float, selected_by: int|null, time: string, username: string}>, isMentor: bool, category: string, options?: array{canChooseCoder: bool, coderIsSelected: bool}}
- * @psalm-type UserProfileInfo=array{birth_date?: \OmegaUp\Timestamp|null, classname: string, country: null|string, country_id: null|string, email?: null|string, gender?: null|string, graduation_date: \OmegaUp\Timestamp|null, gravatar_92: null|string, has_competitive_objective?: bool|null, has_learning_objective?: bool|null, has_scholar_objective?: bool|null, has_teaching_objective?: bool|null, hide_problem_tags: bool, is_own_profile: bool, is_private: bool, locale: null|string, name: null|string, preferred_language: null|string, rankinfo: array{author_ranking: int|null, name: null|string, problems_solved: int|null, rank: int|null}, scholar_degree: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: null|string, verified: bool|null, programming_languages: array<string,string>}
+ * @psalm-type CoderOfTheMonthList=list<array{username: string, country_id: string, gravatar_32: string, date: string, classname: string, problems_solved: int|null, score: float|null}>
+ * @psalm-type CarouselItem=array{ carousel_item_id: int, title: string, excerpt: string, image_url: string, link: string, button_title: string, expiration_date: \OmegaUp\Timestamp|null, is_active: bool}
+ * @psalm-type IndexPayload=array{coderOfTheMonthData: array{all: UserProfile|null, female: UserProfile|null}, currentUserInfo: array{username?: string}, userRank: list<CoderOfTheMonth>, schoolOfTheMonthData: array{country_id: null|string, country: null|string, name: string, school_id: int, state: null|string}|null, schoolRank: list<array{name: string, ranking: int, school_id: int, school_of_the_month_id: int, score: float}>, carouselItems: list<CarouselItem>}
+ * @psalm-type CoderOfTheMonthPayload=array{codersOfCurrentMonth: CoderOfTheMonthList, codersOfPreviousMonth: CoderOfTheMonthList, candidatesToCoderOfTheMonth: CoderOfTheMonthList, isMentor: bool, category: string, options?: array{canChooseCoder: bool, coderIsSelected: bool}}
+ * @psalm-type UserProfileInfo=array{birth_date?: \OmegaUp\Timestamp|null, classname: string, country: null|string, country_id: null|string, email?: null|string, gender?: null|string, graduation_date: \OmegaUp\Timestamp|null, gravatar_92: null|string, has_competitive_objective?: bool|null, has_learning_objective?: bool|null, has_scholar_objective?: bool|null, has_teaching_objective?: bool|null, hide_problem_tags: bool, is_own_profile: bool, is_private: bool, locale: null|string, name: null|string, preferred_language: null|string, rankinfo: array{author_ranking: int|null, name: null|string, problems_solved: int|null, rank: int|null}, readme: null|string, scholar_degree: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: null|string, verified: bool|null, programming_languages: array<string,string>}
  * @psalm-type ContestParticipated=array{alias: string, title: string, start_time: \OmegaUp\Timestamp, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp}
  * @psalm-type UserProfileContests=array<string, array{data: ContestParticipated, place: int}>
  * @psalm-type UserProfileStats=array{date: null|string, runs: int, verdict: string}
  * @psalm-type RunMetadata=array{verdict: string, time: float, sys_time: int, wall_time: float, memory: int}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
- * @psalm-type Contest=array{acl_id?: int, admission_mode: string, alias: string, contest_id: int, description: string, feedback?: string, finish_time: \OmegaUp\Timestamp, languages?: null|string, last_updated: \OmegaUp\Timestamp, original_finish_time?: \OmegaUp\Timestamp, score_mode: string,penalty?: int, penalty_calc_policy?: string, penalty_type?: string, points_decay_factor?: float, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard?: int, scoreboard_url: string, scoreboard_url_admin: string, show_scoreboard_after?: int, start_time: \OmegaUp\Timestamp, submissions_gap?: int, title: string, urgent?: int, window_length: int|null}
+ * @psalm-type Contest=array{acl_id?: int, admission_mode: string, alias: string, contest_id: int, description: string, feedback?: string, finish_time: \OmegaUp\Timestamp, languages?: null|string, last_updated: \OmegaUp\Timestamp, original_finish_time?: \OmegaUp\Timestamp, score_mode: string, penalty?: int, penalty_calc_policy?: string, penalty_type?: string, points_decay_factor?: float, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard?: int, scoreboard_url: string, scoreboard_url_admin: string, show_scoreboard_after?: int, start_time: \OmegaUp\Timestamp, submissions_gap?: int, title: string, urgent?: int, window_length: int|null}
  * @psalm-type Course=array{acl_id?: int, admission_mode: string, alias: string, archived: bool, course_id: int, description: string, finish_time?: \OmegaUp\Timestamp|null, group_id?: int, languages?: null|string, level?: null|string, minimum_progress_for_certificate?: int|null, name: string, needs_basic_information: bool, objective?: null|string, requests_user_information: string, school_id?: int|null, show_scoreboard: bool, start_time: \OmegaUp\Timestamp}
- * @psalm-type ExtraProfileDetails=array{contests: UserProfileContests, solvedProblems: list<Problem>, unsolvedProblems: list<Problem>, createdProblems: list<Problem>, createdContests: list<Contest>, createdCourses: list<Course>, stats: list<UserProfileStats>, badges: list<string>, ownedBadges: list<Badge>, hasPassword: bool}
- * @psalm-type CachedExtraProfileDetails=array{contests: UserProfileContests, solvedProblems: list<Problem>, unsolvedProblems: list<Problem>, createdProblems: list<Problem>, createdContests: list<Contest>, createdCourses: list<Course>, stats: list<UserProfileStats>, badges: list<string>}
+ * @psalm-type BookmarkProblem=array{alias: string, attempted: bool, contest_alias?: null|string, contest_title?: null|string, is_private?: bool, practice_url?: null|string, solved: bool, title: string}
+ * @psalm-type ExtraProfileDetails=array{contests: UserProfileContests, solvedProblems: list<Problem>, unsolvedProblems: list<Problem>, createdProblems: list<Problem>, bookmarkedProblems: list<BookmarkProblem>, createdContests: list<Contest>, createdCourses: list<Course>, stats: list<UserProfileStats>, badges: list<string>, ownedBadges: list<Badge>, hasPassword: bool}
+ * @psalm-type CachedExtraProfileDetails=array{contests: UserProfileContests, solvedProblems: list<Problem>, unsolvedProblems: list<Problem>, createdProblems: list<Problem>, bookmarkedProblems: list<BookmarkProblem>, createdContests: list<Contest>, createdCourses: list<Course>, stats: list<UserProfileStats>, badges: list<string>}
  * @psalm-type UserProfileDetailsPayload=array{countries: list<\OmegaUp\DAO\VO\Countries>, identities: list<AssociatedIdentity>, programmingLanguages: array<string, string>, profile: UserProfileInfo, extraProfileDetails: ExtraProfileDetails|null}
  * @psalm-type ScoreboardRankingProblemDetailsGroup=array{cases: list<array{meta: RunMetadata}>}
- * @psalm-type ScoreboardRankingProblem=array{alias: string, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
+ * @psalm-type ScoreboardRankingProblem=array{alias: string, first_solved?: float, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
  * @psalm-type ScoreboardRankingEntry=array{classname: string, country: string, is_invited: bool, name: null|string, place?: int, problems: list<ScoreboardRankingProblem>, total: array{penalty: float, points: float}, username: string}
  * @psalm-type Scoreboard=array{finish_time: \OmegaUp\Timestamp|null, problems: list<array{alias: string, order: int}>, ranking: list<ScoreboardRankingEntry>, start_time: \OmegaUp\Timestamp, time: \OmegaUp\Timestamp, title: string}
- * @psalm-type LoginDetailsPayload=array{facebookUrl?: string, statusError?: string, validateRecaptcha: bool, verifyEmailSuccessfully?: string}
+ * @psalm-type LoginDetailsPayload=array{facebookUrl?: string, githubClientId?: string, githubState?: null|string, hasVisitedSection?: bool, statusError?: string, validateRecaptcha: bool, verifyEmailSuccessfully?: string}
  * @psalm-type Experiment=array{config: bool, hash: string, name: string}
- * @psalm-type UserRole=array{name: string}
+ * @psalm-type UserRole=array{name: string, description: null|string}
  * @psalm-type UserDetailsPayload=array{emails: list<string>, experiments: list<string>, roleNames: list<UserRole>, systemExperiments: list<Experiment>, systemRoles: list<string>, username: string, verified: bool}
+ * @psalm-type MaintenanceModeStatus=array{enabled: bool, message_es: null|string, message_en: null|string, message_pt: null|string, type: string}
+ * @psalm-type MessageLanguages=array{es: string, en: string, pt: string}
+ * @psalm-type PredefinedTemplate=array{id: string, title: MessageLanguages, message: MessageLanguages, type: string}
+ * @psalm-type SupportDetailsPayload=array{roleNamesWithDescription: list<UserRole>, maintenanceMode: MaintenanceModeStatus, maintenancePredefinedTemplates: list<PredefinedTemplate>}
  * @psalm-type PrivacyPolicyDetailsPayload=array{policy_markdown: string, has_accepted: bool, git_object_id: string, statement_type: string}
  * @psalm-type EmailEditDetailsPayload=array{email: null|string, profile?: UserProfileInfo}
  * @psalm-type UserRolesPayload=array{username: string, userSystemRoles: array<int, array{name: string, value: bool}>, userSystemGroups: array<int, array{name: string, value: bool}>}
+ * @psalm-type VerificationParentalTokenDetailsPayload=array{hasParentalVerificationToken: bool, message: string}
+ * @psalm-type UserDocument=array{name: string, url: string}
+ * @psalm-type UserDocsPayload=array{docs: array<string, list<UserDocument>>}
+ * @psalm-type UserCompareData=array{profile: UserProfileInfo, solvedProblemsCount: int|null, contestsCount: int|null}
+ * @psalm-type UserComparePayload=array{user1: UserCompareData|null, user2: UserCompareData|null, username1: string|null, username2: string|null}
  */
 class User extends \OmegaUp\Controllers\Controller {
     /** @var bool */
@@ -55,12 +74,23 @@ class User extends \OmegaUp\Controllers\Controller {
     public static $urlHelper;
 
     const ALLOWED_SCHOLAR_DEGREES = [
-        'none', 'early_childhood', 'pre_primary', 'primary', 'lower_secondary',
-        'upper_secondary', 'post_secondary', 'tertiary', 'bachelors', 'master',
+        'none',
+        'early_childhood',
+        'pre_primary',
+        'primary',
+        'lower_secondary',
+        'upper_secondary',
+        'post_secondary',
+        'tertiary',
+        'bachelors',
+        'master',
         'doctorate',
     ];
     const ALLOWED_GENDER_OPTIONS = [
-        'female','male','other','decline',
+        'female',
+        'male',
+        'other',
+        'decline',
     ];
 
     const SENDY_SUCCESS = '1';
@@ -72,8 +102,14 @@ class User extends \OmegaUp\Controllers\Controller {
     const LANGUAGE_PSEUDO = 4;
 
     const ALLOWED_CODER_OF_THE_MONTH_CATEGORIES = [
-        'all', 'female',
+        'all',
+        'female',
     ];
+
+    const README_REPORT_THRESHOLD = 10;
+
+    const FOLLOW_LIST_PAGE_SIZE_DEFAULT = 20;
+    const MAX_FOLLOW_LIST_PAGE_SIZE = 100;
 
     // User types
     const USER_TYPE_STUDENT = 'student';
@@ -151,6 +187,14 @@ class User extends \OmegaUp\Controllers\Controller {
                     'mailInUse'
                 );
             }
+            // Check if the email is already registered in the database and if,
+            // for any reason, it is not linked to any user or identity to avoid
+            // duplicate records.
+            if (\OmegaUp\DAO\Emails::existsByEmail($createUserParams->email)) {
+                throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                    'mailFromUserLikelyRemoved'
+                );
+            }
         }
 
         if (!is_null($identity)) {
@@ -181,7 +225,7 @@ class User extends \OmegaUp\Controllers\Controller {
             )
             && !is_null($createUserParams->parentEmail)
         ) {
-            // Fill all the columns refering to user's parent
+            // Fill all the columns referring to user's parent
             $userData['parental_verification_token'] = \OmegaUp\SecurityTools::randomHexString(
                 25
             );
@@ -191,6 +235,18 @@ class User extends \OmegaUp\Controllers\Controller {
                 '+7 days',
                 \OmegaUp\Time::get()
             );
+            $parentEmail = \OmegaUp\DAO\Emails::getByEmail(
+                $createUserParams->parentEmail
+            );
+
+            // When the parent email is registered in the database, we can link
+            // the email owner with their dependent. In the other case, we will
+            // simply send an email to the parent with the verification token
+            // and wait until the parent registers in omegaUp. Then, they can
+            // verify the dependent account.
+            if (!is_null($parentEmail) && $parentEmail->email_id !== 0) {
+                $userData['parent_email_id'] = $parentEmail->email_id;
+            }
 
             $subject = \OmegaUp\Translations::getInstance()->get(
                 'parentEmailSubject'
@@ -199,6 +255,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 \OmegaUp\Translations::getInstance()->get('parentEmailBody'),
                 [
                     'parental_verification_token' => $userData['parental_verification_token'],
+                    'omegaup_url' => OMEGAUP_URL,
                 ]
             );
 
@@ -242,12 +299,12 @@ class User extends \OmegaUp\Controllers\Controller {
             // use key 'http' even if you send the request to https://...
             $options = [
                 'http' => [
-                    'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
-                    'method'  => 'POST',
+                    'header' => "Content-type: application/x-www-form-urlencoded\r\n",
+                    'method' => 'POST',
                     'content' => http_build_query($data),
                 ],
             ];
-            $context  = stream_context_create($options);
+            $context = stream_context_create($options);
             $result = file_get_contents($url, false, $context);
 
             if ($result === false) {
@@ -360,16 +417,17 @@ class User extends \OmegaUp\Controllers\Controller {
                 'email' => $email->email,
                 'list' => OMEGAUP_EMAIL_SENDY_LIST,
                 'boolean' => 'true' /* get a plaintext response, API: https://sendy.co/api */
-                ]
+            ]
         );
         $opts = [
             'http' => [
-                'method'  => 'POST',
-                'header'  => 'Content-type: application/x-www-form-urlencoded',
-                'content' => $postdata]
+                'method' => 'POST',
+                'header' => 'Content-type: application/x-www-form-urlencoded',
+                'content' => $postdata
+            ]
         ];
 
-        $context  = stream_context_create($opts);
+        $context = stream_context_create($opts);
         $result = self::$urlHelper->fetchUrl(
             OMEGAUP_EMAIL_SENDY_SUBSCRIBE_URL,
             $context
@@ -407,7 +465,7 @@ class User extends \OmegaUp\Controllers\Controller {
 
         if (!self::$sendEmailOnVerify) {
             self::$log->info(
-                'Not sending email beacause sendEmailOnVerify = FALSE'
+                'Not sending email because sendEmailOnVerify = FALSE'
             );
             return;
         }
@@ -499,7 +557,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $password = $r->ensureOptionalString(
             'password',
             required: false,
-            validator: fn (string $password) => \OmegaUp\Validators::stringNonEmpty(
+            validator: fn(string $password) => \OmegaUp\Validators::stringNonEmpty(
                 $password
             )
         );
@@ -599,13 +657,10 @@ class User extends \OmegaUp\Controllers\Controller {
                 'payload' => [
                     'validateRecaptcha' => boolval(OMEGAUP_VALIDATE_CAPTCHA),
                     'verifyEmailSuccessfully' => \OmegaUp\Translations::getInstance()->get(
-                        'verificationEmailSuccesfully'
+                        'verificationEmailSuccessfully'
                     ),
                 ],
                 'title' => new \OmegaUp\TranslationString('omegaupTitleLogin'),
-                'scripts' => [
-                    'https://apis.google.com/js/platform.js?onload=init',
-                ],
             ],
             'entrypoint' => 'login_signin',
         ];
@@ -643,7 +698,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $usernameOrEmail = $r->ensureOptionalString(
             'usernameOrEmail',
             required: false,
-            validator: fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            validator: fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -831,7 +886,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 'permission_key'
             );
 
-            // Pwd changes are by default unless explictly disabled
+            // Pwd changes are by default unless explicitly disabled
             $resetRequest = new \OmegaUp\Request();
             $resetRequest['auth_token'] = $r['auth_token'];
             $resetRequest['username'] = $username;
@@ -872,7 +927,7 @@ class User extends \OmegaUp\Controllers\Controller {
         );
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $response = [];
@@ -1100,7 +1155,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'ORIG1516-CEL' => 38,
                 'ORIG1516-DHI' => 15,
                 'ORIG1516-GTO' => 14,
@@ -1120,7 +1175,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIZAC-2018' => 20
             ];
         } elseif ($r['contest_type'] == 'Pr8oUAIE') {
@@ -1131,7 +1186,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'Pr8oUAIE' => 20
             ];
         } elseif ($r['contest_type'] == 'OMICHH') {
@@ -1141,7 +1196,7 @@ class User extends \OmegaUp\Controllers\Controller {
             ) {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
-            $keys =  [
+            $keys = [
                 'OMICHH_2020' => 50
             ];
         } elseif ($r['contest_type'] == 'OMIZAC') {
@@ -1152,7 +1207,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIZAC-Prim' => 60,
                 'OMIZAC-Sec' => 60,
                 'OMIZAC-Prepa' => 60
@@ -1165,7 +1220,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'MS-UAIE' => 60,
                 'Prim-UAIE' => 40,
                 'Sec-UAIE' => 40,
@@ -1181,7 +1236,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIAGS-2018' => 30
             ];
         } elseif ($r['contest_type'] == 'OMIAGS-2017') {
@@ -1192,7 +1247,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIAGS-2017' => 30
             ];
         } elseif ($r['contest_type'] == 'OMIP-AGS') {
@@ -1203,7 +1258,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIP-AGS' => 30
             ];
         } elseif ($r['contest_type'] == 'OMIS-AGS') {
@@ -1214,7 +1269,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIS-AGS' => 30
             ];
         } elseif ($r['contest_type'] == 'OSI') {
@@ -1225,7 +1280,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OSI16' => 120
             ];
         } elseif ($r['contest_type'] == 'UNAMFC') {
@@ -1236,7 +1291,7 @@ class User extends \OmegaUp\Controllers\Controller {
             ) {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
-            $keys =  [
+            $keys = [
                 'UNAMFC16' => 65
             ];
         } elseif ($r['contest_type'] == 'OVI') {
@@ -1246,7 +1301,7 @@ class User extends \OmegaUp\Controllers\Controller {
             ) {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
-            $keys =  [
+            $keys = [
                 'OVI19' => 200
             ];
         } elseif ($r['contest_type'] == 'UDCCUP') {
@@ -1256,7 +1311,7 @@ class User extends \OmegaUp\Controllers\Controller {
             ) {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
-            $keys =  [
+            $keys = [
                 'UDCCUP-2017' => 40
             ];
         } elseif ($r['contest_type'] == 'CCUPITSUR') {
@@ -1278,7 +1333,7 @@ class User extends \OmegaUp\Controllers\Controller {
             ) {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
-            $keys =  [
+            $keys = [
                 'OIC-16' => 225
             ];
         } elseif ($r['contest_type'] == 'OMIQROO') {
@@ -1341,7 +1396,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMI_CHH-2020' => 50
             ];
         } elseif ($r['contest_type'] == 'OMIP_CHH-2020') {
@@ -1352,7 +1407,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIP_CHH-2020' => 50
             ];
         } elseif ($r['contest_type'] == 'OMIS_CHH-2020') {
@@ -1363,7 +1418,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\ForbiddenAccessException();
             }
 
-            $keys =  [
+            $keys = [
                 'OMIS_CHH-2020' => 70
             ];
         } elseif ($r['contest_type'] == 'CONTESTCAC') {
@@ -1465,9 +1520,9 @@ class User extends \OmegaUp\Controllers\Controller {
         $response['school'] = $userDb['school'];
         $response['school_id'] = $userDb['school_id'];
         $response['locale'] =
-        \OmegaUp\Controllers\Identity::convertToSupportedLanguage(
-            $userDb['locale']
-        );
+            \OmegaUp\Controllers\Identity::convertToSupportedLanguage(
+                $userDb['locale']
+            );
 
         $response['gravatar_92'] = 'https://secure.gravatar.com/avatar/' . md5(
             strval($response['email'])
@@ -1577,7 +1632,7 @@ class User extends \OmegaUp\Controllers\Controller {
             'country' => null,
             'country_id' => $userData['country_id'],
             'classname' => $userData['classname'],
-            'programming_languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES,
+            'programming_languages' => \OmegaUp\Controllers\User::getSupportedProgrammingLanguages(),
             'email' => null,
             'gender' => null,
             'graduation_date' => null,
@@ -1597,6 +1652,7 @@ class User extends \OmegaUp\Controllers\Controller {
             'state_id' => null,
             'verified' => null,
             'is_own_profile' => false,
+            'readme' => null,
         ];
     }
 
@@ -1630,13 +1686,34 @@ class User extends \OmegaUp\Controllers\Controller {
             $omitRank,
             $category
         );
+
+        $readmeContent = null;
+        if (
+            !is_null($identity->user_id) &&
+            \OmegaUp\Experiments::getInstance()->isEnabled(
+                \OmegaUp\Experiments::USER_README
+            )
+        ) {
+            $readme = \OmegaUp\DAO\UserReadmes::getByUserId(
+                $identity->user_id
+            );
+            if (
+                !is_null($readme) &&
+                $readme->is_visible &&
+                !$readme->is_disabled
+            ) {
+                $readmeContent = $readme->content;
+            }
+        }
+
         return array_merge(
             $response,
             [
                 'classname' => \OmegaUp\DAO\Users::getRankingClassName(
                     $identity->user_id
                 ),
-                'programming_languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES
+                'programming_languages' => \OmegaUp\Controllers\User::getSupportedProgrammingLanguages(),
+                'readme' => $readmeContent,
             ]
         );
     }
@@ -1659,7 +1736,7 @@ class User extends \OmegaUp\Controllers\Controller {
         }
         $email = $r->ensureString(
             'email',
-            fn (string $email) => \OmegaUp\Validators::email($email)
+            fn(string $email) => \OmegaUp\Validators::email($email)
         );
         $response = \OmegaUp\DAO\Users::getStatusVerified($email);
 
@@ -1675,36 +1752,57 @@ class User extends \OmegaUp\Controllers\Controller {
             'username' => $response['username']
         ];
     }
+
     /**
      * Gets extra information of the identity:
      * - last password change request
      * - verify status
      * - birth date to verify the user identity
+     * - roles assigned to user
      *
-     * @omegaup-request-param string $email
+     * @omegaup-request-param string $usernameOrEmail
      *
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      *
-     * @return array{birth_date: \OmegaUp\Timestamp|null, last_login: \OmegaUp\Timestamp|null, username: string, verified: bool, within_last_day: bool}
+     * @return array{birth_date: \OmegaUp\Timestamp|null, email: null|string, last_login: \OmegaUp\Timestamp|null, username: string, verified: bool, within_last_day: bool, roles: list<string>}
      */
     public static function apiExtraInformation(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
-        $email = $r->ensureString(
-            'email',
-            fn (string $email) => \OmegaUp\Validators::email($email)
+        $usernameOrEmail = $r->ensureString(
+            'usernameOrEmail',
+            fn(string $usernameOrEmail) => \OmegaUp\Validators::usernameOrEmail(
+                $usernameOrEmail
+            )
         );
 
         if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
 
-        $response = \OmegaUp\DAO\Identities::getExtraInformation($email);
+        $response = \OmegaUp\DAO\Identities::getExtraInformation(
+            $usernameOrEmail
+        );
         if (is_null($response)) {
             throw new \OmegaUp\Exceptions\InvalidParameterException(
                 'invalidUser'
             );
         }
+
+        $user = self::resolveUser($usernameOrEmail);
+        if (is_null($user->user_id)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'invalidUser'
+            );
+        }
+        $response = array_merge(
+            $response,
+            [
+                'roles' => \OmegaUp\DAO\UserRoles::getSystemRoles(
+                    $user->user_id
+                ),
+            ]
+        );
         return $response;
     }
 
@@ -2038,7 +2136,7 @@ class User extends \OmegaUp\Controllers\Controller {
     /**
      * @return list<Problem>
      */
-    private static function getSolvedProblems(int $identityId): array {
+    public static function getSolvedProblems(int $identityId): array {
         $problems = \OmegaUp\DAO\Problems::getProblemsSolved($identityId);
 
         /** @var list<Problem> */
@@ -2077,7 +2175,7 @@ class User extends \OmegaUp\Controllers\Controller {
     /**
      * @return list<Problem>
      */
-    private static function getUnsolvedProblems(int $identityId): array {
+    public static function getUnsolvedProblems(int $identityId): array {
         $problems = \OmegaUp\DAO\Problems::getProblemsUnsolvedByIdentity(
             $identityId
         );
@@ -2151,14 +2249,14 @@ class User extends \OmegaUp\Controllers\Controller {
         $term = $r->ensureOptionalString(
             'term',
             required: false,
-            validator: fn (string $term) => \OmegaUp\Validators::stringNonEmpty(
+            validator: fn(string $term) => \OmegaUp\Validators::stringNonEmpty(
                 $term
             )
         );
         $query = $r->ensureOptionalString(
             'query',
             required: false,
-            validator: fn (string $query) => \OmegaUp\Validators::stringNonEmpty(
+            validator: fn(string $query) => \OmegaUp\Validators::stringNonEmpty(
                 $query
             )
         );
@@ -2182,11 +2280,12 @@ class User extends \OmegaUp\Controllers\Controller {
     /**
      * Get stats
      *
-     * @omegaup-request-param null|string $username
-     *
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
      *
-     * @return array{runs: list<UserProfileStats>}
+     * @return array{runs: list<array{date: null|string, runs: int, verdict: string}>, heatmap: list<array{date: string, count: int}>}
+     *
+     * @omegaup-request-param null|string $username
+     * @omegaup-request-param null|string $year
      */
     public static function apiStats(\OmegaUp\Request $r): array {
         self::authenticateOrAllowUnauthenticatedRequest($r);
@@ -2207,10 +2306,141 @@ class User extends \OmegaUp\Controllers\Controller {
             );
         }
 
+        $runs = \OmegaUp\DAO\Runs::countRunsOfIdentityPerDatePerVerdict(
+            $identity->identity_id
+        );
+
+        $currentTimeStamp = \OmegaUp\Time::get();
+        $today = new \DateTime(date('Y-m-d', $currentTimeStamp));
+        $year = $r->ensureOptionalInt('year');
+
+        $heatmapResult = self::generateHeatmapData($runs, $today, $year);
+
         return [
-            'runs' => \OmegaUp\DAO\Runs::countRunsOfIdentityPerDatePerVerdict(
-                $identity->identity_id
-            ),
+            'runs' => $runs,
+            'heatmap' => $heatmapResult,
+        ];
+    }
+
+    /**
+     * Generates heatmap data for user activity visualization.
+     *
+     * @param list<array{date: null|string, runs: int, verdict: string}> $runs The runs data from the database
+     * @param \DateTime $today The current date
+     * @param int|null $year Optional year to filter data
+     *
+     * @return list<array{date: string, count: int}> An array of date-count pairs representing user activity
+     */
+    private static function generateHeatmapData(
+        array $runs,
+        \DateTime $today,
+        ?int $year
+    ): array {
+        // Set date range based on year parameter if provided
+        if (!is_null($year)) {
+            $startDate = new \DateTime("{$year}-01-01");
+            $endDate = new \DateTime("{$year}-12-31");
+
+            // If the year is the current year, use today as the end date
+            if ($year === intval($today->format('Y'))) {
+                $endDate = $today;
+            }
+        } else {
+            // Otherwise use the default last 365 days
+            $startDate = (clone $today)->sub(new \DateInterval('P1Y'));
+            $endDate = $today;
+        }
+
+        // Initialize all dates with zero count
+        $heatmapData = [];
+        $currentDate = clone $startDate;
+        while ($currentDate <= $endDate) {
+            $dateStr = $currentDate->format('Y-m-d');
+            $heatmapData[$dateStr] = 0;
+            $currentDate->add(new \DateInterval('P1D'));
+        }
+
+        // Fill in actual run counts for submissions
+        foreach ($runs as $run) {
+            if (!is_null($run['date'])) {
+                $runDate = new \DateTime($run['date']);
+                if ($runDate >= $startDate && $runDate <= $endDate) {
+                    $heatmapData[$run['date']] += $run['runs'];
+                }
+            }
+        }
+
+        // Format for frontend
+        /** @var list<array{date: string, count: int}> $heatmapResult */
+        $heatmapResult = [];
+        foreach ($heatmapData as $date => $count) {
+            $heatmapResult[] = [
+                'date' => strval($date),
+                'count' => intval($count)
+            ];
+        }
+
+        return $heatmapResult;
+    }
+
+    /**
+     * Get profile statistics including solved problems by difficulty and tags distribution.
+     *
+     * `tags` is the capped distribution: at most 10 entries, with every
+     * remaining tag aggregated into a single 'Others' entry. `tagsFull` is
+     * the complete distribution with no cap and no aggregation, so `tags` is
+     * not simply a subset of `tagsFull`: the tail entries are merged into
+     * the 'Others' entry instead of appearing on their own.
+     *
+     * @throws \OmegaUp\Exceptions\ForbiddenAccessException
+     *
+     * @return array{solved: int, attempting: int, difficulty: array{easy: int, medium: int, hard: int, unlabelled: int}, tags: list<TagDistribution>, tagsFull: list<TagDistribution>}
+     *
+     * @omegaup-request-param null|string $username
+     */
+    public static function apiProfileStatistics(\OmegaUp\Request $r): array {
+        self::authenticateOrAllowUnauthenticatedRequest($r);
+        $identity = self::resolveTargetIdentity($r);
+        if (is_null($identity) || is_null($identity->identity_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('userNotExist');
+        }
+        $user = null;
+        if (!is_null($identity->user_id)) {
+            $user = \OmegaUp\DAO\Users::getByPK($identity->user_id);
+        }
+
+        if (
+            self::shouldUserInformationBeHidden($r->identity, $identity, $user)
+        ) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'userProfileIsPrivate'
+            );
+        }
+
+        $difficultyStats = \OmegaUp\DAO\Problems::getSolvedCountByDifficulty(
+            $identity->identity_id
+        );
+        $attemptingCount = \OmegaUp\DAO\Problems::getAttemptingCount(
+            $identity->identity_id
+        );
+        $tagsFullDistribution = \OmegaUp\DAO\ProblemsTags::getTagsDistributionForSolvedProblems(
+            $identity->identity_id
+        );
+        $tagsDistribution = \OmegaUp\DAO\ProblemsTags::capTagsDistribution(
+            $tagsFullDistribution
+        );
+
+        return [
+            'solved' => $difficultyStats['total'],
+            'attempting' => $attemptingCount,
+            'difficulty' => [
+                'easy' => $difficultyStats['easy'],
+                'medium' => $difficultyStats['medium'],
+                'hard' => $difficultyStats['hard'],
+                'unlabelled' => $difficultyStats['unlabelled'],
+            ],
+            'tags' => $tagsDistribution,
+            'tagsFull' => $tagsFullDistribution,
         ];
     }
 
@@ -2235,8 +2465,8 @@ class User extends \OmegaUp\Controllers\Controller {
                 && !\OmegaUp\Authorization::isSystemAdmin($loggedIdentity)
             )
         )
-        && !is_null($user)
-        && boolval($user->is_private);
+            && !is_null($user)
+            && boolval($user->is_private);
     }
 
     /**
@@ -2251,7 +2481,12 @@ class User extends \OmegaUp\Controllers\Controller {
      */
     public static function apiUpdateBasicInfo(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
-        \OmegaUp\Validators::validateStringNonEmpty(
+        if (self::isNonUserIdentity($r->identity)) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'userNotAllowed'
+            );
+        }
+        \OmegaUp\Validators::validateValidUsername(
             $r['username'],
             'username'
         );
@@ -2260,17 +2495,13 @@ class User extends \OmegaUp\Controllers\Controller {
             'password'
         );
 
-        if (self::isNonUserIdentity($r->identity)) {
-            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
-                'userNotAllowed'
-            );
-        }
-
         //Buscar que el nuevo username no este ocupado si es que selecciono uno nuevo
         if ($r['username'] !== $r->identity->username) {
-            $testu = \OmegaUp\DAO\Users::FindByUsername($r['username']);
+            $identity = \OmegaUp\DAO\Identities::findByUsername(
+                $r['username']
+            );
 
-            if (!is_null($testu)) {
+            if (!is_null($identity)) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'parameterUsernameInUse',
                     'username'
@@ -2307,7 +2538,6 @@ class User extends \OmegaUp\Controllers\Controller {
      *
      * @return array{status: string}
      *
-     * @omegaup-request-param mixed $auth_token
      * @omegaup-request-param string $birth_date
      * @omegaup-request-param string $country_id
      * @omegaup-request-param 'decline'|'female'|'male'|'other'|null $gender
@@ -2324,18 +2554,21 @@ class User extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param int|null $school_id
      * @omegaup-request-param null|string $school_name
      * @omegaup-request-param string $state_id
-     * @omegaup-request-param mixed $username
+     * @omegaup-request-param null|string $username
      */
     public static function apiUpdate(\OmegaUp\Request $r): array {
         $r->ensureMainUserIdentity();
 
-        if (isset($r['username'])) {
-            \OmegaUp\Validators::validateValidUsername(
-                $r['username'],
-                'username'
-            );
-            $user = \OmegaUp\DAO\Users::FindByUsername($r['username']);
-            if ($r['username'] !== $r->identity->username && !is_null($user)) {
+        $username = $r->ensureOptionalString(
+            key: 'username',
+            required: false,
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+        if (!is_null($username)) {
+            $identity = \OmegaUp\DAO\Identities::findByUsername($username);
+            if ($username !== $r->identity->username && !is_null($identity)) {
                 throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
                     'usernameInUse'
                 );
@@ -2404,7 +2637,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $newSchoolId = $currentSchoolId;
 
         $schoolId = $r->ensureOptionalInt('school_id');
-        if (!is_null($schoolId)) {
+        if (!is_null($schoolId) && $schoolId !== 0) {
             $school = \OmegaUp\DAO\Schools::getByPK($schoolId);
             if (is_null($school)) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
@@ -2421,17 +2654,10 @@ class User extends \OmegaUp\Controllers\Controller {
 
         $schoolName = $r->ensureOptionalString('school_name');
         if (is_null($newSchoolId) && !is_null($schoolName)) {
-            $response = \OmegaUp\Controllers\School::apiCreate(
-                new \OmegaUp\Request([
-                    'name' => $schoolName,
-                    'country_id' => !is_null(
-                        $state
-                    ) ? $state->country_id : null,
-                    'state_id' => !is_null($state) ? $state->state_id : null,
-                    'auth_token' => $r['auth_token'],
-                ])
+            $newSchoolId = \OmegaUp\Controllers\School::createSchool(
+                name: $schoolName,
+                state: $state
             );
-            $newSchoolId = $response['school_id'];
         }
 
         \OmegaUp\Validators::validateOptionalStringNonEmpty(
@@ -2475,7 +2701,6 @@ class User extends \OmegaUp\Controllers\Controller {
             }
             $r['birth_date'] = $birthDate;
         }
-
         if (!is_null($r['locale'])) {
             // find language in Language
             \OmegaUp\Validators::validateStringNonEmpty(
@@ -2509,7 +2734,7 @@ class User extends \OmegaUp\Controllers\Controller {
             'username',
             'scholar_degree',
             'birth_date' => [
-                'transform' => fn (int $value): string => strval(
+                'transform' => fn(int $value): string => strval(
                     gmdate('Y-m-d', $value)
                 ),
             ],
@@ -2553,7 +2778,7 @@ class User extends \OmegaUp\Controllers\Controller {
                 $r->identity->current_identity_school_id = $newIdentitySchool->identity_school_id;
             } elseif (
                 (!is_null($newSchoolId)
-                || !is_null($currentSchoolId))
+                    || !is_null($currentSchoolId))
                 && ($currentGraduationDate !== $newGraduationDate)
             ) {
                 $graduationDate = !is_null(
@@ -2605,7 +2830,7 @@ class User extends \OmegaUp\Controllers\Controller {
 
     /**
      * Get full rank by problems solved logic. It has its own func so it can be
-     * accesed internally without authentication.
+     * accessed internally without authentication.
      *
      * @return UserRankInfo
      */
@@ -2650,7 +2875,7 @@ class User extends \OmegaUp\Controllers\Controller {
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::CODERS_OF_THE_MONTH,
             "{$date}-{$rowCount}",
-            fn () => \OmegaUp\DAO\CoderOfTheMonth::getCandidatesToCoderOfTheMonth(
+            fn() => \OmegaUp\DAO\CoderOfTheMonth::getCandidatesToCoderOfTheMonth(
                 $date,
                 'all',
                 $rowCount
@@ -2661,7 +2886,7 @@ class User extends \OmegaUp\Controllers\Controller {
 
     /**
      * Get rank by problems solved logic. It has its own func so it can be
-     * accesed internally without authentication.
+     * accessed internally without authentication.
      *
      * @return UserRank
      */
@@ -2717,12 +2942,46 @@ class User extends \OmegaUp\Controllers\Controller {
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::AUTHORS_RANK,
             "{$offset}-{$rowCount}",
-            fn () => \OmegaUp\DAO\UserRank::getAuthorsRank(
+            fn() => \OmegaUp\DAO\UserRank::getAuthorsRank(
                 $offset,
                 $rowCount
             ),
             APC_USER_CACHE_USER_RANK_TIMEOUT
         );
+    }
+
+    /**
+     * Get rank by problems solved logic. It has its own func so it can be
+     * accessed internally without authentication.
+     *
+     * @return array{pager: list<PageItem>, ranking: UserRank}
+     */
+    public static function getRankByProblemsSolvedWithPager(
+        ?\OmegaUp\DAO\VO\Identities $loggedIdentity,
+        string $filteredBy,
+        int $offset,
+        int $rowCount,
+        array $params
+    ) {
+        $ranking = self::getRankByProblemsSolved(
+            $loggedIdentity,
+            filteredBy: $filteredBy,
+            offset: $offset,
+            rowCount: $rowCount
+        );
+        $pager = \OmegaUp\Pager::paginateWithUrl(
+            $ranking['total'],
+            $rowCount,
+            $offset,
+            '/rank/',
+            adjacent: 5,
+            params: $params,
+        );
+
+        return [
+            'pager' => $pager,
+            'ranking' => $ranking,
+        ];
     }
 
     /**
@@ -2737,7 +2996,7 @@ class User extends \OmegaUp\Controllers\Controller {
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::AUTHORS_RANK_WITH_QUALITY_PROBLEMS,
             "{$offset}-{$rowCount}",
-            fn () => \OmegaUp\DAO\UserRank::getAuthorsRankWithQualityProblems(
+            fn() => \OmegaUp\DAO\UserRank::getAuthorsRankWithQualityProblems(
                 $offset,
                 $rowCount
             ),
@@ -2786,10 +3045,18 @@ class User extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * Expires the known ranks
-     *
      * @TODO: This should be called only in the grader->frontend callback and only IFF
      * verdict = AC (and not test run)
+     *
+     * Expires rank caches and scoreboard caches.
+     *
+     * Rank caches (PROBLEMS_SOLVED_RANK, USER_COMPARE_DATA) only
+     * change when a submission receives an AC verdict, so callers
+     * must guard invocations accordingly.  Scoreboard caches are
+     * invalidated separately in Run::apiCreate() on every new
+     * submission (verdict is unknown at that point).  This function
+     * is now called conditionally in apiRejudge, apiDisqualify and
+     * apiRequalify (AC verdict + normal submission type).
      *
      * @return void
      */
@@ -2800,6 +3067,21 @@ class User extends \OmegaUp\Controllers\Controller {
         );
         \OmegaUp\Cache::invalidateAllKeys(
             \OmegaUp\Cache::ADMIN_SCOREBOARD_PREFIX
+        );
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::USER_COMPARE_DATA
+        );
+    }
+
+    /**
+     * Invalidate user compare data cache for a specific user.
+     * This should be called when a user's compare data changes,
+     * such as when they join a contest.
+     */
+    public static function invalidateUserCompareDataCache(string $username): void {
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::USER_COMPARE_DATA,
+            $username
         );
     }
 
@@ -2820,7 +3102,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $originalEmail = $r->ensureOptionalString(
             'originalEmail',
             required: false,
-            validator: fn (string $originalEmail) => \OmegaUp\Validators::email(
+            validator: fn(string $originalEmail) => \OmegaUp\Validators::email(
                 $originalEmail
             )
         );
@@ -2851,19 +3133,20 @@ class User extends \OmegaUp\Controllers\Controller {
 
         $emailParam = $r->ensureString(
             'email',
-            fn (string $email) => \OmegaUp\Validators::email($email)
+            fn(string $email) => \OmegaUp\Validators::email($email)
         );
 
         try {
             \OmegaUp\DAO\DAO::transBegin();
 
             // Update email
+            $email = null;
             if (!is_null($user->main_email_id)) {
                 $email = \OmegaUp\DAO\Emails::getByPK($user->main_email_id);
-                if (!is_null($email)) {
-                    $email->email = $emailParam;
-                    \OmegaUp\DAO\Emails::update($email);
-                }
+            }
+            if (!is_null($email)) {
+                $email->email = $emailParam;
+                \OmegaUp\DAO\Emails::update($email);
             } else {
                 $email = new \OmegaUp\DAO\VO\Emails([
                     'user_id' => $user->user_id,
@@ -2871,28 +3154,14 @@ class User extends \OmegaUp\Controllers\Controller {
                 ]);
                 \OmegaUp\DAO\Emails::create($email);
                 $user->main_email_id = $email->email_id;
-                \OmegaUp\DAO\Users::update($user);
             }
 
-            // Add verification_id if not there
-            if (!$user->verified) {
-                self::$log->info('User not verified.');
-
-                if (is_null($user->verification_id)) {
-                    self::$log->info(
-                        'User does not have verification id. Generating.'
-                    );
-
-                    try {
-                        $user->verification_id = \OmegaUp\SecurityTools::randomString(
-                            50
-                        );
-                        \OmegaUp\DAO\Users::update($user);
-                    } catch (\Exception $e) {
-                        // best effort, eat exception
-                    }
-                }
-            }
+            // Invalidate verification status and generate a new token
+            $user->verified = false;
+            $user->verification_id = \OmegaUp\SecurityTools::randomString(
+                50
+            );
+            \OmegaUp\DAO\Users::update($user);
 
             \OmegaUp\DAO\DAO::transEnd();
         } catch (\Exception $e) {
@@ -2960,11 +3229,8 @@ class User extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param mixed $tokens
      */
     public static function apiValidateFilter(\OmegaUp\Request $r): array {
-        \OmegaUp\Validators::validateStringNonEmpty($r['filter'], 'filter');
-        \OmegaUp\Validators::validateOptionalStringNonEmpty(
-            $r['auth_token'],
-            'auth_token'
-        );
+        $filtersList = $r->ensureString('filter');
+        $authToken = $r->ensureOptionalString('auth_token');
 
         $response = [
             'user' => null,
@@ -2974,16 +3240,14 @@ class User extends \OmegaUp\Controllers\Controller {
             'problemset_admin' => [],
         ];
 
-        $session = \OmegaUp\Controllers\Session::getCurrentSession(
-            $r
-        );
+        $session = \OmegaUp\Controllers\Session::getCurrentSession($r);
         $identity = $session['identity'];
         if (!is_null($identity)) {
             $response['user'] = $identity->username;
             $response['admin'] = $session['is_admin'];
         }
 
-        $filters = explode(',', $r['filter']);
+        $filters = explode(',', $filtersList);
         foreach ($filters as $filter) {
             $tokens = explode('/', $filter);
             if (count($tokens) < 2 || $tokens[0] != '') {
@@ -3018,7 +3282,8 @@ class User extends \OmegaUp\Controllers\Controller {
                             'userNotAllowed'
                         );
                     }
-                    if ($tokens[2] != $identity->username && !$session['is_admin']) {
+                    $username = $tokens[2];
+                    if ($username != $identity->username && !$session['is_admin']) {
                         throw new \OmegaUp\Exceptions\ForbiddenAccessException(
                             'userNotAllowed'
                         );
@@ -3031,11 +3296,12 @@ class User extends \OmegaUp\Controllers\Controller {
                             'filter'
                         );
                     }
+                    $contestAlias = $tokens[2];
                     $r2 = new \OmegaUp\Request([
-                        'contest_alias' => $tokens[2],
+                        'contest_alias' => $contestAlias,
                     ]);
-                    if (isset($r['auth_token'])) {
-                        $r2['auth_token'] = $r['auth_token'];
+                    if (!is_null($authToken)) {
+                        $r2['auth_token'] = $authToken;
                     }
                     $token = null;
                     if (count($tokens) >= 4) {
@@ -3043,7 +3309,7 @@ class User extends \OmegaUp\Controllers\Controller {
                         $r2['token'] = $token;
                     }
                     $contestResponse = \OmegaUp\Controllers\Contest::validateDetails(
-                        $tokens[2],
+                        $contestAlias,
                         $identity,
                         $token
                     );
@@ -3061,17 +3327,18 @@ class User extends \OmegaUp\Controllers\Controller {
                             'filter'
                         );
                     }
+                    $problemsetId = $tokens[2];
                     [
                         'request' => $r2,
                     ] = \OmegaUp\Controllers\Problemset::wrapRequest(new \OmegaUp\Request([
-                        'problemset_id' => $tokens[2],
-                        'auth_token' => $r['auth_token'],
-                        'tokens' => $tokens,
-                    ]));
+                                    'problemset_id' => $problemsetId,
+                                    'auth_token' => $authToken,
+                                    'tokens' => $tokens,
+                                ]));
                     $contestAlias = $r2->ensureOptionalString(
                         'contest_alias',
                         required: false,
-                        validator: fn (string $alias) => \OmegaUp\Validators::alias(
+                        validator: fn(string $alias) => \OmegaUp\Validators::alias(
                             $alias
                         )
                     );
@@ -3080,7 +3347,7 @@ class User extends \OmegaUp\Controllers\Controller {
                         ($r2->ensureOptionalBool('contest_admin') ?? false)
                     ) {
                         $response['contest_admin'][] = $contestAlias;
-                        $response['problemset_admin'][] = intval($tokens[2]);
+                        $response['problemset_admin'][] = intval($problemsetId);
                     }
                     break;
                 case 'problem':
@@ -3090,7 +3357,8 @@ class User extends \OmegaUp\Controllers\Controller {
                             'filter'
                         );
                     }
-                    $problem = \OmegaUp\DAO\Problems::getByAlias($tokens[2]);
+                    $problemAlias = $tokens[2];
+                    $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
                     if (is_null($problem)) {
                         throw new \OmegaUp\Exceptions\NotFoundException(
                             'problemNotFound'
@@ -3103,7 +3371,7 @@ class User extends \OmegaUp\Controllers\Controller {
                             $problem
                         )
                     ) {
-                        $response['problem_admin'][] = $tokens[2];
+                        $response['problem_admin'][] = $problemAlias;
                     } elseif (!\OmegaUp\DAO\Problems::isVisible($problem)) {
                         throw new \OmegaUp\Exceptions\ForbiddenAccessException(
                             'problemIsPrivate'
@@ -3174,7 +3442,7 @@ class User extends \OmegaUp\Controllers\Controller {
         string $roleName
     ): \OmegaUp\DAO\VO\Roles {
         if (
-            !\OmegaUp\Authorization::isSystemAdmin($identity) &&
+            !\OmegaUp\Authorization::isSupportTeamMember($identity) &&
             !OMEGAUP_ALLOW_PRIVILEGE_SELF_ASSIGNMENT
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
@@ -3231,7 +3499,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $role = self::validateAddRemoveRole($r->identity, $role);
         $r->ensureString(
             'username',
-            fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3277,7 +3545,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $role = self::validateAddRemoveRole($r->identity, $role);
         $r->ensureString(
             'username',
-            fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3298,6 +3566,165 @@ class User extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * Makes the current user follow the given user.
+     *
+     * @return array{status: string}
+     *
+     * @omegaup-request-param string $username
+     */
+    public static function apiFollow(\OmegaUp\Request $r): array {
+        \OmegaUp\Controllers\Controller::ensureNotInLockdown();
+        $r->ensureMainUserIdentity();
+
+        $followedUserId = self::resolveFollowTargetUserId($r);
+        if ($followedUserId === $r->user->user_id) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'cannotFollowYourself'
+            );
+        }
+
+        try {
+            \OmegaUp\DAO\UsersFollowers::create(
+                new \OmegaUp\DAO\VO\UsersFollowers([
+                    'follower_user_id' => $r->user->user_id,
+                    'followed_user_id' => $followedUserId,
+                    'created_at' => new \OmegaUp\Timestamp(
+                        \OmegaUp\Time::get()
+                    ),
+                ])
+            );
+        } catch (\Exception $e) {
+            if (\OmegaUp\DAO\DAO::isDuplicateEntryException($e)) {
+                throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                    'userAlreadyFollowed',
+                    $e
+                );
+            }
+            throw $e;
+        }
+
+        return [
+            'status' => 'ok',
+        ];
+    }
+
+    /**
+     * Makes the current user stop following the given user.
+     *
+     * @return array{status: string}
+     *
+     * @omegaup-request-param string $username
+     */
+    public static function apiUnfollow(\OmegaUp\Request $r): array {
+        \OmegaUp\Controllers\Controller::ensureNotInLockdown();
+        $r->ensureMainUserIdentity();
+
+        \OmegaUp\DAO\UsersFollowers::unfollow(
+            $r->user->user_id,
+            self::resolveFollowTargetUserId($r)
+        );
+
+        return [
+            'status' => 'ok',
+        ];
+    }
+
+    /**
+     * Gets the users that follow the given user, most recent first.
+     *
+     * @return array{followers: list<FollowUser>, totalRows: int}
+     *
+     * @omegaup-request-param null|int $page
+     * @omegaup-request-param null|int $rowcount
+     * @omegaup-request-param string $username
+     */
+    public static function apiFollowers(\OmegaUp\Request $r): array {
+        self::authenticateOrAllowUnauthenticatedRequest($r);
+
+        return \OmegaUp\DAO\UsersFollowers::getFollowers(
+            self::resolveFollowTargetUserId($r),
+            $r->ensureOptionalInt('page', 1) ?? 1,
+            $r->ensureOptionalInt(
+                'rowcount',
+                1,
+                self::MAX_FOLLOW_LIST_PAGE_SIZE
+            ) ?? self::FOLLOW_LIST_PAGE_SIZE_DEFAULT
+        );
+    }
+
+    /**
+     * Gets the users the given user follows, most recent first.
+     *
+     * @return array{following: list<FollowUser>, totalRows: int}
+     *
+     * @omegaup-request-param null|int $page
+     * @omegaup-request-param null|int $rowcount
+     * @omegaup-request-param string $username
+     */
+    public static function apiFollowing(\OmegaUp\Request $r): array {
+        self::authenticateOrAllowUnauthenticatedRequest($r);
+
+        return \OmegaUp\DAO\UsersFollowers::getFollowing(
+            self::resolveFollowTargetUserId($r),
+            $r->ensureOptionalInt('page', 1) ?? 1,
+            $r->ensureOptionalInt(
+                'rowcount',
+                1,
+                self::MAX_FOLLOW_LIST_PAGE_SIZE
+            ) ?? self::FOLLOW_LIST_PAGE_SIZE_DEFAULT
+        );
+    }
+
+    /**
+     * Gets the follow counters for the given user, plus whether the current
+     * user follows them. Intended for rendering a profile's follow button.
+     *
+     * @return array{followersCount: int, followingCount: int, isFollowing: bool}
+     *
+     * @omegaup-request-param string $username
+     */
+    public static function apiFollowStatus(\OmegaUp\Request $r): array {
+        self::authenticateOrAllowUnauthenticatedRequest($r);
+
+        $profileUserId = self::resolveFollowTargetUserId($r);
+        $isFollowing = false;
+        if (!is_null($r->user) && !is_null($r->user->user_id)) {
+            $isFollowing = \OmegaUp\DAO\UsersFollowers::isFollowing(
+                $r->user->user_id,
+                $profileUserId
+            );
+        }
+
+        $counts = \OmegaUp\DAO\UsersFollowers::getCounts($profileUserId);
+        return [
+            'followersCount' => $counts['followersCount'],
+            'followingCount' => $counts['followingCount'],
+            'isFollowing' => $isFollowing,
+        ];
+    }
+
+    /**
+     * Resolves the user a follow endpoint acts upon.
+     *
+     * @omegaup-request-param string $username
+     */
+    private static function resolveFollowTargetUserId(
+        \OmegaUp\Request $r
+    ): int {
+        $r->ensureString(
+            'username',
+            fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+        $user = self::resolveTargetUser($r);
+        if (is_null($user) || is_null($user->user_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('userNotExist');
+        }
+        return $user->user_id;
+    }
+
+    /**
      * @return array{token: string}
      *
      * @omegaup-request-param null|string $username
@@ -3307,7 +3734,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $username = $r->ensureOptionalString(
             'username',
             required: false,
-            validator: fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            validator: fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3371,7 +3798,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $username = $r->ensureOptionalString(
             'username',
             required: false,
-            validator: fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            validator: fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3443,7 +3870,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::namespacedAlias($alias)
+            fn(string $alias) => \OmegaUp\Validators::namespacedAlias($alias)
         );
         $group = self::validateAddRemoveGroup($groupAlias);
         \OmegaUp\DAO\GroupsIdentities::create(
@@ -3470,7 +3897,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::namespacedAlias($alias)
+            fn(string $alias) => \OmegaUp\Validators::namespacedAlias($alias)
         );
         $group = self::validateAddRemoveGroup($groupAlias);
 
@@ -3495,13 +3922,13 @@ class User extends \OmegaUp\Controllers\Controller {
     public static function apiAddExperiment(\OmegaUp\Request $r): array {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
         $r->ensureMainUserIdentity();
-        if (!\OmegaUp\Authorization::isSystemAdmin($r->identity)) {
+        if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
 
         $r->ensureString(
             'username',
-            fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3532,13 +3959,13 @@ class User extends \OmegaUp\Controllers\Controller {
     public static function apiRemoveExperiment(\OmegaUp\Request $r): array {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
         $r->ensureMainUserIdentity();
-        if (!\OmegaUp\Authorization::isSystemAdmin($r->identity)) {
+        if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
 
         $r->ensureString(
             'username',
-            fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -3655,6 +4082,17 @@ class User extends \OmegaUp\Controllers\Controller {
             ];
         }
         return ['filteredBy' => null, 'value' => null];
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    public static function getSupportedProgrammingLanguages(): array {
+        return array_filter(
+            \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES(),
+            fn($key) => $key !== 'cat',
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     /**
@@ -3858,51 +4296,82 @@ class User extends \OmegaUp\Controllers\Controller {
     /**
      * Prepare all the properties to be sent to the rank table view via TypeScript
      *
-     * @return array{templateProperties: array{payload: UserRankTablePayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     * @return array{templateProperties: array{payload: UserRankTablePayload|UserRankTableLoggedOutPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
      *
-     * @omegaup-request-param mixed $filter
-     * @omegaup-request-param int $length
-     * @omegaup-request-param int $page
+     * @omegaup-request-param null|string $filter
+     * @omegaup-request-param int|null $length
+     * @omegaup-request-param int|null $page
      */
     public static function getRankForTypeScript(\OmegaUp\Request $r) {
-        $r->ensureOptionalInt('page');
-        $r->ensureOptionalInt('length');
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['filter'],
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $length = $r->ensureOptionalInt('length') ?? 100;
+        $filter = $r->ensureOptionalEnum(
             'filter',
-            ['', 'country', 'state', 'school']
+            [
+                \OmegaUp\DAO\Enum\RankFilter::NONE,
+                \OmegaUp\DAO\Enum\RankFilter::COUNTRY,
+                \OmegaUp\DAO\Enum\RankFilter::STATE,
+                \OmegaUp\DAO\Enum\RankFilter::SCHOOL,
+            ]
         );
+        $currentFilter = $filter ?? \OmegaUp\DAO\Enum\RankFilter::NONE;
+        $params = [];
+        if ($currentFilter !== \OmegaUp\DAO\Enum\RankFilter::NONE) {
+            $params['filter'] = $currentFilter;
+        }
 
-        $page = is_null($r['page']) ? 1 : intval($r['page']);
-        $length = is_null($r['length']) ? 100 : intval($r['length']);
-        $filter = strval($r['filter']);
+        try {
+            $r->ensureIdentity();
+        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
+            // Do nothing. Not logged user can access here
+            $r->identity = null;
+        }
 
-        $availableFilters = [];
-
-        $ranking = self::getRankByProblemsSolved(
-            $r->identity,
-            $filter,
-            $page,
-            $length
+        if (is_null($r->identity)) {
+            return self::getRankToLoggedOutUser(
+                offset: $page,
+                rowCount: $length,
+            );
+        }
+        return self::getRankToLoggedInUser(
+            loggedIdentity: $r->identity,
+            filteredBy: $currentFilter,
+            offset: $page,
+            rowCount: $length,
+            params: $params,
         );
-        $response = [
+    }
+
+    /**
+     * when the user is logged out:
+     * prepare all the properties to be sent to the rank table view via TypeScript
+     *
+     * @return array{templateProperties: array{payload: UserRankTableLoggedOutPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     *
+     */
+    public static function getRankToLoggedOutUser(
+        int $offset,
+        int $rowCount,
+    ) {
+        [
+            'ranking' => $ranking,
+            'pager' => $pager,
+        ] = self::getRankByProblemsSolvedWithPager(
+            loggedIdentity: null,
+            filteredBy: \OmegaUp\DAO\Enum\RankFilter::NONE,
+            offset: $offset,
+            rowCount: $rowCount,
+            params: [],
+        );
+        return [
             'templateProperties' => [
                 'payload' => [
-                    'page' => $page,
-                    'length' => $length,
-                    'filter' => $filter,
-                    'availableFilters' => $availableFilters,
-                    'isIndex' => false,
+                    'page' => $offset,
+                    'length' => $rowCount,
                     'isLogged' => false,
                     'ranking' => $ranking,
-                    'pagerItems' => \OmegaUp\Pager::paginateWithUrl(
-                        $ranking['total'],
-                        $length,
-                        $page,
-                        '/rank/',
-                        adjacent: 5,
-                        params: $filter === '' ? [] : [ 'filter' => $filter ]
-                    ),
+                    'pagerItems' => $pager,
+                    'lastUpdated' => $ranking['rank'][0]['timestamp'] ?? null,
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleUsersRank'
@@ -3910,51 +4379,104 @@ class User extends \OmegaUp\Controllers\Controller {
             ],
             'entrypoint' => 'users_rank',
         ];
+    }
 
-        try {
-            $r->ensureIdentity();
-        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
-            // Do nothing. Not logged user can access here
-            return $response;
-        }
-
-        $response['templateProperties']['payload']['isLogged'] = true;
-        if (!is_null($r->identity->country_id)) {
+    /**
+     * When the user is logged in:
+     * prepare all the properties to be sent to the rank table view via TypeScript
+     *
+     * @return array{templateProperties: array{payload: UserRankTablePayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     *
+     */
+    public static function getRankToLoggedInUser(
+        \OmegaUp\DAO\VO\Identities $loggedIdentity,
+        string $filteredBy,
+        int $offset,
+        int $rowCount,
+        array $params
+    ) {
+        $availableFilters = [];
+        if (!is_null($loggedIdentity->country_id)) {
             $availableFilters['country'] =
-                \OmegaUp\Translations::getInstance($r->identity)->get(
+                \OmegaUp\Translations::getInstance($loggedIdentity)->get(
                     'wordsFilterByCountry'
                 );
         }
-        if (!is_null($r->identity->state_id)) {
+        if (!is_null($loggedIdentity->state_id)) {
             $availableFilters['state'] =
-                \OmegaUp\Translations::getInstance($r->identity)->get(
+                \OmegaUp\Translations::getInstance($loggedIdentity)->get(
                     'wordsFilterByState'
                 );
         }
-
         $schoolId = null;
-        if (!is_null($r->identity->current_identity_school_id)) {
+        if (!is_null($loggedIdentity->current_identity_school_id)) {
             $identitySchool = \OmegaUp\DAO\IdentitiesSchools::getByPK(
-                $r->identity->current_identity_school_id
+                $loggedIdentity->current_identity_school_id
             );
             if (!is_null($identitySchool)) {
                 $schoolId = $identitySchool->school_id;
             }
         }
+
         if (!is_null($schoolId)) {
             $availableFilters['school'] =
-                \OmegaUp\Translations::getInstance($r->identity)->get(
+                \OmegaUp\Translations::getInstance($loggedIdentity)->get(
                     'wordsFilterBySchool'
                 );
         }
-        $response['templateProperties']['payload']['availableFilters'] = $availableFilters;
-        $response['templateProperties']['payload']['ranking'] = self::getRankByProblemsSolved(
-            $r->identity,
-            $filter,
-            $page,
-            $length
+
+        [
+            'ranking' => $ranking,
+            'pager' => $pager,
+        ] = self::getRankByProblemsSolvedWithPager(
+            loggedIdentity: $loggedIdentity,
+            filteredBy: $filteredBy,
+            offset: $offset,
+            rowCount: $rowCount,
+            params: $params,
         );
-        return $response;
+
+        return [
+            'templateProperties' => [
+                'payload' => [
+                    'page' => $offset,
+                    'length' => $rowCount,
+                    'filter' => $filteredBy,
+                    'availableFilters' => $availableFilters,
+                    'isIndex' => false,
+                    'isLogged' => true,
+                    'ranking' => $ranking,
+                    'pagerItems' => $pager,
+                    'lastUpdated' => $ranking['rank'][0]['timestamp'] ?? null,
+                ],
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleUsersRank'
+                )
+            ],
+            'entrypoint' => 'users_rank',
+        ];
+    }
+
+    /**
+     * Gets the list of users that depend on the current user
+     *
+     * @return array{templateProperties: array{payload: UserDependentsPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     */
+    public static function getUserDependentsForTypeScript(\OmegaUp\Request $r) {
+        $r->ensureMainUserIdentity();
+        return [
+            'templateProperties' => [
+                'payload' => [
+                    'dependents' => \OmegaUp\DAO\Users::getUserDependents(
+                        $r->user
+                    ),
+                ],
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaUpTitleMyDependents'
+                )
+            ],
+            'entrypoint' => 'user_dependents',
+        ];
     }
 
     /**
@@ -3976,7 +4498,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $date = $r->ensureOptionalString(
             'date',
             required: false,
-            validator: fn (string $date): bool => \OmegaUp\Validators::stringNonEmpty(
+            validator: fn(string $date): bool => \OmegaUp\Validators::stringNonEmpty(
                 $date
             )
         );
@@ -4002,7 +4524,7 @@ class User extends \OmegaUp\Controllers\Controller {
                             'female'
                         )['coderinfo']
                     ],
-                    'schoolOfTheMonthData' => \OmegaUp\Controllers\School::getSchoolOfTheMonth()['schoolinfo'],
+                    'schoolOfTheMonthData' => null,
                     'userRank' => self::getTopCodersOfTheMonth(
                         $rowCount
                     ),
@@ -4015,6 +4537,7 @@ class User extends \OmegaUp\Controllers\Controller {
                     ) ? [
                         'username' => $r->identity->username,
                     ] : [],
+                    'carouselItems' => \OmegaUp\Controllers\CarouselItems::getActiveCarouselItems(),
                 ],
                 'fullWidth' => true,
                 'title' => new \OmegaUp\TranslationString(
@@ -4028,7 +4551,7 @@ class User extends \OmegaUp\Controllers\Controller {
     /**
      * Prepare all the properties to be sent to the rank table view via TypeScript
      *
-     * @omegaup-request-param mixed $category
+     * @omegaup-request-param 'all'|'female'|null $category
      *
      * @return array{templateProperties: array{payload: CoderOfTheMonthPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
      */
@@ -4053,12 +4576,20 @@ class User extends \OmegaUp\Controllers\Controller {
             $r->identity
         );
 
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['category'],
+        $category = $r->ensureOptionalEnum(
             'category',
             \OmegaUp\Controllers\User::ALLOWED_CODER_OF_THE_MONTH_CATEGORIES
-        );
-        $category = $r['category'] ?? 'all';
+        ) ?? 'all';
+
+        if ($category === 'all') {
+            $title = new \OmegaUp\TranslationString(
+                'omegaupTitleCodersofthemonth'
+            );
+        } else {
+            $title = new \OmegaUp\TranslationString(
+                'omegaupTitleCodersofthemonthFemale'
+            );
+        }
 
         $candidates = \OmegaUp\DAO\CoderOfTheMonth::getCandidatesToCoderOfTheMonth(
             $dateToSelect,
@@ -4066,7 +4597,6 @@ class User extends \OmegaUp\Controllers\Controller {
         );
         $bestCoders = [];
         foreach ($candidates as $candidate) {
-            /** @psalm-suppress InvalidArrayOffset Even though $candidate does have this index, psalm cannot see it :/ */
             unset($candidate['user_id']);
             $bestCoders[] = $candidate;
         }
@@ -4083,7 +4613,9 @@ class User extends \OmegaUp\Controllers\Controller {
                     $category
                 )
             ),
-            'candidatesToCoderOfTheMonth' => $bestCoders,
+            'candidatesToCoderOfTheMonth' => self::processCodersList(
+                $bestCoders
+            ),
             'isMentor' => $isMentor,
             'category' => $category,
         ];
@@ -4092,15 +4624,7 @@ class User extends \OmegaUp\Controllers\Controller {
             return [
                 'templateProperties' => [
                     'payload' => $response,
-                    'title' => (
-                        (strval($category) === 'female') ?
-                        new \OmegaUp\TranslationString(
-                            'omegaupTitleCodersofthemonthFemale'
-                        ) :
-                        new \OmegaUp\TranslationString(
-                            'omegaupTitleCodersofthemonth'
-                        )
-                    ),
+                    'title' => $title,
                 ],
                 'entrypoint' => 'coder_of_the_month',
             ];
@@ -4123,15 +4647,7 @@ class User extends \OmegaUp\Controllers\Controller {
         return [
             'templateProperties' => [
                 'payload' => $response,
-                'title' => (
-                    (strval($category) === 'female') ?
-                    new \OmegaUp\TranslationString(
-                        'omegaupTitleCodersofthemonthFemale'
-                    ) :
-                    new \OmegaUp\TranslationString(
-                        'omegaupTitleCodersofthemonth'
-                    )
-                ),
+                'title' => $title,
             ],
             'entrypoint' => 'coder_of_the_month',
         ];
@@ -4146,7 +4662,7 @@ class User extends \OmegaUp\Controllers\Controller {
         $username = $r->ensureOptionalString(
             'username',
             required: false,
-            validator: fn (string $username) => \OmegaUp\Validators::normalUsername(
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
                 $username
             )
         );
@@ -4180,7 +4696,7 @@ class User extends \OmegaUp\Controllers\Controller {
                         100,
                         'name'
                     ),
-                    'programmingLanguages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES,
+                    'programmingLanguages' => \OmegaUp\Controllers\User::getSupportedProgrammingLanguages(),
                     'extraProfileDetails' => null,
                     'identities' => [],
                 ],
@@ -4211,33 +4727,31 @@ class User extends \OmegaUp\Controllers\Controller {
         $cachedExtraProfileDetails = \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::USER_PROFILE,
             "{$targetIdentity->username}-extraProfileDetails",
-            function () use (
-                $targetIdentity,
-                $targetIdentityId
-            ): array {
+            function () use ($targetIdentity, $targetIdentityId): array {
                 return
-                [
-                    'contests' => self::getContestStats($targetIdentity),
-                    'solvedProblems' => self::getSolvedProblems(
-                        $targetIdentityId
-                    ),
-                    'unsolvedProblems' => self::getUnsolvedProblems(
-                        $targetIdentityId
-                    ),
-                    'createdProblems' => self::getCreatedProblems(
-                        $targetIdentityId
-                    ),
-                    'createdContests' => \OmegaUp\DAO\Contests::getContestsCreatedByIdentity(
-                        $targetIdentityId
-                    ),
-                    'createdCourses' => \OmegaUp\DAO\Courses::getCoursesCreatedByIdentity(
-                        $targetIdentityId
-                    ),
-                    'stats' => \OmegaUp\DAO\Runs::countRunsOfIdentityPerDatePerVerdict(
-                        $targetIdentityId
-                    ),
-                    'badges' => \OmegaUp\Controllers\Badge::getAllBadges()
-                ];
+                    [
+                        'contests' => self::getContestStats($targetIdentity),
+                        'solvedProblems' => self::getSolvedProblems(
+                            $targetIdentityId
+                        ),
+                        'unsolvedProblems' => self::getUnsolvedProblems(
+                            $targetIdentityId
+                        ),
+                        'createdProblems' => self::getCreatedProblems(
+                            $targetIdentityId
+                        ),
+                        'bookmarkedProblems' => [],
+                        'createdContests' => \OmegaUp\DAO\Contests::getContestsCreatedByIdentity(
+                            $targetIdentityId
+                        ),
+                        'createdCourses' => \OmegaUp\DAO\Courses::getCoursesCreatedByIdentity(
+                            $targetIdentityId
+                        ),
+                        'stats' => \OmegaUp\DAO\Runs::countRunsOfIdentityPerDatePerVerdict(
+                            $targetIdentityId
+                        ),
+                        'badges' => \OmegaUp\Controllers\Badge::getAllBadges()
+                    ];
             },
             APC_USER_CACHE_USER_RANK_TIMEOUT
         );
@@ -4254,17 +4768,25 @@ class User extends \OmegaUp\Controllers\Controller {
                 $targetUser
             );
         }
+        $extraProfileDetails = array_merge(
+            [
+                'ownedBadges' => $ownedBadges,
+                'hasPassword' => !is_null($targetIdentity->password),
+            ],
+            $cachedExtraProfileDetails
+        );
+        // Contest completion and permission changes must not leave stale links
+        // in the shared profile cache. Never resolve private bookmarks for visitors.
+        $extraProfileDetails['bookmarkedProblems'] = $profile['is_own_profile']
+            ? \OmegaUp\DAO\ProblemBookmarks::getAllBookmarkedProblems(
+                $targetIdentityId,
+                $targetIdentity
+            ) : [];
         $response['templateProperties']['payload'] = array_merge(
             $response['templateProperties']['payload'],
             [
                 'profile' => $profile,
-                'extraProfileDetails' => array_merge(
-                    [
-                    'ownedBadges' => $ownedBadges,
-                    'hasPassword' => !is_null($targetIdentity->password),
-                    ],
-                    $cachedExtraProfileDetails
-                ),
+                'extraProfileDetails' => $extraProfileDetails,
                 'identities' => $associatedIdentities,
             ]
         );
@@ -4279,9 +4801,12 @@ class User extends \OmegaUp\Controllers\Controller {
      */
     public static function getUserDetailsForTypeScript(\OmegaUp\Request $r) {
         $r->ensureMainUserIdentity();
+        if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException();
+        }
         $username = $r->ensureString(
             'username',
-            fn (string $username) => \OmegaUp\Validators::usernameOrEmail(
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
                 $username
             )
         );
@@ -4311,8 +4836,13 @@ class User extends \OmegaUp\Controllers\Controller {
             $userExperimentsList[] = $userExperiment->experiment;
         }
 
-        // TODO: Also support GroupRoles.
-        $systemRoles = \OmegaUp\DAO\UserRoles::getSystemRoles($user->user_id);
+        $systemRoles = array_merge(
+            \OmegaUp\DAO\UserRoles::getSystemRoles($user->user_id),
+            \OmegaUp\DAO\GroupRoles::getSystemRoles(
+                intval($user->main_identity_id)
+            )
+        );
+        $systemRoles = array_values(array_unique($systemRoles, SORT_REGULAR));
 
         $roles = \OmegaUp\DAO\Roles::getAll();
         $rolesList = [];
@@ -4320,7 +4850,10 @@ class User extends \OmegaUp\Controllers\Controller {
             if (is_null($role->name)) {
                 continue;
             }
-            $rolesList[] = ['name' => $role->name];
+            $rolesList[] = [
+                'name' => $role->name,
+                'description' => $role->description,
+            ];
         }
 
         $systemExperiments = [];
@@ -4353,6 +4886,44 @@ class User extends \OmegaUp\Controllers\Controller {
                 ),
             ],
             'entrypoint' => 'admin_user',
+        ];
+    }
+
+    /**
+     * @return array{entrypoint: string, templateProperties: array{payload: SupportDetailsPayload, title: \OmegaUp\TranslationString}}
+     */
+    public static function getSupportDetailsForTypeScript(\OmegaUp\Request $r) {
+        $r->ensureMainUserIdentity();
+        if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'adminSupportPageNotFound'
+            );
+        }
+
+        $roles = \OmegaUp\DAO\Roles::getAll();
+        $rolesList = [];
+        foreach ($roles as $role) {
+            if (is_null($role->name) || $role->name == 'Admin') {
+                continue;
+            }
+            $rolesList[] = [
+                'name' => $role->name,
+                'description' => $role->description,
+            ];
+        }
+
+        return [
+            'templateProperties' => [
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleSupportDashboard'
+                ),
+                'payload' => [
+                    'roleNamesWithDescription' => $rolesList,
+                    'maintenancePredefinedTemplates' => \OmegaUp\Controllers\Admin::getMaintenancePredefinedTemplates(),
+                    'maintenanceMode' => \OmegaUp\Controllers\Admin::getMaintenanceModeStatus(),
+                ],
+            ],
+            'entrypoint' => 'admin_support',
         ];
     }
 
@@ -4420,7 +4991,7 @@ class User extends \OmegaUp\Controllers\Controller {
     ): array {
         if (
             !\OmegaUp\Authorization::isSystemAdmin($loggedIdentity)
-                && $loggedIdentity->user_id !== $user->user_id
+            && $loggedIdentity->user_id !== $user->user_id
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
         }
@@ -4465,7 +5036,7 @@ class User extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @param list<array{classname: string, country_id: string, email: null|string, rank?: int, time: string, user_id?: int, username: string}> $coders
+     * @param list<array{category?: string, classname: string, coder_of_the_month_id?: int, country_id: string, description?: null|string, email: null|string, interview_url?: null|string, problems_solved?: int, rank?: int, ranking?: int, school_id?: int|null, score?: float, selected_by?: int|null, time: string, user_id?: int, username: string}> $coders
      *
      * @return CoderOfTheMonthList
      */
@@ -4480,6 +5051,8 @@ class User extends \OmegaUp\Controllers\Controller {
                 'gravatar_32' => $avatar,
                 'date' => $coder['time'],
                 'classname' => $coder['classname'],
+                'problems_solved' => $coder['problems_solved'] ?? null,
+                'score' => $coder['score'] ?? null,
             ];
         }
         return $response;
@@ -4494,12 +5067,17 @@ class User extends \OmegaUp\Controllers\Controller {
         if (is_null($identity->username)) {
             throw new \OmegaUp\Exceptions\NotFoundException('userNotExist');
         }
-        return strpos($identity->username, ':') !== false;
+        return str_contains($identity->username, ':');
     }
 
     /**
-     * @return array{entrypoint: string, templateProperties: array{payload: LoginDetailsPayload, title: \OmegaUp\TranslationString, scripts: list<string>}}
+     * @return array{entrypoint: string, templateProperties: array{payload: LoginDetailsPayload, title: \OmegaUp\TranslationString}}
      *
+     * @omegaup-request-param null|string $code
+     * @omegaup-request-param null|string $credential
+     * @omegaup-request-param null|string $g_csrf_token
+     * @omegaup-request-param null|string $redirect
+     * @omegaup-request-param null|string $state
      * @omegaup-request-param null|string $third_party_login
      */
     public static function getLoginDetailsForTypeScript(\OmegaUp\Request $r) {
@@ -4509,11 +5087,26 @@ class User extends \OmegaUp\Controllers\Controller {
             header('Location: /');
             throw new \OmegaUp\Exceptions\ExitException();
         } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
-            // Do nothing.
+            // Do nothing - user is not logged in, continue to login page.
         }
         $thirdPartyLogin = $r->ensureOptionalString('third_party_login');
+        $gCsrfToken = $r->ensureOptionalString('g_csrf_token');
+        $idToken = $r->ensureOptionalString('credential');
+        $redirect = $r->ensureOptionalString('redirect');
         if ($r->offsetExists('fb')) {
             $thirdPartyLogin = 'facebook';
+        }
+
+        $sessionManager = \OmegaUp\Controllers\Session::getSessionManagerInstance();
+        $githubState = $sessionManager->getCookie('github_oauth_state');
+        if (is_null($githubState) && !$r->offsetExists('code')) {
+            $githubState = \OmegaUp\SecurityTools::randomString(16);
+            $sessionManager->setCookie(
+                'github_oauth_state',
+                $githubState,
+                \OmegaUp\Time::get() + APC_USER_CACHE_SESSION_TIMEOUT,
+                '/'
+            );
         }
 
         $response = [
@@ -4521,18 +5114,31 @@ class User extends \OmegaUp\Controllers\Controller {
                 'payload' => [
                     'validateRecaptcha' => boolval(OMEGAUP_VALIDATE_CAPTCHA),
                     'facebookUrl' => \OmegaUp\Controllers\Session::getFacebookLoginUrl(),
+                    'githubClientId' => OMEGAUP_GITHUB_CLIENT_ID,
+                    'githubState' => $githubState,
+                    'hasVisitedSection' => \OmegaUp\UITools::hasVisitedSection(
+                        'has-visited-signup'
+                    ),
                 ],
                 'title' => new \OmegaUp\TranslationString('omegaupTitleLogin'),
-                'scripts' => [
-                    'https://apis.google.com/js/platform.js?onload=init',
-                ],
             ],
             'entrypoint' => 'login_signin',
         ];
         try {
             if ($thirdPartyLogin === 'facebook') {
                 \OmegaUp\Controllers\Session::loginViaFacebook();
+            } elseif ($thirdPartyLogin === 'github') {
+                \OmegaUp\Controllers\Session::loginViaGithubCallback($r);
+            } elseif (!is_null($gCsrfToken) && !is_null($idToken)) {
+                \OmegaUp\Controllers\Session::loginViaGoogle(
+                    $idToken,
+                    $gCsrfToken,
+                    $redirect
+                );
             }
+        } catch (\OmegaUp\Exceptions\ExitException $e) {
+            // The controller has explicitly requested to exit.
+            exit;
         } catch (\OmegaUp\Exceptions\ApiException $e) {
             \OmegaUp\ApiCaller::logException($e);
             $response['templateProperties']['payload']['statusError'] = strval(
@@ -4582,7 +5188,7 @@ class User extends \OmegaUp\Controllers\Controller {
 
         $name = $r->ensureString(
             'name',
-            fn (string $name) => preg_match('/^[a-zA-Z0-9_-]+$/', $name) === 1,
+            fn(string $name) => preg_match('/^[a-zA-Z0-9_-]+$/', $name) === 1,
         );
         $token = \OmegaUp\SecurityTools::randomHexString(40);
         $apiToken = new \OmegaUp\DAO\VO\APITokens([
@@ -4619,8 +5225,7 @@ class User extends \OmegaUp\Controllers\Controller {
 
     /**
      * Returns a list of all the API tokens associated with the user.
-     *
-     * @return array{tokens: list<array{name: string, timestamp: \OmegaUp\Timestamp, last_used: \OmegaUp\Timestamp, rate_limit: array{reset: \OmegaUp\Timestamp, limit: int, remaining: int}}>}
+     * @return array{tokens: list<ApiToken>}
      */
     public static function apiListAPITokens(\OmegaUp\Request $r) {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
@@ -4644,10 +5249,430 @@ class User extends \OmegaUp\Controllers\Controller {
 
         $name = $r->ensureString(
             'name',
-            fn (string $name) => preg_match('/^[a-zA-Z0-9_-]+$/', $name) === 1,
+            fn(string $name) => preg_match('/^[a-zA-Z0-9_-]+$/', $name) === 1,
         );
 
         \OmegaUp\DAO\APITokens::deleteByName($r->user->user_id, $name);
+        return ['status' => 'ok'];
+    }
+
+    /**
+     * @return array{entrypoint: string, templateProperties: array{payload: VerificationParentalTokenDetailsPayload, title: \OmegaUp\TranslationString}}
+     *
+     * @omegaup-request-param string $parental_verification_token
+     */
+    public static function getVerificationParentalTokenDetailsForTypeScript(
+        \OmegaUp\Request $r
+    ): array {
+        $r->ensureIdentity();
+
+        $token = $r->ensureString(
+            'parental_verification_token',
+            validator: fn(string $token) => preg_match(
+                '/^[a-zA-Z0-9]{24}$/',
+                $token
+            ) === 1
+        );
+
+        $response = [
+            'templateProperties' => [
+                'payload' => [
+                    'hasParentalVerificationToken' => false,
+                    'message' => \OmegaUp\Translations::getInstance()->get(
+                        'parentalTokenNotFound'
+                    ),
+                ],
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleParentalVerificationToken'
+                ),
+            ],
+            'entrypoint' => 'user_verification_parental_token',
+        ];
+
+        try {
+            $user = \OmegaUp\DAO\Users::findByParentalToken($token);
+
+            if (is_null($user)) {
+                throw new \OmegaUp\Exceptions\NotFoundException(
+                    'parentalTokenNotFound'
+                );
+            }
+
+            if (is_null($r->user) || is_null($r->user->main_email_id)) {
+                throw new \OmegaUp\Exceptions\UnauthorizedException();
+            }
+
+            $user->parent_email_id = $r->user->main_email_id;
+            $user->parent_verified = true;
+            $user->parental_verification_token = null;
+            \OmegaUp\DAO\Users::update($user);
+
+            $response['templateProperties']['payload'] = [
+                'hasParentalVerificationToken' => true,
+                'message' => \OmegaUp\Translations::getInstance()->get(
+                    'parentalTokenVerified'
+                ),
+            ];
+
+            return $response;
+        } catch (\Exception $e) {
+            self::$log->error($e);
+            return $response;
+        }
+    }
+
+    /**
+     * @return array{entrypoint: string, templateProperties: array{payload: UserDocsPayload, title: \OmegaUp\TranslationString}}
+     */
+    public static function getDocsForTypeScript(\OmegaUp\Request $r) {
+        /** @psalm-suppress MixedArgument OMEGAUP_ROOT is really a string... */
+        $dir = strval(OMEGAUP_ROOT);
+        /** @var list<string> */
+        $files = array_diff(scandir("{$dir}/www/docs/"), ['.', '..']);
+
+        $docs = [
+            'pdf' => [],
+            'dir' => [],
+        ];
+
+        foreach ($files as $file) {
+            if (is_file("$dir/www/docs/$file")) {
+                $name = preg_replace('/\.[^.]+$/', '', $file);
+                $name = str_replace('-', ' ', $name);
+                $name = ucwords($name);
+                if (preg_match('/\.pdf$/', $file)) {
+                    $docs['pdf'][] = [
+                        'name' => $name,
+                        'url' => "/docs/{$file}",
+                    ];
+                }
+            } else {
+                $docs['dir'][] = [
+                    'name' => $file,
+                    'url' => "/docs/{$file}",
+                ];
+            }
+        }
+        // Adding three more directories ignored by git
+        $docs['dir'][] = [
+            'name' => 'C++',
+            'url' => '/docs/cpp/en/',
+        ];
+        $docs['dir'][] = [
+            'name' => 'Java',
+            'url' => '/docs/java/en/',
+        ];
+        $docs['dir'][] = [
+            'name' => 'Pascal',
+            'url' => '/docs/pas/en/',
+        ];
+
+        return [
+            'templateProperties' => [
+                'payload' => ['docs' => $docs],
+                'title' => new \OmegaUp\TranslationString('omegaupTitleDocs'),
+            ],
+            'entrypoint' => 'common_docs',
+        ];
+    }
+
+    /**
+     * Get comparison data for two users
+     *
+     * @return UserCompareData|null
+     */
+    private static function getUserCompareData(
+        ?\OmegaUp\DAO\VO\Identities $loggedIdentity,
+        ?string $username
+    ): ?array {
+        if (empty($username)) {
+            return null;
+        }
+
+        $identity = \OmegaUp\DAO\Identities::findByUsername($username);
+        if (is_null($identity) || is_null($identity->identity_id)) {
+            return null;
+        }
+
+        $targetUser = null;
+        if (!is_null($identity->user_id)) {
+            $targetUser = \OmegaUp\DAO\Users::getByPK($identity->user_id);
+        }
+
+        // Check if profile should be hidden
+        if (
+            self::shouldUserInformationBeHidden(
+                $loggedIdentity,
+                $identity,
+                $targetUser
+            )
+        ) {
+            // Return limited profile for private users without counts to avoid leaking info
+            return [
+                'profile' => self::getPrivateUserProfile($identity),
+                'solvedProblemsCount' => null,
+                'contestsCount' => null,
+            ];
+        }
+
+        // Cache the expensive data fetching operations
+        /** @var UserCompareData */
+        return \OmegaUp\Cache::getFromCacheOrSet(
+            \OmegaUp\Cache::USER_COMPARE_DATA,
+            $username,
+            function () use ($loggedIdentity, $identity): array {
+                $profile = self::getUserProfile($loggedIdentity, $identity);
+                $solvedProblemsCount = count(
+                    self::getSolvedProblems($identity->identity_id)
+                );
+                $contestsCount = count(self::getContestStats($identity));
+
+                return [
+                    'profile' => $profile,
+                    'solvedProblemsCount' => $solvedProblemsCount,
+                    'contestsCount' => $contestsCount,
+                ];
+            },
+            APC_USER_CACHE_USER_RANK_TIMEOUT
+        );
+    }
+
+    /**
+     * Compare two users' profiles and stats
+     *
+     * @return array{user1: UserCompareData|null, user2: UserCompareData|null}
+     *
+     *
+     * @omegaup-request-param null|string $username1
+     * @omegaup-request-param null|string $username2
+     */
+    public static function apiCompare(\OmegaUp\Request $r): array {
+        try {
+            $r->ensureIdentity();
+        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
+            // Allow unauthenticated requests
+        }
+
+        $username1 = $r->ensureOptionalString(
+            'username1',
+            required: false,
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+        $username2 = $r->ensureOptionalString(
+            'username2',
+            required: false,
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+
+        return [
+            'user1' => self::getUserCompareData($r->identity, $username1),
+            'user2' => self::getUserCompareData($r->identity, $username2),
+        ];
+    }
+
+    /**
+     * @return array{entrypoint: string, templateProperties: array{payload: array<never, never>, title: \OmegaUp\TranslationString}}
+     */
+    public static function getHelpForTypeScript(\OmegaUp\Request $r): array {
+        return [
+            'templateProperties' => [
+                'payload' => [],
+                'title' => new \OmegaUp\TranslationString('omegaupTitleHelp'),
+            ],
+            'entrypoint' => 'common_help',
+        ];
+    }
+
+    /**
+     * Get compare page details for TypeScript frontend
+     *
+     * @return array{entrypoint: string, templateProperties: array{payload: UserComparePayload, title: \OmegaUp\TranslationString}}
+     *
+     *
+     * @omegaup-request-param null|string $username1
+     * @omegaup-request-param null|string $username2
+     */
+    public static function getCompareDetailsForTypeScript(
+        \OmegaUp\Request $r
+    ): array {
+        try {
+            $r->ensureIdentity();
+        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
+            // Allow unauthenticated requests
+        }
+
+        $username1 = $r->ensureOptionalString(
+            'username1',
+            required: false,
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+        $username2 = $r->ensureOptionalString(
+            'username2',
+            required: false,
+            validator: fn(string $username) => \OmegaUp\Validators::normalUsername(
+                $username
+            )
+        );
+
+        return [
+            'templateProperties' => [
+                'payload' => [
+                    'user1' => self::getUserCompareData(
+                        $r->identity,
+                        $username1
+                    ),
+                    'user2' => self::getUserCompareData(
+                        $r->identity,
+                        $username2
+                    ),
+                    'username1' => $username1,
+                    'username2' => $username2,
+                ],
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleCompareUsers'
+                ),
+            ],
+            'entrypoint' => 'user_compare',
+        ];
+    }
+
+    /**
+     * Saves (creates or updates) the README for the authenticated user's profile.
+     *
+     * @throws \OmegaUp\Exceptions\UnauthorizedException if the user is not authenticated
+     * @throws \OmegaUp\Exceptions\InvalidParameterException if the content is empty or exceeds the limit
+     *
+     * @return array{status: string}
+     *
+     * @omegaup-request-param null|string $readme
+     */
+    public static function apiSaveReadme(\OmegaUp\Request $r): array {
+        \OmegaUp\Experiments::getInstance()->ensureEnabled(
+            \OmegaUp\Experiments::USER_README
+        );
+        $r->ensureMainUserIdentity();
+
+        $content = $r->ensureOptionalString(
+            'readme',
+            required: false,
+            validator: fn(string $content) =>
+            \OmegaUp\Validators::stringOfLengthInRange($content, 1, 10000)
+        );
+        if (is_null($content)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterEmpty',
+                'readme'
+            );
+        }
+
+        $readme = \OmegaUp\DAO\UserReadmes::getByUserId(
+            intval($r->user->user_id)
+        );
+
+        if (is_null($readme)) {
+            $readme = new \OmegaUp\DAO\VO\UserReadmes([
+                'user_id' => $r->user->user_id,
+                'content' => $content,
+                'is_visible' => true,
+                'is_disabled' => false,
+                'report_count' => 0,
+            ]);
+            \OmegaUp\DAO\UserReadmes::create($readme);
+        } else {
+            $readme->content = $content;
+            $readme->is_disabled = false;
+            \OmegaUp\DAO\UserReadmes::update($readme);
+        }
+
+        return ['status' => 'ok'];
+    }
+
+    /**
+     * Reports the README of a user's profile.
+     *
+     * @throws \OmegaUp\Exceptions\UnauthorizedException if the user is not authenticated
+     * @throws \OmegaUp\Exceptions\InvalidParameterException if the username parameter is invalid
+     * @throws \OmegaUp\Exceptions\NotFoundException if the user or README does not exist or is already disabled
+     * @throws \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException if the user has already reported this README
+     *
+     * @return array{status: string}
+     *
+     * @omegaup-request-param string $username
+     */
+    public static function apiReportReadme(\OmegaUp\Request $r): array {
+        \OmegaUp\Experiments::getInstance()->ensureEnabled(
+            \OmegaUp\Experiments::USER_README
+        );
+        $r->ensureMainUserIdentity();
+
+        $username = $r->ensureString(
+            'username',
+            fn(string $username) => \OmegaUp\Validators::usernameOrEmail(
+                $username
+            )
+        );
+        $targetUser = \OmegaUp\DAO\Users::FindByUsername($username);
+        if (is_null($targetUser) || is_null($targetUser->user_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('userNotExist');
+        }
+
+        $readme = \OmegaUp\DAO\UserReadmes::getByUserId($targetUser->user_id);
+        if (is_null($readme) || $readme->is_disabled) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'resourceNotFound'
+            );
+        }
+
+        if (
+            \OmegaUp\DAO\Base\UserReadmeReportLog::existsByPK(
+                intval($readme->readme_id),
+                intval($r->user->user_id)
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                'aboutSectionAlreadyReported'
+            );
+        }
+
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
+
+            \OmegaUp\DAO\Base\UserReadmeReportLog::create(
+                new \OmegaUp\DAO\VO\UserReadmeReportLog([
+                    'readme_id' => $readme->readme_id,
+                    'reporter_user_id' => $r->user->user_id,
+                ])
+            );
+
+            \OmegaUp\DAO\UserReadmes::incrementReportCount(
+                intval($readme->readme_id)
+            );
+
+            $updatedReadme = \OmegaUp\DAO\UserReadmes::getByUserId(
+                $targetUser->user_id
+            );
+            if (
+                !is_null($updatedReadme) &&
+                $updatedReadme->report_count >= self::README_REPORT_THRESHOLD
+            ) {
+                \OmegaUp\DAO\UserReadmes::setDisabled(
+                    intval($updatedReadme->readme_id),
+                    isDisabled: true
+                );
+            }
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
+        }
+
         return ['status' => 'ok'];
     }
 }

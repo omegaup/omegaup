@@ -6,7 +6,7 @@ class Course {
     /**
      * @param list<string>|null $languages
      *
-     * @return array{admin: \OmegaUp\DAO\VO\Identities, course_alias: string, request: \OmegaUp\Request}
+     * @return array{admin: \OmegaUp\DAO\VO\Identities, course_alias: string, course_name: string, request: \OmegaUp\Request}
      */
     public static function createCourse(
         \OmegaUp\DAO\VO\Identities $admin = null,
@@ -17,8 +17,11 @@ class Course {
         ?int $courseDuration = 120,
         ?string $courseAlias = null,
         ?bool $needsBasicInformation = false,
-        ?array $languages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES
+        ?array $languages = []
     ): array {
+        if (is_array($languages) && empty($languages)) {
+            $languages = \OmegaUp\Controllers\Run::DEFAULT_LANGUAGES();
+        }
         if (is_null($admin)) {
             ['identity' => $admin] = \OmegaUp\Test\Factories\User::createUser();
             $adminLogin = \OmegaUp\Test\ControllerTestCase::login($admin);

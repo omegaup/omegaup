@@ -2,15 +2,27 @@ import T from './lang';
 import { formatDate, formatDateTime } from './time';
 import { omegaup } from './omegaup';
 import { types } from './api_types';
+import { SafeSessionStorage } from './safe_storage';
+import notificationsStore, {
+  MessageType,
+  NotificationPosition,
+} from './notificationsStore';
 
-export enum MessageType {
-  Danger = 'alert-danger',
-  Info = 'alert-info',
-  Success = 'alert-success',
-  Warning = 'alert-warning',
+// Re-export MessageType and NotificationPosition for backward compatibility and convenience
+export { MessageType, NotificationPosition };
+
+export interface NotificationOptions {
+  onDismiss?: () => void;
+  autoHide?: boolean;
+  position?: NotificationPosition;
 }
 
 export function navigateTo(href: string): void {
+  const [pathname, hash] = href.split('#');
+  if (pathname === window.location.pathname && hash != null) {
+    window.location.hash = hash;
+    return;
+  }
   window.location.href = href;
 }
 
@@ -87,70 +99,78 @@ export function displayStatus({
   message,
   type,
   autoHide,
+  position,
+  onDismiss,
 }: {
   message: string;
   type: MessageType;
   autoHide?: boolean;
+  position?: NotificationPosition;
+  onDismiss?: () => void;
 }): void {
-  if ($('#status .message').length == 0) {
-    console.error('Showing warning but there is no status div');
-  }
-
-  // Just in case this needs to be displayed but the UI wasn't set up yet.
-  $('#loading').hide();
-  $('#root').show();
-
-  $('#status .message').html(message);
-  const statusElement = $('#status');
-  let statusCounter = parseInt(statusElement.attr('data-counter') || '0');
-  if (statusCounter % 2 == 1) {
-    statusCounter++;
-  }
-  statusElement
-    .removeClass('alert-success alert-info alert-warning alert-danger')
-    .addClass(type)
-    .addClass('animating')
-    .attr('data-counter', statusCounter + 1)
-    .slideDown({
-      complete: () => {
-        statusElement
-          .removeClass('animating')
-          .attr('data-counter', statusCounter + 2);
-        if (type == 'alert-success' && autoHide) {
-          setTimeout(() => {
-            dismissNotifications(statusCounter + 2);
-          }, 5000);
-        }
-      },
-    });
-}
-
-export function error(message: string): void {
-  displayStatus({ message: message, type: MessageType.Danger });
-}
-
-export function info(message: string): void {
-  displayStatus({ message: message, type: MessageType.Info });
-}
-
-export function success(message: string, autoHide: boolean = true): void {
-  displayStatus({
-    message: message,
-    type: MessageType.Success,
-    autoHide: autoHide,
+  // Dispatch to Vuex store - the store action handles all visibility logic
+  notificationsStore.dispatch('displayStatus', {
+    message,
+    type,
+    autoHide,
+    position,
+    onDismiss,
   });
 }
 
-export function warning(message: string): void {
-  displayStatus({ message: message, type: MessageType.Warning });
+export function error(message: string, options?: NotificationOptions): void {
+  displayStatus({ message, type: MessageType.Danger, ...options });
 }
 
-export function apiError(response: { error?: string; payload?: any }): void {
+export function info(message: string, options?: NotificationOptions): void {
+  displayStatus({ message, type: MessageType.Info, ...options });
+}
+
+export function success(message: string, options?: NotificationOptions): void {
+  // Default autoHide to true for success messages unless explicitly set to false
+  displayStatus({
+    message,
+    type: MessageType.Success,
+    autoHide: options?.autoHide !== false,
+    position: options?.position,
+    onDismiss: options?.onDismiss,
+  });
+}
+
+const PENDING_SUCCESS_MESSAGE_KEY = 'omegaup-pending-success-message';
+
+export function persistSuccessMessage(message: string): void {
+  if (!message) {
+    return;
+  }
+  SafeSessionStorage.setItem(PENDING_SUCCESS_MESSAGE_KEY, message);
+}
+
+export function showPersistedSuccessMessage(): void {
+  const message = SafeSessionStorage.getItem(PENDING_SUCCESS_MESSAGE_KEY);
+  if (message === null) {
+    return;
+  }
+  SafeSessionStorage.removeItem(PENDING_SUCCESS_MESSAGE_KEY);
+  success(message);
+}
+
+export function warning(message: string, options?: NotificationOptions): void {
+  displayStatus({ message, type: MessageType.Warning, ...options });
+}
+
+export function apiError(
+  response: { error?: string | Error; payload?: any },
+  options?: NotificationOptions,
+): void {
   console.error(response);
   error(
-    response.error && response.payload
+    response.error instanceof Error
+      ? T.apiUnexpectedError
+      : response.error && response.payload
       ? formatString(response.error, response.payload)
       : (response.error || 'error').toString(),
+    options,
   );
 }
 
@@ -159,29 +179,9 @@ export function ignoreError(response: { error?: string; payload?: any }): void {
   return;
 }
 
-export function dismissNotifications(originalStatusCounter?: number): void {
-  const statusElement = $('#status');
-  let statusCounter = parseInt(statusElement.attr('data-counter') || '0');
-  if (
-    typeof originalStatusCounter == 'number' &&
-    statusCounter > originalStatusCounter
-  ) {
-    // This status has already been dismissed.
-    return;
-  }
-  if (statusCounter % 2 == 1) {
-    statusCounter++;
-  }
-  statusElement
-    .addClass('animating')
-    .attr('data-counter', statusCounter + 1)
-    .slideUp({
-      complete: () => {
-        statusElement
-          .removeClass('animating')
-          .attr('data-counter', statusCounter + 2);
-      },
-    });
+export function dismissNotifications(): void {
+  // Dispatch to Vuex store to hide notification
+  notificationsStore.dispatch('dismissNotifications');
 }
 
 type JSONType = any;
@@ -235,6 +235,20 @@ export function getFlag(country: string): string {
 }
 
 export function copyToClipboard(value: string): void {
+  if (navigator.clipboard && window.isSecureContext) {
+    // Use the Clipboard API if available and in a secure context
+    navigator.clipboard.writeText(value).catch((err) => {
+      console.error('Failed to copy text in a secure context: ', err);
+      fallbackCopyToclipboard(value);
+    });
+    return;
+  }
+
+  fallbackCopyToclipboard(value);
+}
+
+function fallbackCopyToclipboard(value: string): void {
+  // Fallback to the deprecated method for older browsers
   const tempInput = document.createElement('textarea');
 
   tempInput.style.position = 'absolute';
@@ -282,12 +296,36 @@ export function reportPageView(page: string): void {
   window.ga('send', 'pageview', page);
 }
 
+export enum NameDisplayOptions {
+  None = 0,
+  Name = 1,
+  Username = 2,
+  NameAndUsername = Name | Username,
+}
+
 export function rankingUsername(
   rank: omegaup.User & { virtual?: boolean },
+  displayOptions: NameDisplayOptions = NameDisplayOptions.NameAndUsername,
 ): string {
-  let username = rank.username;
-  if (!!rank.name && rank.name != rank.username)
+  let username = '';
+  if (
+    (displayOptions & NameDisplayOptions.Username) ==
+    NameDisplayOptions.Username
+  ) {
+    username = rank.username;
+  }
+  if (
+    (displayOptions & NameDisplayOptions.Name) == NameDisplayOptions.Name &&
+    !!rank.name &&
+    rank.name != rank.username
+  ) {
     username += ` (${escapeString(rank.name)})`;
+  }
+  if (username.length == 0) {
+    // In case we can't use name or don't have it available, fall back to
+    // username.
+    username = rank.username;
+  }
   if (rank.virtual)
     username = formatString(T.virtualSuffix, { username: username });
   return username;

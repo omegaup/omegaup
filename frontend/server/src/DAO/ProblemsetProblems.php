@@ -223,7 +223,7 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
                 INNER JOIN
                     Assignments a
                 ON
-                    a.problemset_id = pp.problemset_id
+                    a.problemset_id = ps.problemset_id
                 INNER JOIN
                     Courses c
                 ON
@@ -304,7 +304,7 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
 
     /*
      * Get relevant problems including problemset alias
-     * @return list<\OmegaUp\DAO\VO\Problems>
+     * @return list<array{alias: string, current_version: string, points: int, problem_id: int}>
      */
     final public static function getRelevantProblems(
         int $problemsetId
@@ -312,7 +312,7 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
         // Build SQL statement
         $sql = '
             SELECT
-                p.problem_id, p.alias, pp.version AS current_version
+                p.problem_id, p.alias, pp.version AS current_version, pp.points
             FROM
                 Problemset_Problems pp
             INNER JOIN
@@ -321,17 +321,8 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
                 pp.problemset_id = ?
             ORDER BY pp.`order`, `pp`.`problem_id` ASC;';
         $val = [$problemsetId];
-        $result = [];
-        /** @var array{alias: string, current_version: string, problem_id: int} $row */
-        foreach (
-            \OmegaUp\MySQLConnection::getInstance()->GetAll(
-                $sql,
-                $val
-            ) as $row
-        ) {
-            $result[] = new \OmegaUp\DAO\VO\Problems($row);
-        }
-        return $result;
+        /** @var list<array{alias: string, current_version: string, points: float, problem_id: int}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $val);
     }
 
     /**
@@ -612,12 +603,17 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
         $sql = '
             INSERT IGNORE INTO
                 Runs (
-                    submission_id, version, commit, verdict
+                    submission_id, version, commit, verdict, penalty, `time`
                 )
             SELECT
-                s.submission_id, ?, ?, "JE"
+                s.submission_id, ?, ?, "JE",
+                IFNULL(r.penalty, s.submit_delay), s.`time`
             FROM
                 Submissions s
+            LEFT JOIN
+                Runs r
+            ON
+                r.run_id = s.current_run_id
             WHERE
                 s.problemset_id = ? AND
                 s.problem_id = ?

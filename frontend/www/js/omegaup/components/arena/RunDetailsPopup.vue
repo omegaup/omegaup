@@ -1,14 +1,37 @@
 <template>
-  <omegaup-overlay-popup @dismiss="$emit('dismiss')">
+  <omegaup-overlay-popup
+    class="overlay-popup--wide"
+    @dismiss="$emit('dismiss')"
+  >
     <div v-if="data">
-      <form data-run-details-view>
+      <form data-run-details-view class="modal-form">
         <slot
           name="feedback"
           :feedback="data.feedback"
           :guid="data.guid"
           :is-admin="data.admin"
         ></slot>
-        <div v-if="data.groups">
+        <div class="source_code">
+          <h3>{{ T.wordsCode }}</h3>
+          <a v-if="data.source_link" download="data.zip" :href="data.source">{{
+            T.wordsDownload
+          }}</a>
+          <slot v-else name="code-view" :guid="data.guid">
+            <omegaup-arena-feedback-code-view
+              :language="language"
+              :value="source"
+              :feedback-map="feedbackMap"
+              :feedback-thread-map="feedbackThreadMap"
+              @save-feedback-list="
+                (feedbackList) => onSaveFeedbackList(feedbackList, data.guid)
+              "
+              @submit-feedback-thread="
+                (feedback) => onSubmitFeedbackThread(feedback, data.guid)
+              "
+            ></omegaup-arena-feedback-code-view>
+          </slot>
+        </div>
+        <div v-if="data.groups" class="cases">
           <h3>{{ T.wordsCases }}</h3>
           <div></div>
           <table class="w-100">
@@ -105,17 +128,6 @@
             </tbody>
           </table>
         </div>
-        <h3>{{ T.wordsSource }}</h3>
-        <a v-if="data.source_link" download="data.zip" :href="data.source">{{
-          T.wordsDownload
-        }}</a>
-        <slot v-else name="code-view">
-          <omegaup-arena-code-view
-            :language="data.language"
-            :readonly="true"
-            :value="data.source"
-          ></omegaup-arena-code-view>
-        </slot>
         <div v-if="data.compile_error" class="compile_error">
           <h3>{{ T.wordsCompilerOutput }}</h3>
           <pre class="compile_error">
@@ -139,22 +151,22 @@
                 >{{ T.wordsDownloadCode }}</a
               >
             </li>
-            <li>
-              <a
-                v-if="data.admin"
-                class="output"
-                :href="`/api/run/download/run_alias/${data.guid}/`"
-                >{{ T.wordsDownloadOutput }}</a
-              >
-            </li>
-            <li>
-              <a
-                v-if="data.admin"
-                class="details"
-                :href="`/api/run/download/run_alias/${data.guid}/complete/true/`"
-                >{{ T.wordsDownloadDetails }}</a
-              >
-            </li>
+            <template v-if="data.admin">
+              <li>
+                <a
+                  class="output"
+                  :href="`/api/run/download/run_alias/${data.guid}/`"
+                  >{{ T.wordsDownloadOutput }}</a
+                >
+              </li>
+              <li>
+                <a
+                  class="details"
+                  :href="`/api/run/download/run_alias/${data.guid}/complete/true/`"
+                  >{{ T.wordsDownloadDetails }}</a
+                >
+              </li>
+            </template>
           </ul>
         </div>
         <div v-if="data.judged_by" class="judged_by">
@@ -163,22 +175,30 @@
             <code v-text="data.judged_by"></code>
           </pre>
         </div>
+        <div class="guid">
+          <h3>{{ T.runGUID }}</h3>
+          <acronym :title="data.guid" data-run-guid>
+            <tt>{{ shortGuid }}</tt>
+          </acronym>
+        </div>
       </form>
     </div>
     <div v-else>
-      <clip-loader :color="'#678dd7'" :size="'3rem'"></clip-loader>
+      <div class="spinner-border text-info big" role="status">
+        <span class="sr-only">Loading...</span>
+      </div>
     </div>
   </omegaup-overlay-popup>
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
-import arena_CodeView from './CodeView.vue';
 import arena_DiffView from './DiffView.vue';
 import omegaup_OverlayPopup from '../OverlayPopup.vue';
-import ClipLoader from 'vue-spinner/src/ClipLoader.vue';
+import { ArenaCourseFeedback } from './Feedback.vue';
+import arena_FeedbackCodeView from './FeedbackCodeView.vue';
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -195,48 +215,98 @@ interface GroupVisibility {
 
 const EMPTY_FIELD = '∅';
 
-@Component({
+export default defineComponent({
+  name: 'ArenaRunDetailsPopup',
   components: {
     FontAwesomeIcon,
-    'clip-loader': ClipLoader,
-    'omegaup-arena-code-view': arena_CodeView,
     'omegaup-arena-diff-view': arena_DiffView,
     'omegaup-overlay-popup': omegaup_OverlayPopup,
+    'omegaup-arena-feedback-code-view': arena_FeedbackCodeView,
   },
-})
-export default class ArenaRunDetailsPopup extends Vue {
-  @Prop() data!: types.RunDetails;
-
-  EMPTY_FIELD = EMPTY_FIELD;
-  T = T;
-  groupVisible: GroupVisibility = {};
-
-  toggle(group: string): void {
-    const visible = this.groupVisible[group];
-    this.$set(this.groupVisible, group, !visible);
-  }
-
-  showDataCase(
-    cases: types.ProblemCasesContents,
-    caseName: string,
-    caseType: 'in' | 'out' | 'contestantOutput',
-  ): string {
-    return cases[caseName]?.[caseType] ?? EMPTY_FIELD;
-  }
-
-  shouldShowDiffs(caseName: string): boolean {
-    return (
-      this.data.show_diff === 'all' ||
-      (caseName === 'sample' && this.data.show_diff === 'examples')
-    );
-  }
-
-  getContestantOutput(cases: types.ProblemCasesContents, name: string): string {
-    return cases[name]?.contestantOutput ?? '';
-  }
-
-  contestScore(problemCase: types.CaseResult): number {
-    return problemCase.contest_score ?? problemCase.score;
-  }
-}
+  props: {
+    data: {
+      type: (null as unknown) as PropType<
+        (types.RunDetails & { groups?: types.RunDetailsGroup[] }) | null
+      >,
+      default: null,
+    },
+    feedbackMap: {
+      type: (Map as unknown) as PropType<Map<number, ArenaCourseFeedback>>,
+      default: () => new Map<number, ArenaCourseFeedback>(),
+    },
+    feedbackThreadMap: {
+      type: (Map as unknown) as PropType<Map<number, ArenaCourseFeedback>>,
+      default: () => new Map<number, ArenaCourseFeedback>(),
+    },
+  },
+  emits: ['dismiss'],
+  data() {
+    return {
+      EMPTY_FIELD,
+      T,
+      groupVisible: {} as GroupVisibility,
+    };
+  },
+  computed: {
+    language(): string | undefined {
+      return this.data?.language;
+    },
+    source(): string | undefined {
+      return this.data?.source;
+    },
+    shortGuid(): string {
+      return this.data?.guid ? this.data.guid.substring(0, 8) : '';
+    },
+  },
+  methods: {
+    toggle(group: string): void {
+      const visible = this.groupVisible[group];
+      this.$set(this.groupVisible, group, !visible);
+    },
+    showDataCase(
+      cases: types.ProblemCasesContents,
+      caseName: string,
+      caseType: 'in' | 'out' | 'contestantOutput',
+    ): string {
+      return cases[caseName]?.[caseType] ?? EMPTY_FIELD;
+    },
+    shouldShowDiffs(caseName: string): boolean {
+      return (
+        this.data?.show_diff === 'all' ||
+        (caseName === 'sample' && this.data?.show_diff === 'examples')
+      );
+    },
+    getContestantOutput(
+      cases: types.ProblemCasesContents,
+      name: string,
+    ): string {
+      return cases[name]?.contestantOutput ?? '';
+    },
+    contestScore(problemCase: types.CaseResult): number {
+      return problemCase.contest_score ?? problemCase.score;
+    },
+    onSaveFeedbackList(
+      feedbackList: { lineNumber: number; feedback: string }[],
+      guid: string,
+    ): void {
+      this.$parent?.$parent?.$parent?.$parent?.$emit('save-feedback-list', {
+        feedbackList,
+        guid,
+      });
+    },
+    onSubmitFeedbackThread(feedback: ArenaCourseFeedback, guid: string): void {
+      this.$parent?.$parent?.$parent?.$parent?.$emit('submit-feedback-thread', {
+        feedback,
+        guid,
+      });
+    },
+  },
+});
 </script>
+
+<style lang="scss" scoped>
+.big {
+  height: 3rem;
+  width: 3rem;
+}
+</style>

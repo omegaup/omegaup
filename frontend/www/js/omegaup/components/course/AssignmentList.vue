@@ -2,11 +2,18 @@
   <div class="omegaup-course-assignmentlist card">
     <h3 class="card-header">{{ T.wordsCourseContent }}</h3>
     <div class="card-body">
-      <div v-if="content.length === 0" class="card-body">
-        <div class="empty-table-message">
-          {{ T.courseContentEmpty }}
-        </div>
-      </div>
+      <omegaup-common-empty-state
+        v-if="content.length === 0"
+        :title="T.courseContentEmptyTitle"
+        :description="T.courseContentEmptyDescription"
+        :button-text="
+          assignmentFormMode === AssignmentFormMode.Default
+            ? T.courseAddContent
+            : ''
+        "
+        button-data-attribute="data-course-add-new-content"
+        @action="$emit('emit-new')"
+      ></omegaup-common-empty-state>
       <table v-else class="table table-striped">
         <thead>
           <tr>
@@ -46,6 +53,7 @@
             <td class="text-center">
               <button
                 v-tooltip="T.courseAssignmentEdit"
+                data-course-edit-content-button
                 class="btn btn-link"
                 @click="$emit('emit-edit', assignment)"
               >
@@ -92,7 +100,9 @@
       </div>
     </div>
     <div
-      v-show="assignmentFormMode === AssignmentFormMode.Default"
+      v-show="
+        assignmentFormMode === AssignmentFormMode.Default && content.length > 0
+      "
       class="card-footer"
     >
       <form class="new">
@@ -100,6 +110,7 @@
           <div class="form-group col-md-12 mb-0">
             <div class="text-right">
               <button
+                data-course-add-new-content
                 class="btn btn-primary"
                 type="submit"
                 @click.prevent="$emit('emit-new')"
@@ -115,6 +126,7 @@
 </template>
 
 <script lang="ts">
+import common_EmptyState from '../common/EmptyState.vue';
 import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import { types } from '../../api_types';
@@ -136,6 +148,7 @@ library.add(fas);
     'font-awesome-icon': FontAwesomeIcon,
     'font-awesome-layers': FontAwesomeLayers,
     'font-awesome-layers-text': FontAwesomeLayersText,
+    'omegaup-common-empty-state': common_EmptyState,
   },
   directives: {
     tooltip: VTooltip,

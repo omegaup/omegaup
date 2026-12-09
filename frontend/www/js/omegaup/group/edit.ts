@@ -40,6 +40,9 @@ OmegaUp.on('ready', () => {
       searchResultUsers: [] as types.ListItem[],
       searchResultSchools: searchResultSchools,
     }),
+    beforeDestroy() {
+      window.removeEventListener('hashchange', onHashChange);
+    },
     methods: {
       refreshGroupScoreboards: (): void => {
         api.Group.details({ group_alias: payload.groupAlias })
@@ -76,8 +79,13 @@ OmegaUp.on('ready', () => {
           userErrorRow: this.userErrorRow,
           searchResultUsers: this.searchResultUsers,
           searchResultSchools: this.searchResultSchools,
+          hasVisitedSection: payload.hasVisitedSection,
         },
         on: {
+          'update:tab': (newTab: AvailableTabs) => {
+            this.tab = newTab;
+            window.location.hash = `#${newTab}`;
+          },
           'update-group': (name: string, description: string) => {
             api.Group.update({
               alias: payload.groupAlias,
@@ -324,4 +332,17 @@ OmegaUp.on('ready', () => {
       });
     },
   });
+  function onHashChange(): void {
+    const hash = window.location.hash.substring(1).split('#')[0];
+
+    if (!Object.values(AvailableTabs).includes(hash as AvailableTabs)) {
+      groupEdit.tab = AvailableTabs.Members;
+      return;
+    }
+
+    groupEdit.tab = hash as AvailableTabs;
+  }
+
+  window.addEventListener('hashchange', onHashChange);
+  onHashChange();
 });

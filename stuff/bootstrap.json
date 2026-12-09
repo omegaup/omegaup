@@ -22,7 +22,7 @@
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
 					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"selected_tags": "[{\"tagname\":\"problemTagArithmetic\",\"public\":true},{\"tagname\":\"problemTagInputAndOutput\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -48,7 +48,7 @@
 					"languages": "",
 					"email_clarifications": 1,
 					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"selected_tags": "[{\"tagname\":\"problemTagInputAndOutput\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/readonlylecture.zip"
@@ -74,7 +74,7 @@
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
 					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"selected_tags": "[{\"tagname\":\"problemTagConditionals\",\"public\":true},{\"tagname\":\"problemTagArithmetic\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/triangulos.zip"
@@ -99,8 +99,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateMathsInProgramming",
+					"selected_tags": "[{\"tagname\":\"problemTagArithmetic\",\"public\":true},{\"tagname\":\"problemTagConditionals\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/triangulos_interactive.zip"
@@ -125,7 +125,7 @@
 					"languages": "kp,kj",
 					"email_clarifications": 1,
 					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"selected_tags": "[{\"tagname\":\"problemTagSimulation\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/karel_helloworld.zip"
@@ -151,7 +151,7 @@
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
 					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"selected_tags": "[{\"tagname\":\"problemTagArithmetic\",\"public\":true},{\"tagname\":\"problemTagInputAndOutput\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -176,8 +176,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateMathsInProgramming",
+					"selected_tags": "[{\"tagname\":\"problemTagArithmetic\",\"public\":true},{\"tagname\":\"problemTagNumberTheory\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -202,8 +202,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateMathsInProgramming",
+					"selected_tags": "[{\"tagname\":\"problemTagArithmetic\",\"public\":true},{\"tagname\":\"problemTagDivisibilityRules\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -228,8 +228,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateDataStructuresAndAlgorithms",
+					"selected_tags": "[{\"tagname\":\"problemTagStringMatching\",\"public\":true},{\"tagname\":\"problemTagArrays\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -254,8 +254,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateDataStructuresAndAlgorithms",
+					"selected_tags": "[{\"tagname\":\"problemTagStacks\",\"public\":true},{\"tagname\":\"problemTagArrays\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -280,8 +280,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateDataStructuresAndAlgorithms",
+					"selected_tags": "[{\"tagname\":\"problemTagQueues\",\"public\":true},{\"tagname\":\"problemTagArrays\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -306,8 +306,8 @@
 					"allow_user_add_tags": "true",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
 					"email_clarifications": 1,
-					"problem_level": "problemLevelBasicIntroductionToProgramming",
-					"selected_tags": "[{\"tagname\":\"problemTagBinarySearchTree\",\"public\":true}]"
+					"problem_level": "problemLevelIntermediateDataStructuresAndAlgorithms",
+					"selected_tags": "[{\"tagname\":\"problemTagQueues\",\"public\":true},{\"tagname\":\"problemTagLinkedLists\",\"public\":true}]"
 				},
 				"files": {
 					"problem_contents": "frontend/tests/resources/testproblem.zip"
@@ -471,6 +471,358 @@
 					"contest_alias": "pasado",
 					"admission_mode": "public",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js"
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Subtasks",
+					"alias": "subtasks",
+					"description": "Concurso con subtareas",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+86400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "max_per_group",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/addProblem/",
+				"params": {
+					"contest_alias": "subtasks",
+					"problem_alias": "triangulos",
+					"points": 100
+				}
+			},
+			{
+				"api": "/contest/addProblem/",
+				"params": {
+					"contest_alias": "subtasks",
+					"problem_alias": "sumas",
+					"points": 100
+				}
+			},
+			{
+				"api": "/contest/addProblem/",
+				"params": {
+					"contest_alias": "subtasks",
+					"problem_alias": "triangulos-interactive",
+					"points": 100
+				}
+			},
+			{
+				"api": "/contest/addProblem/",
+				"params": {
+					"contest_alias": "subtasks",
+					"problem_alias": "colas",
+					"points": 100
+				}
+			},
+			{
+				"api": "/contest/update/",
+				"params": {
+					"contest_alias": "subtasks",
+					"admission_mode": "public",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js"
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 3 meses",
+					"alias": "concurso_3meses",
+					"description": "Concurso que inicia en 3 meses",
+					"start_time": "$NOW$+7776000",
+					"finish_time": "$NOW$+7783200",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 1 mes",
+					"alias": "concurso_1mes",
+					"description": "Concurso que inicia en 1 mes",
+					"start_time": "$NOW$+2592000",
+					"finish_time": "$NOW$+2599200",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 7 días",
+					"alias": "concurso_7dias",
+					"description": "Concurso que inicia en 7 días",
+					"start_time": "$NOW$+604800",
+					"finish_time": "$NOW$+605600",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 2 días",
+					"alias": "concurso_2dias",
+					"description": "Concurso que inicia en 2 días",
+					"start_time": "$NOW$+172800",
+					"finish_time": "$NOW$+173600",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 23 horas",
+					"alias": "concurso_23horas",
+					"description": "Concurso que inicia en 23 horas",
+					"start_time": "$NOW$+82800",
+					"finish_time": "$NOW$+84600",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 1 hora",
+					"alias": "concurso_1hora",
+					"description": "Concurso que inicia en 1 hora",
+					"start_time": "$NOW$+3600",
+					"finish_time": "$NOW$+10800",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso en 2 minutos",
+					"alias": "concurso_2min",
+					"description": "Concurso que inicia en 2 minutos",
+					"start_time": "$NOW$+120",
+					"finish_time": "$NOW$+1920",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso corriendo 5 minutos",
+					"alias": "concurso_5min",
+					"description": "Concurso que está corriendo y dura 5 minutos",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+300",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso corriendo 1 hora",
+					"alias": "concurso_1hora_run",
+					"description": "Concurso que está corriendo y dura 1 hora",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+3600",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso corriendo 1 día",
+					"alias": "concurso_1dia_run",
+					"description": "Concurso que está corriendo y dura 1 día",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+86400",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso corriendo 7 días",
+					"alias": "concurso_7dias_run",
+					"description": "Concurso que está corriendo y dura 7 días",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+604800",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"title": "Concurso corriendo 1 mes",
+					"alias": "concurso_1mes_run",
+					"description": "Concurso que está corriendo y dura 1 mes",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+2592000",
+					"visibility": 1,
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 120,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
 				}
 			},
 			{
@@ -800,6 +1152,646 @@
 					"course_alias": "curso-publico",
 					"share_user_information": "true",
 					"accept_teacher": "false"
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest A",
+					"alias": "contest_A",
+					"description": "Generic contest A",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+10800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest C",
+					"alias": "contest_C",
+					"description": "Generic contest C",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+18000",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest D",
+					"alias": "contest_D",
+					"description": "Generic contest D",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+75600",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest F",
+					"alias": "contest_F",
+					"description": "Generic contest F",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+86400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest Z",
+					"alias": "contest_Z",
+					"description": "Generic contest Z",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+72000",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest B",
+					"alias": "contest_B",
+					"description": "Generic contest B",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+36000",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest Y",
+					"alias": "contest_Y",
+					"description": "Generic contest Y",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+7200",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest E",
+					"alias": "contest_E",
+					"description": "Generic contest E",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+3600",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest G",
+					"alias": "contest_G",
+					"description": "Generic contest G",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+21600",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest J",
+					"alias": "contest_J",
+					"description": "Generic contest J",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+25200",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest H",
+					"alias": "contest_H",
+					"description": "Generic contest H",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+32400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest M",
+					"alias": "contest_M",
+					"description": "Generic contest M",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+28800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest I",
+					"alias": "contest_I",
+					"description": "Generic contest I",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+43200",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest K",
+					"alias": "contest_K",
+					"description": "Generic contest K",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+54000",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest L",
+					"alias": "contest_L",
+					"description": "Generic contest L",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+46800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest O",
+					"alias": "contest_O",
+					"description": "Generic contest O",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+1800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest N",
+					"alias": "contest_N",
+					"description": "Generic contest N",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+64800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest P",
+					"alias": "contest_P",
+					"description": "Generic contest P",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+39600",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest Q",
+					"alias": "contest_Q",
+					"description": "Generic contest Q",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+14400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest T",
+					"alias": "contest_T",
+					"description": "Generic contest T",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+50400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest W",
+					"alias": "contest_W",
+					"description": "Generic contest W",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+57600",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest R",
+					"alias": "contest_R",
+					"description": "Generic contest R",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+68400",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest V",
+					"alias": "contest_V",
+					"description": "Generic contest V",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+79200",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest S",
+					"alias": "contest_S",
+					"description": "Generic contest S",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+61200",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest U",
+					"alias": "contest_U",
+					"description": "Generic contest U",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+82800",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/contest/create/",
+				"params": {
+					"visibility": 1,
+					"title": "Contest X",
+					"alias": "contest_X",
+					"description": "Generic contest X",
+					"start_time": "$NOW$",
+					"finish_time": "$NOW$+90000",
+					"window_length": "0",
+					"scoreboard": 100,
+					"score_mode" : "partial",
+					"points_decay_factor": 0,
+					"submissions_gap": 1200,
+					"penalty": 0,
+					"feedback": "detailed",
+					"penalty_type": "contest_start",
+					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js",
+					"penalty_calc_policy": "sum",
+					"admission_mode": "private",
+					"show_scoreboard_after": "true",
+					"certificate_cutoff": 2
+				}
+			},
+			{
+				"api": "/user/create/",
+				"params": {
+					"username": "test_reviewer_0",
+					"email": "test_reviewer_0@localhost.localdomain",
+					"password": "test_reviewer_0"
+				}
+			},
+			{
+				"api": "/group/addUser/",
+				"fail_ok": true,
+				"params": {
+					"group_alias": "omegaup:quality-reviewer",
+					"usernameOrEmail": "test_reviewer_0"
 				}
 			}
 		]
@@ -1616,7 +2608,7 @@
 				"fail_ok": true,
 				"params": {
 					"problem_alias": "sumas",
-					"problemset_id": 3,
+					"problemset_id": 4,
 					"language": "py3",
 					"source": "print(1)"
 				}
@@ -1638,7 +2630,7 @@
 				"fail_ok": true,
 				"params": {
 					"problem_alias": "sumas",
-					"problemset_id": 5,
+					"problemset_id": 6,
 					"language": "py3",
 					"source": "print(1)"
 				}
@@ -1652,8 +2644,94 @@
 				"api": "/contest/update/",
 				"params": {
 					"contest_alias": "pasado",
-					"finish_time": "$NOW$",
+					"finish_time": "$NOW$+1",
 					"languages": "c11-gcc,c11-clang,cpp11-gcc,cpp11-clang,cpp17-gcc,cpp17-clang,cpp20-gcc,cpp20-clang,java,kt,py2,py3,rb,cs,pas,hs,lua,go,rs,js"
+				}
+			}
+		]
+	},
+	{
+		"username": "test_reviewer_0",
+		"password": "test_reviewer_0",
+		"requests": [
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "sumas",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelBasicIntroductionToProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "triangulos",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelBasicIntroductionToProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "triangulos-interactive",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateMathsInProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "karel-helloworld",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelBasicIntroductionToProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "restas",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelBasicIntroductionToProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "multiplicaciones",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateMathsInProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "divisiones",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateMathsInProgramming\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "pilas",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateDataStructuresAndAlgorithms\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "filas",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateDataStructuresAndAlgorithms\"}"
+				}
+			},
+			{
+				"api": "/qualityNomination/create/",
+				"params": {
+					"problem_alias": "colas",
+					"nomination": "quality_tag",
+					"contents": "{\"quality_seal\": true, \"tag\": \"problemLevelIntermediateDataStructuresAndAlgorithms\"}"
 				}
 			}
 		]

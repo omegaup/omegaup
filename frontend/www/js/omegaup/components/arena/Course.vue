@@ -2,8 +2,8 @@
   <omegaup-arena
     :active-tab="activeTab"
     :title="currentAssignment.name"
-    :should-show-runs="isAdmin || isTeachingAssistant"
-    :should-show-ranking="course.admission_mode !== 'public'"
+    :should-show-runs="isAdmin"
+    :should-show-ranking="showRanking"
     @update:activeTab="(selectedTab) => $emit('update:activeTab', selectedTab)"
   >
     <template #socket-status>
@@ -67,6 +67,7 @@
             <omegaup-problem-details
               :user="{ loggedIn: true, admin: false, reviewer: false }"
               :next-submission-timestamp="currentNextSubmissionTimestamp"
+              :next-execution-timestamp="currentNextExecutionTimestamp"
               :problem="problemInfo"
               :nomination-status="
                 problemInfo ? problemInfo.nominationStatus : null
@@ -80,12 +81,15 @@
               :run-details-data="runDetailsData"
               :problem-alias="problemAlias"
               :in-contest-or-course="true"
+              :feedback-map="feedbackMap"
+              :feedback-thread-map="feedbackThreadMap"
               @request-feedback="(guid) => $emit('request-feedback', guid)"
               @update:activeTab="
                 (selectedTab) =>
                   $emit('reset-hash', { selectedTab, problemAlias })
               "
               @submit-run="onRunSubmitted"
+              @execute-run="onRunExecuted"
               @show-run="onRunDetails"
               @submit-promotion="
                 (request) => $emit('submit-promotion', request)
@@ -131,9 +135,8 @@
         <template #scoreboard-header><div></div></template>
       </omegaup-arena-scoreboard>
     </template>
-    <template #arena-runs>
-      <omegaup-arena-runs
-        v-if="isAdmin"
+    <template v-if="isAdmin" #arena-runs>
+      <omegaup-arena-runs-for-courses
         :show-all-runs="true"
         :contest-alias="currentAssignment.alias"
         :runs="allRuns"
@@ -141,9 +144,10 @@
         :show-problem="true"
         :show-details="true"
         :show-disqualify="true"
-        :show-pager="true"
+        :show-filters="true"
         :show-rejudge="true"
         :show-user="true"
+        :items-per-page="100"
         :problemset-problems="Object.values(problems)"
         :search-result-users="searchResultUsers"
         :search-result-problems="searchResultProblems"
@@ -158,7 +162,7 @@
       >
         <template #title><div></div></template>
         <template #runs><div></div></template>
-      </omegaup-arena-runs>
+      </omegaup-arena-runs-for-courses>
       <omegaup-overlay
         v-if="isAdmin"
         :show-overlay="currentPopupDisplayed !== PopupDisplayed.None"
@@ -178,10 +182,23 @@
                 @set-feedback="(request) => $emit('set-feedback', request)"
               ></omegaup-submission-feedback>
             </template>
-            <template #code-view>
+            <template #code-view="{ guid }">
               <omegaup-arena-feedback-code-view
-                :language="runDetailsData.language"
-                :value="runDetailsData.source"
+                :language="language"
+                :value="source"
+                :readonly="false"
+                :feedback-map="feedbackMap"
+                :feedback-thread-map="feedbackThreadMap"
+                :current-user-class-name="currentUserClassName"
+                :current-username="currentUsername"
+                @save-feedback-list="
+                  (feedbackList) =>
+                    $emit('save-feedback-list', { feedbackList, guid })
+                "
+                @submit-feedback-thread="
+                  (feedback) =>
+                    $emit('submit-feedback-thread', { feedback, guid })
+                "
               ></omegaup-arena-feedback-code-view>
             </template>
           </omegaup-arena-rundetails-popup>
@@ -196,6 +213,9 @@
           :problem-alias="problems.length != 0 ? problems[0].alias : null"
           :username="isAdmin && users.length != 0 ? users[0].username : null"
           :clarifications="currentClarifications"
+          :pager-items="course.clarificationsPagerItems"
+          :page="course.clarificationsPage"
+          :page-size="course.clarificationsPageSize"
           :is-admin="isAdmin"
           :allow-filter-by-assignment="true"
           :show-new-clarification-popup="showNewClarificationPopup"
@@ -227,6 +247,7 @@ import arena_ClarificationList from './ClarificationList.vue';
 import arena_NavbarAssignments from './NavbarAssignments.vue';
 import arena_NavbarProblems from './NavbarProblems.vue';
 import arena_Runs from './Runs.vue';
+import arena_RunsForCourses from '../arena/RunsForCourses.vue';
 import arena_RunDetailsPopup from '../arena/RunDetailsPopup.vue';
 import omegaup_Overlay from '../Overlay.vue';
 import arena_Scoreboard from './Scoreboard.vue';
@@ -237,6 +258,7 @@ import submission_Feedback from '../submissions/Feedback.vue';
 import { SocketStatus } from '../../arena/events_socket';
 import { SubmissionRequest } from '../../arena/submissions';
 import arena_FeedbackCodeView from './FeedbackCodeView.vue';
+import { ArenaCourseFeedback } from './Feedback.vue';
 
 @Component({
   components: {
@@ -245,6 +267,7 @@ import arena_FeedbackCodeView from './FeedbackCodeView.vue';
     'omegaup-arena-navbar-assignments': arena_NavbarAssignments,
     'omegaup-arena-navbar-problems': arena_NavbarProblems,
     'omegaup-arena-runs': arena_Runs,
+    'omegaup-arena-runs-for-courses': arena_RunsForCourses,
     'omegaup-arena-rundetails-popup': arena_RunDetailsPopup,
     'omegaup-overlay': omegaup_Overlay,
     'omegaup-arena-scoreboard': arena_Scoreboard,
@@ -274,21 +297,32 @@ export default class ArenaCourse extends Vue {
   @Prop({ default: null }) allRuns!: null | types.Run[];
   @Prop({ default: null }) runDetailsData!: types.RunDetails | null;
   @Prop({ default: null }) nextSubmissionTimestamp!: Date | null;
+  @Prop({ default: null }) nextExecutionTimestamp!: Date | null;
   @Prop({ default: false })
   shouldShowFirstAssociatedIdentityRunWarning!: boolean;
+  @Prop({ default: false }) showRanking!: boolean;
   @Prop() totalRuns!: number;
   @Prop() searchResultUsers!: types.ListItem[];
-  @Prop({ default: false }) isTeachingAssistant!: boolean;
+  @Prop({ default: () => new Map<number, ArenaCourseFeedback>() })
+  feedbackMap!: Map<number, ArenaCourseFeedback>;
+  @Prop({ default: () => new Map<number, ArenaCourseFeedback>() })
+  feedbackThreadMap!: Map<number, ArenaCourseFeedback>;
+  @Prop() currentUsername!: string;
+  @Prop() currentUserClassName!: string;
 
   T = T;
   omegaup = omegaup;
   PopupDisplayed = PopupDisplayed;
-  isAdmin = this.course.is_admin || this.course.is_curator;
+  isAdmin =
+    this.course.is_admin ||
+    this.course.is_curator ||
+    this.course.is_teaching_assistant;
   currentClarifications = this.clarifications;
   activeProblem: types.NavbarProblemsetProblem | null = this.problem;
   currentRunDetailsData = this.runDetailsData;
   currentPopupDisplayed = this.popupDisplayed;
   currentNextSubmissionTimestamp = this.nextSubmissionTimestamp;
+  currentNextExecutionTimestamp = this.nextExecutionTimestamp;
   now = new Date();
   INF = '∞';
 
@@ -369,6 +403,14 @@ export default class ArenaCourse extends Vue {
     }));
   }
 
+  get language(): string | undefined {
+    return this.runDetailsData?.language;
+  }
+
+  get source(): string | undefined {
+    return this.runDetailsData?.source;
+  }
+
   onPopupDismissed(): void {
     this.currentPopupDisplayed = PopupDisplayed.None;
     this.currentRunDetailsData = null;
@@ -400,6 +442,10 @@ export default class ArenaCourse extends Vue {
     });
   }
 
+  onRunExecuted(): void {
+    this.$emit('execute-run', { target: this });
+  }
+
   @Watch('problem')
   onActiveProblemChanged(newValue: types.NavbarProblemsetProblem | null): void {
     const currentProblem = this.currentAssignment.problems?.find(
@@ -420,6 +466,8 @@ export default class ArenaCourse extends Vue {
     }
     this.currentNextSubmissionTimestamp =
       newValue.nextSubmissionTimestamp ?? null;
+    this.currentNextExecutionTimestamp =
+      newValue.nextExecutionTimestamp ?? null;
   }
 
   @Watch('runDetailsData')

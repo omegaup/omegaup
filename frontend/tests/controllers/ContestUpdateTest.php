@@ -4,6 +4,38 @@
  */
 class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     /**
+     * Check in DB for problem added to or updated in contest
+     *
+     * @param string $problemData
+     * @param string $contestData
+     * @param float $points
+     * @param int $orderInContest
+     */
+    public static function assertProblemAddedToOrUpdatedInContest(
+        string $problemAlias,
+        string $contestAlias,
+        float $points,
+        int $orderInContest
+    ) {
+        // Get problem and contest from DB
+        $problem = \OmegaUp\DAO\Problems::getByAlias(
+            $problemAlias
+        );
+        $contest = \OmegaUp\DAO\Contests::getByAlias(
+            $contestAlias
+        );
+
+        // Get problem-contest and verify it
+        $problemsetProblems = \OmegaUp\DAO\ProblemsetProblems::getByPK(
+            $contest->problemset_id,
+            $problem->problem_id
+        );
+        self::assertNotNull($problemsetProblems);
+        self::assertSame($points, $problemsetProblems->points);
+        self::assertSame($orderInContest, $problemsetProblems->order);
+    }
+
+    /**
      * Only update the contest title. Rest should stay the same
      */
     public function testUpdateContestTitle() {
@@ -124,6 +156,96 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * Update when there are too many problems in the contest.
+     */
+    public function testUpdateWhenTooManyProblemsInContest() {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        $login = self::login($contestData['director']);
+
+        for ($i = 0; $i < MAX_PROBLEMS_IN_CONTEST - 1; $i++) {
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblemWithAuthor(
+                $contestData['director'],
+                $login
+            );
+
+            $response = \OmegaUp\Controllers\Contest::apiAddProblem(new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['contest']->alias,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'points' => 100,
+                'order_in_contest' => $i + 1,
+            ]));
+            $this->assertSame('ok', $response['status']);
+            self::assertProblemAddedToOrUpdatedInContest(
+                $problemData['request']['problem_alias'],
+                $contestData['contest']->alias,
+                100,
+                $i + 1
+            );
+        }
+
+        // Add the last allowed problem to the contest.
+        $lastProblemData = \OmegaUp\Test\Factories\Problem::createProblemWithAuthor(
+            $contestData['director'],
+            $login
+        );
+
+        $lastProblemResponse = \OmegaUp\Controllers\Contest::apiAddProblem(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['contest']->alias,
+            'problem_alias' => $lastProblemData['request']['problem_alias'],
+            'points' => 100,
+            'order_in_contest' => MAX_PROBLEMS_IN_CONTEST,
+        ]));
+        $this->assertSame('ok', $lastProblemResponse['status']);
+        self::assertProblemAddedToOrUpdatedInContest(
+            $lastProblemData['request']['problem_alias'],
+            $contestData['contest']->alias,
+            100,
+            $i + 1
+        );
+
+        // Try to insert one more problem than is allowed, and it should fail this time.
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblemWithAuthor(
+            $contestData['director'],
+            $login
+        );
+        try {
+            $response = \OmegaUp\Controllers\Contest::apiAddProblem(new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['contest']->alias,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'points' => 100,
+                'order_in_contest' => MAX_PROBLEMS_IN_CONTEST + 1,
+            ]));
+            $this->fail('Should have failed adding the problem to the contest');
+        } catch (\OmegaUp\Exceptions\ApiException $e) {
+            $this->assertSame(
+                $e->getMessage(),
+                'contestAddproblemTooManyProblems'
+            );
+        }
+
+        // Update a problem that's already in the contest, it will work again.
+        $lastProblemUpdateResponse = \OmegaUp\Controllers\Contest::apiAddProblem(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['contest']->alias,
+                'problem_alias' => $lastProblemData['request']['problem_alias'],
+                'points' => 50,
+                'order_in_contest' => MAX_PROBLEMS_IN_CONTEST,
+            ])
+        );
+        $this->assertSame('ok', $lastProblemUpdateResponse['status']);
+        self::assertProblemAddedToOrUpdatedInContest(
+            $lastProblemData['request']['problem_alias'],
+            $contestData['contest']->alias,
+            50,
+            $i + 1
+        );
+    }
+
+    /**
      * Update from private to public with problems added
      */
     public function testUpdatePrivateContestToPublicWithProblems() {
@@ -234,6 +356,66 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
             $this->fail('Should have failed');
         } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
             $this->assertSame('contestLengthTooLong', $e->getMessage());
+            $this->assertStringContainsString('31', $e->getErrorMessage());
+        }
+    }
+
+    /**
+     * Sys-admin contest admins can extend contests up to 60 days
+     */
+    public function testUpdateContestLengthAsSysAdmin() {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        ['identity' => $admin] = \OmegaUp\Test\Factories\User::createAdminUser();
+        \OmegaUp\Test\Factories\Contest::addAdminUser($contestData, $admin);
+
+        $contest = \OmegaUp\DAO\Contests::getByAlias(
+            $contestData['request']['alias']
+        );
+        $startTime = \OmegaUp\DAO\DAO::fromMySQLTimestamp(
+            $contest->start_time
+        )->time;
+        $newFinishTime = $startTime + (60 * 60 * 24 * 60);
+
+        $login = self::login($admin);
+        $response = \OmegaUp\Controllers\Contest::apiUpdate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+                'finish_time' => $newFinishTime,
+            ])
+        );
+        $this->assertSame('ok', $response['status']);
+    }
+
+    /**
+     * Sys-admin contest admins cannot exceed 60 days
+     */
+    public function testUpdateContestTooLongAsSysAdmin() {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        ['identity' => $admin] = \OmegaUp\Test\Factories\User::createAdminUser();
+        \OmegaUp\Test\Factories\Contest::addAdminUser($contestData, $admin);
+
+        $contest = \OmegaUp\DAO\Contests::getByAlias(
+            $contestData['request']['alias']
+        );
+        $startTime = \OmegaUp\DAO\DAO::fromMySQLTimestamp(
+            $contest->start_time
+        )->time;
+        $newFinishTime = $startTime + (60 * 60 * 24 * 61);
+
+        $login = self::login($admin);
+        try {
+            \OmegaUp\Controllers\Contest::apiUpdate(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'contest_alias' => $contestData['request']['alias'],
+                    'finish_time' => $newFinishTime,
+                ])
+            );
+            $this->fail('Should have failed');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('contestLengthTooLong', $e->getMessage());
+            $this->assertStringContainsString('60', $e->getErrorMessage());
         }
     }
 
@@ -372,14 +554,19 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     public function testUpdatePenaltyTypeFromAContest() {
         $originalTime = new \OmegaUp\Timestamp(\OmegaUp\Time::get());
 
+        $penaltyType = 'contest_start';
+
         // Create a contest with one problem.
-        $contestData = \OmegaUp\Test\Factories\Contest::createContest(new \OmegaUp\Test\Factories\ContestParams([
-            'startTime' => $originalTime,
-            'lastUpdated' => $originalTime,
-            'finishTime' => new \OmegaUp\Timestamp(
-                $originalTime->time + 60 * 60
-            ),
-        ]));
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'penaltyType' => $penaltyType,
+                'startTime' => $originalTime,
+                'lastUpdated' => $originalTime,
+                'finishTime' => new \OmegaUp\Timestamp(
+                    $originalTime->time + 60 * 60
+                ),
+            ])
+        );
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
         \OmegaUp\Test\Factories\Contest::addProblemToContest(
             $problemData,
@@ -945,7 +1132,7 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
-     * Director extends time to user that joined the contest when it is almost is over
+     * Director extends time to user that joined the contest when it is almost over
      */
     public function testExtendTimeAtTheEndOfTheContest() {
         // Get a problem
@@ -1176,9 +1363,9 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     public function scoreModeValueProvider(): array {
         return [
             ['all_or_nothing', 1, 0.0, 0.05],
-            /*['partial',  1, 0.05, 0.0],
+            ['partial',  1, 0.05, 0.0],
             ['all_or_nothing', 100, 0.0, 5.0],
-            ['partial', 100, 5.0, 0.0],]*/
+            ['partial', 100, 5.0, 0.0],
         ];
     }
 
@@ -1652,5 +1839,230 @@ class ContestUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         );
 
         $this->assertSame($response->score_mode, $newScoreModeExpected);
+    }
+
+    /**
+     * A PHPUnit data provider for the test with different penalty types.
+     *
+     * @return list<array{0:string, 1: int, 2: float, 3: float}>
+     */
+    public function penaltyTypeProvider(): array {
+        return [
+            ['contest_start', 'runtime', null],
+            ['contest_start', 'none', 0],
+            ['contest_start', 'problem_open', 5],
+            ['runtime', 'none', 0],
+            ['runtime', 'problem_open', 5],
+            ['runtime', 'contest_start', 10],
+            ['none', 'problem_open', 5],
+            ['none', 'contest_start', 10],
+            ['none', 'runtime', null],
+            ['problem_open', 'contest_start', 10],
+            ['problem_open', 'runtime', null],
+            ['problem_open', 'none', 0],
+        ];
+    }
+
+    /**
+     * Contestant submits runs and admin edits the problem version and then
+     * edits the penalty type of an active contest
+     *
+     * @dataProvider penaltyTypeProvider
+     */
+    public function testUpdatePenaltyTypeFromAContestWhenProblemVersionIsUpdated(
+        string $originalPenaltyType,
+        string $updatedPenaltyType,
+        ?int $expectedPenalty
+    ) {
+        $originalTime = new \OmegaUp\Timestamp(\OmegaUp\Time::get());
+
+        // Create a contest with one problem.
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'penaltyType' => $originalPenaltyType,
+                'startTime' => $originalTime,
+                'lastUpdated' => $originalTime,
+                'finishTime' => new \OmegaUp\Timestamp(
+                    $originalTime->time + 60 * 60
+                ),
+            ])
+        );
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
+
+        // Create a run
+        {
+            \OmegaUp\Time::setTimeForTesting($originalTime->time + 5 * 60);
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+            \OmegaUp\Test\Factories\Contest::addUser($contestData, $identity);
+
+            // The problem is opened 5 minutes after contest starts.
+            \OmegaUp\Test\Factories\Contest::openContest(
+                $contestData['contest'],
+                $identity
+            );
+            \OmegaUp\Test\Factories\Contest::openProblemInContest(
+                $contestData,
+                $problemData,
+                $identity
+            );
+
+            // The run is sent 10 minutes after contest starts.
+            \OmegaUp\Time::setTimeForTesting($originalTime->time + 10 * 60);
+            $runData = \OmegaUp\Test\Factories\Run::createRun(
+                $problemData,
+                $contestData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData, 1.0, 'AC', 10);
+            \OmegaUp\Time::setTimeForTesting($originalTime->time);
+        }
+
+        $problemAdminLogin = self::login($problemData['author']);
+
+        // Change the problem to something completely different.
+        $_FILES['problem_contents']['tmp_name'] = OMEGAUP_TEST_RESOURCES_ROOT . 'mrkareltastic.zip';
+        $detourGrader = new \OmegaUp\Test\ScopedGraderDetour();
+        $response = \OmegaUp\Controllers\Problem::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $problemAdminLogin->auth_token,
+            'problem_alias' => $problemData['problem']->alias,
+            'message' => 'Changed to mrkareltastic',
+            'validator' => 'token',
+            'time_limit' => 1000,
+            'overall_wall_time_limit' => 30000,
+            'validator_time_limit' => 0,
+            'extra_wall_time' => 1000,
+            'memory_limit' => 64000,
+            'output_limit' => 20480,
+        ]));
+        $this->assertTrue($response['rejudged']);
+        $this->assertSame(1, $detourGrader->getGraderCallCount());
+        unset($_FILES['problem_contents']);
+        foreach ($detourGrader->getRuns() as $run) {
+            \OmegaUp\Test\Factories\Run::gradeRun(
+                null,
+                0,
+                'WA',
+                null,
+                null,
+                $run->run_id
+            );
+        }
+
+        $versionData = \OmegaUp\Controllers\Problem::apiVersions(
+            new \OmegaUp\Request([
+                'auth_token' => $problemAdminLogin->auth_token,
+                'problem_alias' => $problemData['problem']->alias,
+            ])
+        );
+
+        $directorLogin = self::login($contestData['director']);
+
+        // Call API
+        \OmegaUp\Controllers\Contest::apiAddProblem(new \OmegaUp\Request([
+            'auth_token' => $directorLogin->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+            'problem_alias' => $problemData['request']['problem_alias'],
+            'points' => 100,
+            'commit' => $versionData['published'],
+        ]));
+
+        // Update penalty type
+        \OmegaUp\Controllers\Contest::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $directorLogin->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+            'penalty_type' => $updatedPenaltyType,
+            'languages' => 'c11-gcc',
+        ]));
+        ['runs' => $runs] = \OmegaUp\Controllers\Contest::apiRuns(
+            new \OmegaUp\Request([
+                'contest_alias' => $contestData['request']['alias'],
+                'auth_token' => $directorLogin->auth_token,
+            ])
+        );
+        if ($updatedPenaltyType === 'runtime') {
+            $expectedPenalty = $runs[0]['runtime'];
+        }
+        $this->assertSame($runs[0]['penalty'], $expectedPenalty);
+    }
+
+    /**
+     * A PHPUnit data provider for testing contest recommended flag permissions.
+     *
+     * @return list<array{0: string, 1: bool}>
+     */
+    public function contestRecommendedPermissionsProvider(): array {
+        return [
+            [\OmegaUp\Authorization::SUPPORT_GROUP_ALIAS, true],
+            [\OmegaUp\Authorization::QUALITY_REVIEWER_GROUP_ALIAS, false],
+            [\OmegaUp\Authorization::COURSE_CURATOR_GROUP_ALIAS, false],
+            [\OmegaUp\Authorization::MENTOR_GROUP_ALIAS, false],
+            [\OmegaUp\Authorization::IDENTITY_CREATOR_GROUP_ALIAS, false],
+            [\OmegaUp\Authorization::CERTIFICATE_GENERATOR_GROUP_ALIAS, false],
+            [\OmegaUp\Authorization::TEACHING_ASSISTANT_GROUP_ALIAS, false],
+        ];
+    }
+
+    /**
+     * Test setting recommended flag with different user roles
+     *
+     * @dataProvider contestRecommendedPermissionsProvider
+     */
+    public function testSetRecommendedFlagPermissions(
+        string $groupAlias,
+        bool $shouldHaveAccess
+    ) {
+        // Get a contest
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+
+        // Create user and add to corresponding group
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+
+        // Add user to the group
+        $group = \OmegaUp\DAO\Groups::findByAlias($groupAlias);
+        \OmegaUp\DAO\GroupsIdentities::create(new \OmegaUp\DAO\VO\GroupsIdentities([
+            'group_id' => $group?->group_id,
+            'identity_id' => $identity->identity_id,
+        ]));
+
+        // Login with the user
+        $login = self::login($identity);
+
+        try {
+            $r = new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+                'value' => true,
+            ]);
+
+            // Call API
+            \OmegaUp\Controllers\Contest::apiSetRecommended($r);
+
+            if (!$shouldHaveAccess) {
+                $this->fail(
+                    'User should not have access to set recommended flag'
+                );
+            }
+
+            // Verify setting was applied
+            $contestData['request']['recommended'] = $r['value'];
+            $this->assertContest($contestData['request']);
+
+            // Try turning it off
+            $r['value'] = false;
+            \OmegaUp\Controllers\Contest::apiSetRecommended($r);
+
+            // Verify setting was applied
+            $contestData['request']['recommended'] = $r['value'];
+            $this->assertContest($contestData['request']);
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            if ($shouldHaveAccess) {
+                $this->fail('User should have access to set recommended flag');
+            }
+            $this->assertSame('userNotAllowed', $e->getMessage());
+        }
     }
 }

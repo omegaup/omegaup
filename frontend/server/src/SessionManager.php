@@ -49,6 +49,12 @@ class SessionManager {
             foreach ($cookies as $cookie) {
                 $parts = explode('=', $cookie);
                 $oldName = trim($parts[0]);
+                if ($oldName !== $name) {
+                    // If there are a lot of cookies set, this could make the
+                    // response header section balloon in size and make nginx
+                    // unhappy.
+                    continue;
+                }
                 setcookie($oldName, '', $oldExpire);
                 setcookie($oldName, '', $oldExpire, '/');
                 // This should clear the cookies with the old pre-RFC 6265
@@ -97,7 +103,12 @@ class SessionManager {
         }
         /** @psalm-suppress MixedArgument If this is defined, it is a string */
         $authorization = strval($_SERVER['HTTP_AUTHORIZATION']);
-        if (strpos($authorization, self::TOKEN_AUTHORIZATION_PREFIX) !== 0) {
+        if (
+            !str_starts_with(
+                $authorization,
+                self::TOKEN_AUTHORIZATION_PREFIX
+            )
+        ) {
             return null;
         }
         return trim(

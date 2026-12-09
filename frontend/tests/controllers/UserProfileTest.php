@@ -161,6 +161,46 @@ class UserProfileTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /*
+     * Admin viewing another user's profile should NOT be treated as their
+     * own profile, even though they can see normally-private fields.
+     * Regression test for https://github.com/omegaup/omegaup/issues/9982
+     */
+    public function testAdminViewingOtherProfileIsNotOwnProfile() {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityAdmin] = \OmegaUp\Test\Factories\User::createAdminUser();
+
+        $login = self::login($identityAdmin);
+        $r = new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'username' => $identity->username
+        ]);
+        $response = \OmegaUp\Controllers\User::apiProfile($r);
+
+        // Admin can still see normally-private fields...
+        $this->assertArrayHasKey('email', $response);
+        // ...but this is NOT the admin's own profile, so edit UI must not show.
+        $this->assertFalse($response['is_own_profile']);
+    }
+
+    /*
+     * Admin viewing their own profile should still be treated as their
+     * own profile.
+     * Regression test for https://github.com/omegaup/omegaup/issues/9982
+     */
+    public function testAdminViewingOwnProfileIsOwnProfile() {
+        ['identity' => $identityAdmin] = \OmegaUp\Test\Factories\User::createAdminUser();
+
+        $login = self::login($identityAdmin);
+        $r = new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'username' => $identityAdmin->username
+        ]);
+        $response = \OmegaUp\Controllers\User::apiProfile($r);
+
+        $this->assertTrue($response['is_own_profile']);
+    }
+
+    /*
      * User can see his own email
      */
     public function testUserCanSeeSelfEmail() {
@@ -445,19 +485,153 @@ class UserProfileTest extends \OmegaUp\Test\ControllerTestCase {
      * Test update main email api
      */
     public function testUpdateMainEmail() {
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        [
+            'user' => $user,
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createUser();
+        $this->assertTrue($user->verified);
 
         $login = self::login($identity);
-        \OmegaUp\Controllers\User::apiUpdateMainEmail(
-            new \OmegaUp\Request([
-                'auth_token' => $login->auth_token,
-                'email' => 'new@email.com'
+
+        $emailSender = new \OmegaUp\Test\FakeEmailSender();
+        $scopedSender = new \OmegaUp\Test\ScopedEmailSender($emailSender);
+        $originalSendEmailOnVerify = (
+            \OmegaUp\Controllers\User::$sendEmailOnVerify
+        );
+        \OmegaUp\Controllers\User::$sendEmailOnVerify = true;
+
+        try {
+            \OmegaUp\Controllers\User::apiUpdateMainEmail(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'email' => 'new@email.com',
+                ])
+            );
+
+            // Check email and verification status in db
+            $userInDb = \OmegaUp\DAO\Users::findByEmail('new@email.com');
+            $this->assertNotNull($userInDb);
+            $this->assertSame($user->user_id, $userInDb->user_id);
+            $this->assertFalse($userInDb->verified);
+            $this->assertNotNull($userInDb->verification_id);
+            $this->assertSame(50, strlen($userInDb->verification_id));
+
+            // Verify the email sent to the new address
+            $this->assertCount(1, $emailSender->listEmails);
+            $this->assertSame(
+                ['new@email.com'],
+                $emailSender->listEmails[0]['email']
+            );
+            $this->assertStringContainsString(
+                'https://omegaup.com/user/verifyemail/'
+                    . "{$userInDb->verification_id}/",
+                $emailSender->listEmails[0]['body']
+            );
+            $this->assertStringNotContainsString(
+                'https://omegaup.com/user/verifyemail//',
+                $emailSender->listEmails[0]['body']
+            );
+
+            // Verify email via apiVerifyEmail
+            \OmegaUp\Controllers\User::apiVerifyEmail(
+                new \OmegaUp\Request([
+                    'id' => $userInDb->verification_id,
+                ])
+            );
+
+            $userInDb = \OmegaUp\DAO\Users::findByEmail('new@email.com');
+            $this->assertNotNull($userInDb);
+            $this->assertTrue($userInDb->verified);
+            $this->assertNull($userInDb->verification_id);
+        } finally {
+            \OmegaUp\Controllers\User::$sendEmailOnVerify = (
+                $originalSendEmailOnVerify
+            );
+            unset($scopedSender);
+        }
+    }
+
+    /**
+     * Test update main email for unverified user regenerates token
+     */
+    public function testUpdateMainEmailForUnverifiedUser() {
+        [
+            'user' => $user,
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createUser(
+            new \OmegaUp\Test\Factories\UserParams([
+                'verify' => false,
             ])
         );
+        $this->assertFalse($user->verified);
+        $this->assertNotNull($user->verification_id);
+        $initialVerificationId = $user->verification_id;
 
-        // Check email in db
-        $user_in_db = \OmegaUp\DAO\Users::findByEmail('new@email.com');
-        $this->assertSame($user->user_id, $user_in_db->user_id);
+        $login = self::login($identity);
+
+        $emailSender = new \OmegaUp\Test\FakeEmailSender();
+        $scopedSender = new \OmegaUp\Test\ScopedEmailSender($emailSender);
+        $originalSendEmailOnVerify = (
+            \OmegaUp\Controllers\User::$sendEmailOnVerify
+        );
+        \OmegaUp\Controllers\User::$sendEmailOnVerify = true;
+
+        try {
+            \OmegaUp\Controllers\User::apiUpdateMainEmail(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'email' => 'unverified_new@email.com',
+                ])
+            );
+
+            // Check email and verification status in db
+            $userInDb = \OmegaUp\DAO\Users::findByEmail(
+                'unverified_new@email.com'
+            );
+            $this->assertNotNull($userInDb);
+            $this->assertSame($user->user_id, $userInDb->user_id);
+            $this->assertFalse($userInDb->verified);
+            $this->assertNotNull($userInDb->verification_id);
+            $this->assertNotSame(
+                $initialVerificationId,
+                $userInDb->verification_id
+            );
+
+            // Verify the email sent to the new address
+            $this->assertCount(1, $emailSender->listEmails);
+            $this->assertSame(
+                ['unverified_new@email.com'],
+                $emailSender->listEmails[0]['email']
+            );
+            $this->assertStringContainsString(
+                'https://omegaup.com/user/verifyemail/'
+                    . "{$userInDb->verification_id}/",
+                $emailSender->listEmails[0]['body']
+            );
+            $this->assertStringNotContainsString(
+                'https://omegaup.com/user/verifyemail//',
+                $emailSender->listEmails[0]['body']
+            );
+
+            // Verify user via apiVerifyEmail
+            \OmegaUp\Controllers\User::apiVerifyEmail(
+                new \OmegaUp\Request([
+                    'id' => $userInDb->verification_id,
+                ])
+            );
+
+            $userInDb = \OmegaUp\DAO\Users::findByEmail(
+                'unverified_new@email.com'
+            );
+            $this->assertNotNull($userInDb);
+            $this->assertTrue($userInDb->verified);
+            $this->assertNull($userInDb->verification_id);
+        } finally {
+            \OmegaUp\Controllers\User::$sendEmailOnVerify = (
+                $originalSendEmailOnVerify
+            );
+            unset($scopedSender);
+        }
     }
 
     /**
@@ -505,6 +679,143 @@ class UserProfileTest extends \OmegaUp\Test\ControllerTestCase {
                 )['runs']
             );
         }
+    }
+
+    /**
+     * Test the heatmap data with year filtering
+     */
+    public function testStatsWithYearFilter() {
+        // Create a test user and problem
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $problem = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        $login = self::login($identity);
+
+        // Save original time
+        $originalTime = \OmegaUp\Time::get();
+
+        // Create runs with specific dates for different years
+        // First, create a run in 2021
+        $time2021 = strtotime('2021-06-15');
+        {
+            // Set time to 2021
+            \OmegaUp\Time::setTimeForTesting($time2021);
+
+            // Create and grade a run
+            $run = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problem,
+                $identity,
+                $login
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($run);
+
+            // Update the run time to ensure it's in 2021
+            \OmegaUp\Test\Factories\Run::updateRunTime(
+                $run['response']['guid'],
+                new \OmegaUp\Timestamp($time2021)
+            );
+        }
+
+        // Create runs in 2022
+        $time2022 = strtotime('2022-04-20');
+        {
+            // Set time to 2022
+            \OmegaUp\Time::setTimeForTesting($time2022);
+
+            // Create and grade the run
+            $run = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problem,
+                $identity,
+                $login
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($run);
+
+            // Update the run time
+            \OmegaUp\Test\Factories\Run::updateRunTime(
+                $run['response']['guid'],
+                new \OmegaUp\Timestamp($time2022)
+            );
+        }
+
+        // Create another run in 2022 to verify multiple runs are counted correctly
+        $time2022_2 = strtotime('2022-08-10');
+        {
+            \OmegaUp\Time::setTimeForTesting($time2022_2);
+
+            $run = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problem,
+                $identity,
+                $login
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($run);
+
+            \OmegaUp\Test\Factories\Run::updateRunTime(
+                $run['response']['guid'],
+                new \OmegaUp\Timestamp($time2022_2)
+            );
+        }
+
+        // Reset time to original
+        \OmegaUp\Time::setTimeForTesting($originalTime);
+
+        // Test with year filter for 2021
+        $response2021 = \OmegaUp\Controllers\User::apiStats(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'year' => '2021',
+        ]));
+
+        // Check filtering for 2021
+        $found2021InFiltered = false;
+        $found2022InFiltered = false;
+        foreach ($response2021['heatmap'] as $entry) {
+            if (strpos($entry['date'], '2021') === 0 && $entry['count'] > 0) {
+                $found2021InFiltered = true;
+            }
+            if (strpos($entry['date'], '2022') === 0 && $entry['count'] > 0) {
+                $found2022InFiltered = true;
+            }
+        }
+        $this->assertTrue(
+            $found2021InFiltered,
+            'Year 2021 filtered heatmap should contain entries from 2021'
+        );
+        $this->assertFalse(
+            $found2022InFiltered,
+            'Year 2021 filtered heatmap should not contain entries from 2022'
+        );
+
+        // Test with year filter for 2022
+        $response2022 = \OmegaUp\Controllers\User::apiStats(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'year' => '2022',
+        ]));
+
+        // Check filtering for 2022
+        $found2021In2022Filtered = false;
+        $found2022In2022Filtered = false;
+        $count2022 = 0;
+        foreach ($response2022['heatmap'] as $entry) {
+            if (strpos($entry['date'], '2021') === 0 && $entry['count'] > 0) {
+                $found2021In2022Filtered = true;
+            }
+            if (strpos($entry['date'], '2022') === 0 && $entry['count'] > 0) {
+                $found2022In2022Filtered = true;
+                $count2022 += $entry['count'];
+            }
+        }
+        $this->assertFalse(
+            $found2021In2022Filtered,
+            'Year 2022 filtered heatmap should not contain entries from 2021'
+        );
+        $this->assertTrue(
+            $found2022In2022Filtered,
+            'Year 2022 filtered heatmap should contain entries from 2022'
+        );
+        $this->assertEquals(
+            2,
+            $count2022,
+            'Should count exactly 2 submissions in 2022'
+        );
     }
 
     /**
@@ -677,5 +988,51 @@ class UserProfileTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame($identityName, $profile['name']);
         $this->assertSame($profile['is_own_profile'], $isOwnProfile);
         $this->assertSame($profile['is_private'], $isPrivate);
+        $this->assertArrayNotHasKey('cat', $profile['programming_languages']);
+    }
+
+    public function testGetUserDependents() {
+        ['identity' => $mainIdentity, 'user' => $mainUser ] = \OmegaUp\Test\Factories\User::createUser(
+            new \OmegaUp\Test\Factories\UserParams()
+        );
+        $mainEmail = \OmegaUp\DAO\Emails::getByUserId($mainUser->user_id)[0];
+
+        $dependents = [];
+        $users = [];
+        for ($i = 0; $i < 3; $i++) {
+            [
+                'identity' => $dependents[],
+                'user' => $users[],
+            ] = \OmegaUp\Test\Factories\User::createUser(
+                new \OmegaUp\Test\Factories\UserParams([
+                    'birthDate' => 1406684800,
+                ])
+            );
+            $users[$i]->parent_email_id = $mainEmail->email_id;
+            \OmegaUp\DAO\Users::update($users[$i]);
+        }
+
+        // This user is not a dependent
+        \OmegaUp\Test\Factories\User::createUser(
+            new \OmegaUp\Test\Factories\UserParams()
+        );
+
+        $login = self::login($mainIdentity);
+        $response = \OmegaUp\Controllers\User::getUserDependentsForTypeScript(
+            new \OmegaUp\Request([ 'auth_token' => $login->auth_token ])
+        )['templateProperties']['payload'];
+        $this->assertCount(3, $response['dependents']);
+        $this->assertEquals(
+            $dependents[0]->name,
+            $response['dependents'][0]['name']
+        );
+        $this->assertEquals(
+            $dependents[1]->name,
+            $response['dependents'][1]['name']
+        );
+        $this->assertEquals(
+            $dependents[2]->name,
+            $response['dependents'][2]['name']
+        );
     }
 }

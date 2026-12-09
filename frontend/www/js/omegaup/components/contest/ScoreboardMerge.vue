@@ -4,9 +4,8 @@
       <h3 class="card-title mb-0">{{ T.omegaupTitleScoreboardmerge }}</h3>
     </div>
     <div class="card-body">
-      <div class="row align-items-center">
-        <div class="form-group col-md-9">
-          <label>{{ T.wordsContest }}:</label>
+      <div class="row align-items-end">
+        <div class="form-group col-md-8" data-merge-contest-name>
           <multiselect
             :value="selectedContests"
             :options="contestAliases"
@@ -18,9 +17,10 @@
             @select="onSelect"
           ></multiselect>
         </div>
-        <div class="form-group col-md-3 text-right">
+        <div class="form-group col-md-4 text-right">
           <button
-            class="btn btn-primary"
+            data-merge-contest-button
+            class="btn btn-primary w-100"
             type="button"
             :disabled="!selectedContests.length"
             @click.prevent="onDisplayTable"
@@ -42,11 +42,19 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="rank in scoreboard" :key="rank.username">
+            <tr
+              v-for="rank in scoreboard"
+              :key="rank.username"
+              :class="rank.username"
+            >
               <th>{{ rank.place }}</th>
               <th>
-                <div class="username">
-                  {{ rank.username }}
+                <div class="username" data-test-merged-username>
+                  <omegaup-user-username
+                    :classname="rank.classname"
+                    :linkify="true"
+                    :username="rank.username"
+                  ></omegaup-user-username>
                 </div>
                 <div class="name">
                   {{ rank.username != rank.name ? rank.name : ' ' }}
@@ -63,7 +71,7 @@
                   ({{ rank.contests[alias].penalty }})
                 </span>
               </th>
-              <th class="numeric" colspan="2">
+              <th class="numeric" colspan="2" data-total-merged-score>
                 {{ rank.total.points }}
                 <span v-if="showPenalty" class="scoreboard-penalty">
                   ({{ rank.total.penalty }})
@@ -98,10 +106,12 @@ import T from '../../lang';
 import * as ui from '../../ui';
 import { types } from '../../api_types';
 import Multiselect from 'vue-multiselect';
+import user_Username from '../user/Username.vue';
 
 @Component({
   components: {
     Multiselect,
+    'omegaup-user-username': user_Username,
   },
 })
 export default class ScoreboardMerge extends Vue {

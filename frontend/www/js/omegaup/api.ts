@@ -90,11 +90,135 @@ export function apiCall<
     });
 }
 
+export const ACL = {
+  userOwnedAclReport: apiCall<
+    messages.ACLUserOwnedAclReportRequest,
+    messages.ACLUserOwnedAclReportResponse
+  >('/api/aCL/userOwnedAclReport/'),
+};
+
 export const Admin = {
+  getCronRun: apiCall<
+    messages.AdminGetCronRunRequest,
+    messages._AdminGetCronRunServerResponse,
+    messages.AdminGetCronRunResponse
+  >('/api/admin/getCronRun/', (x) => {
+    if (typeof x.run !== 'undefined' && x.run !== null)
+      x.run = ((x) => {
+        if (typeof x.finished_at !== 'undefined' && x.finished_at !== null)
+          x.finished_at = ((x: number) => new Date(x * 1000))(x.finished_at);
+        if (typeof x.started_at !== 'undefined' && x.started_at !== null)
+          x.started_at = ((x: number) => new Date(x * 1000))(x.started_at);
+        return x;
+      })(x.run);
+    return x;
+  }),
+  getCrons: apiCall<
+    messages.AdminGetCronsRequest,
+    messages._AdminGetCronsServerResponse,
+    messages.AdminGetCronsResponse
+  >('/api/admin/getCrons/', (x) => {
+    x.problemHealthFindings = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.first_detected_at = ((x: number) => new Date(x * 1000))(
+          x.first_detected_at,
+        );
+        return x;
+      });
+    })(x.problemHealthFindings);
+    x.recommendationModelRuns = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.created_at = ((x: number) => new Date(x * 1000))(x.created_at);
+        return x;
+      });
+    })(x.recommendationModelRuns);
+    x.runs = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        if (typeof x.finished_at !== 'undefined' && x.finished_at !== null)
+          x.finished_at = ((x: number) => new Date(x * 1000))(x.finished_at);
+        if (typeof x.started_at !== 'undefined' && x.started_at !== null)
+          x.started_at = ((x: number) => new Date(x * 1000))(x.started_at);
+        return x;
+      });
+    })(x.runs);
+    return x;
+  }),
+  getMaintenanceMode: apiCall<
+    messages.AdminGetMaintenanceModeRequest,
+    messages.AdminGetMaintenanceModeResponse
+  >('/api/admin/getMaintenanceMode/'),
+  getRoleAssignments: apiCall<
+    messages.AdminGetRoleAssignmentsRequest,
+    messages.AdminGetRoleAssignmentsResponse
+  >('/api/admin/getRoleAssignments/'),
+  getRoleDetails: apiCall<
+    messages.AdminGetRoleDetailsRequest,
+    messages.AdminGetRoleDetailsResponse
+  >('/api/admin/getRoleDetails/'),
+  getRoles: apiCall<
+    messages.AdminGetRolesRequest,
+    messages.AdminGetRolesResponse
+  >('/api/admin/getRoles/'),
+  getSystemSettings: apiCall<
+    messages.AdminGetSystemSettingsRequest,
+    messages.AdminGetSystemSettingsResponse
+  >('/api/admin/getSystemSettings/'),
   platformReportStats: apiCall<
     messages.AdminPlatformReportStatsRequest,
     messages.AdminPlatformReportStatsResponse
   >('/api/admin/platformReportStats/'),
+  rerunCron: apiCall<
+    messages.AdminRerunCronRequest,
+    messages.AdminRerunCronResponse
+  >('/api/admin/rerunCron/'),
+  setCronJobEnabled: apiCall<
+    messages.AdminSetCronJobEnabledRequest,
+    messages.AdminSetCronJobEnabledResponse
+  >('/api/admin/setCronJobEnabled/'),
+  setMaintenanceMode: apiCall<
+    messages.AdminSetMaintenanceModeRequest,
+    messages.AdminSetMaintenanceModeResponse
+  >('/api/admin/setMaintenanceMode/'),
+  updateSystemSettings: apiCall<
+    messages.AdminUpdateSystemSettingsRequest,
+    messages.AdminUpdateSystemSettingsResponse
+  >('/api/admin/updateSystemSettings/'),
+};
+
+export const AiEditorial = {
+  generate: apiCall<
+    messages.AiEditorialGenerateRequest,
+    messages.AiEditorialGenerateResponse
+  >('/api/aiEditorial/generate/'),
+  review: apiCall<
+    messages.AiEditorialReviewRequest,
+    messages.AiEditorialReviewResponse
+  >('/api/aiEditorial/review/'),
+  status: apiCall<
+    messages.AiEditorialStatusRequest,
+    messages._AiEditorialStatusServerResponse,
+    messages.AiEditorialStatusResponse
+  >('/api/aiEditorial/status/', (x) => {
+    if (typeof x.job !== 'undefined' && x.job !== null)
+      x.job = ((x) => {
+        x.created_at = ((x: number) => new Date(x * 1000))(x.created_at);
+        return x;
+      })(x.job);
+    return x;
+  }),
+  updateJob: apiCall<
+    messages.AiEditorialUpdateJobRequest,
+    messages.AiEditorialUpdateJobResponse
+  >('/api/aiEditorial/updateJob/'),
 };
 
 export const Authorization = {
@@ -201,6 +325,74 @@ export const Badge = {
     })(x.badges);
     return x;
   }),
+};
+
+export const CarouselItems = {
+  create: apiCall<
+    messages.CarouselItemsCreateRequest,
+    messages.CarouselItemsCreateResponse
+  >('/api/carouselItems/create/'),
+  delete: apiCall<
+    messages.CarouselItemsDeleteRequest,
+    messages.CarouselItemsDeleteResponse
+  >('/api/carouselItems/delete/'),
+  list: apiCall<
+    messages.CarouselItemsListRequest,
+    messages._CarouselItemsListServerResponse,
+    messages.CarouselItemsListResponse
+  >('/api/carouselItems/list/', (x) => {
+    x.carouselItems = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        if (
+          typeof x.expiration_date !== 'undefined' &&
+          x.expiration_date !== null
+        )
+          x.expiration_date = ((x: number) => new Date(x * 1000))(
+            x.expiration_date,
+          );
+        return x;
+      });
+    })(x.carouselItems);
+    return x;
+  }),
+  update: apiCall<
+    messages.CarouselItemsUpdateRequest,
+    messages.CarouselItemsUpdateResponse
+  >('/api/carouselItems/update/'),
+};
+
+export const Certificate = {
+  generateContestCertificates: apiCall<
+    messages.CertificateGenerateContestCertificatesRequest,
+    messages.CertificateGenerateContestCertificatesResponse
+  >('/api/certificate/generateContestCertificates/'),
+  getCertificatePdf: apiCall<
+    messages.CertificateGetCertificatePdfRequest,
+    messages.CertificateGetCertificatePdfResponse
+  >('/api/certificate/getCertificatePdf/'),
+  getUserCertificates: apiCall<
+    messages.CertificateGetUserCertificatesRequest,
+    messages._CertificateGetUserCertificatesServerResponse,
+    messages.CertificateGetUserCertificatesResponse
+  >('/api/certificate/getUserCertificates/', (x) => {
+    x.certificates = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.date = ((x: number) => new Date(x * 1000))(x.date);
+        return x;
+      });
+    })(x.certificates);
+    return x;
+  }),
+  validateCertificate: apiCall<
+    messages.CertificateValidateCertificateRequest,
+    messages.CertificateValidateCertificateResponse
+  >('/api/certificate/validateCertificate/'),
 };
 
 export const Clarification = {
@@ -363,6 +555,10 @@ export const Contest = {
       );
     return x;
   }),
+  getNumberOfContestants: apiCall<
+    messages.ContestGetNumberOfContestantsRequest,
+    messages.ContestGetNumberOfContestantsResponse
+  >('/api/contest/getNumberOfContestants/'),
   list: apiCall<
     messages.ContestListRequest,
     messages._ContestListServerResponse,
@@ -382,6 +578,64 @@ export const Contest = {
         return x;
       });
     })(x.results);
+    return x;
+  }),
+  listAllTabs: apiCall<
+    messages.ContestListAllTabsRequest,
+    messages._ContestListAllTabsServerResponse,
+    messages.ContestListAllTabsResponse
+  >('/api/contest/listAllTabs/', (x) => {
+    x.current = ((x) => {
+      x.results = ((x) => {
+        if (!Array.isArray(x)) {
+          return x;
+        }
+        return x.map((x) => {
+          x.finish_time = ((x: number) => new Date(x * 1000))(x.finish_time);
+          x.last_updated = ((x: number) => new Date(x * 1000))(x.last_updated);
+          x.original_finish_time = ((x: number) => new Date(x * 1000))(
+            x.original_finish_time,
+          );
+          x.start_time = ((x: number) => new Date(x * 1000))(x.start_time);
+          return x;
+        });
+      })(x.results);
+      return x;
+    })(x.current);
+    x.future = ((x) => {
+      x.results = ((x) => {
+        if (!Array.isArray(x)) {
+          return x;
+        }
+        return x.map((x) => {
+          x.finish_time = ((x: number) => new Date(x * 1000))(x.finish_time);
+          x.last_updated = ((x: number) => new Date(x * 1000))(x.last_updated);
+          x.original_finish_time = ((x: number) => new Date(x * 1000))(
+            x.original_finish_time,
+          );
+          x.start_time = ((x: number) => new Date(x * 1000))(x.start_time);
+          return x;
+        });
+      })(x.results);
+      return x;
+    })(x.future);
+    x.past = ((x) => {
+      x.results = ((x) => {
+        if (!Array.isArray(x)) {
+          return x;
+        }
+        return x.map((x) => {
+          x.finish_time = ((x: number) => new Date(x * 1000))(x.finish_time);
+          x.last_updated = ((x: number) => new Date(x * 1000))(x.last_updated);
+          x.original_finish_time = ((x: number) => new Date(x * 1000))(
+            x.original_finish_time,
+          );
+          x.start_time = ((x: number) => new Date(x * 1000))(x.start_time);
+          return x;
+        });
+      })(x.results);
+      return x;
+    })(x.past);
     return x;
   }),
   listParticipating: apiCall<
@@ -437,6 +691,22 @@ export const Contest = {
   open: apiCall<messages.ContestOpenRequest, messages.ContestOpenResponse>(
     '/api/contest/open/',
   ),
+  problemChangeLogs: apiCall<
+    messages.ContestProblemChangeLogsRequest,
+    messages._ContestProblemChangeLogsServerResponse,
+    messages.ContestProblemChangeLogsResponse
+  >('/api/contest/problemChangeLogs/', (x) => {
+    x.logs = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.timestamp = ((x: number) => new Date(x * 1000))(x.timestamp);
+        return x;
+      });
+    })(x.logs);
+    return x;
+  }),
   problemClarifications: apiCall<
     messages.ContestProblemClarificationsRequest,
     messages._ContestProblemClarificationsServerResponse,
@@ -1013,6 +1283,10 @@ export const Course = {
     messages.CourseStudentsProgressRequest,
     messages.CourseStudentsProgressResponse
   >('/api/course/studentsProgress/'),
+  toggleTeachingAssistant: apiCall<
+    messages.CourseToggleTeachingAssistantRequest,
+    messages.CourseToggleTeachingAssistantResponse
+  >('/api/course/toggleTeachingAssistant/'),
   update: apiCall<messages.CourseUpdateRequest, messages.CourseUpdateResponse>(
     '/api/course/update/',
   ),
@@ -1208,6 +1482,10 @@ export const Problem = {
     })(x.clarifications);
     return x;
   }),
+  convertZipToCdp: apiCall<
+    messages.ProblemConvertZipToCdpRequest,
+    messages.ProblemConvertZipToCdpResponse
+  >('/api/problem/convertZipToCdp/'),
   create: apiCall<
     messages.ProblemCreateRequest,
     messages.ProblemCreateResponse
@@ -1222,6 +1500,13 @@ export const Problem = {
     messages.ProblemDetailsResponse
   >('/api/problem/details/', (x) => {
     x.creation_date = ((x: number) => new Date(x * 1000))(x.creation_date);
+    if (
+      typeof x.nextExecutionTimestamp !== 'undefined' &&
+      x.nextExecutionTimestamp !== null
+    )
+      x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+        x.nextExecutionTimestamp,
+      );
     if (
       typeof x.nextSubmissionTimestamp !== 'undefined' &&
       x.nextSubmissionTimestamp !== null
@@ -1248,6 +1533,21 @@ export const Problem = {
               if (typeof x.feedback !== 'undefined' && x.feedback !== null)
                 x.feedback = ((x) => {
                   x.date = ((x: number) => new Date(x * 1000))(x.date);
+                  if (
+                    typeof x.feedback_thread !== 'undefined' &&
+                    x.feedback_thread !== null
+                  )
+                    x.feedback_thread = ((x) => {
+                      if (!Array.isArray(x)) {
+                        return x;
+                      }
+                      return x.map((x) => {
+                        x.timestamp = ((x: number) => new Date(x * 1000))(
+                          x.timestamp,
+                        );
+                        return x;
+                      });
+                    })(x.feedback_thread);
                   return x;
                 })(x.feedback);
               return x;
@@ -1376,6 +1676,21 @@ export const Problem = {
     })(x.log);
     return x;
   }),
+};
+
+export const ProblemBookmark = {
+  exists: apiCall<
+    messages.ProblemBookmarkExistsRequest,
+    messages.ProblemBookmarkExistsResponse
+  >('/api/problemBookmark/exists/'),
+  list: apiCall<
+    messages.ProblemBookmarkListRequest,
+    messages.ProblemBookmarkListResponse
+  >('/api/problemBookmark/list/'),
+  toggle: apiCall<
+    messages.ProblemBookmarkToggleRequest,
+    messages.ProblemBookmarkToggleResponse
+  >('/api/problemBookmark/toggle/'),
 };
 
 export const ProblemForfeited = {
@@ -1589,17 +1904,80 @@ export const Run = {
     messages._RunDetailsServerResponse,
     messages.RunDetailsResponse
   >('/api/run/details/', (x) => {
-    if (typeof x.feedback !== 'undefined' && x.feedback !== null)
-      x.feedback = ((x) => {
-        x.date = ((x: number) => new Date(x * 1000))(x.date);
+    x.feedback = ((x) => {
+      if (!Array.isArray(x)) {
         return x;
-      })(x.feedback);
+      }
+      return x.map((x) => {
+        x.date = ((x: number) => new Date(x * 1000))(x.date);
+        if (
+          typeof x.feedback_thread !== 'undefined' &&
+          x.feedback_thread !== null
+        )
+          x.feedback_thread = ((x) => {
+            if (!Array.isArray(x)) {
+              return x;
+            }
+            return x.map((x) => {
+              x.timestamp = ((x: number) => new Date(x * 1000))(x.timestamp);
+              return x;
+            });
+          })(x.feedback_thread);
+        return x;
+      });
+    })(x.feedback);
     return x;
   }),
   disqualify: apiCall<
     messages.RunDisqualifyRequest,
     messages.RunDisqualifyResponse
   >('/api/run/disqualify/'),
+  execute: apiCall<
+    messages.RunExecuteRequest,
+    messages._RunExecuteServerResponse,
+    messages.RunExecuteResponse
+  >('/api/run/execute/', (x) => {
+    x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+      x.nextExecutionTimestamp,
+    );
+    return x;
+  }),
+  executeForIDE: apiCall<
+    messages.RunExecuteForIDERequest,
+    messages._RunExecuteForIDEServerResponse,
+    messages.RunExecuteForIDEResponse
+  >('/api/run/executeForIDE/', (x) => {
+    x.nextExecutionTimestamp = ((x: number) => new Date(x * 1000))(
+      x.nextExecutionTimestamp,
+    );
+    return x;
+  }),
+  getSubmissionFeedback: apiCall<
+    messages.RunGetSubmissionFeedbackRequest,
+    messages._RunGetSubmissionFeedbackServerResponse,
+    messages.RunGetSubmissionFeedbackResponse
+  >('/api/run/getSubmissionFeedback/', (x) => {
+    if (!Array.isArray(x)) {
+      return x;
+    }
+    return x.map((x) => {
+      x.date = ((x: number) => new Date(x * 1000))(x.date);
+      if (
+        typeof x.feedback_thread !== 'undefined' &&
+        x.feedback_thread !== null
+      )
+        x.feedback_thread = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            x.timestamp = ((x: number) => new Date(x * 1000))(x.timestamp);
+            return x;
+          });
+        })(x.feedback_thread);
+      return x;
+    });
+  }),
   list: apiCall<
     messages.RunListRequest,
     messages._RunListServerResponse,
@@ -1659,19 +2037,63 @@ export const Scoreboard = {
 export const Session = {
   currentSession: apiCall<
     messages.SessionCurrentSessionRequest,
+    messages._SessionCurrentSessionServerResponse,
     messages.SessionCurrentSessionResponse
-  >('/api/session/currentSession/'),
-  googleLogin: apiCall<
-    messages.SessionGoogleLoginRequest,
-    messages.SessionGoogleLoginResponse
-  >('/api/session/googleLogin/'),
+  >('/api/session/currentSession/', (x) => {
+    if (typeof x.session !== 'undefined' && x.session !== null)
+      x.session = ((x) => {
+        x.api_tokens = ((x) => {
+          if (!Array.isArray(x)) {
+            return x;
+          }
+          return x.map((x) => {
+            x.last_used = ((x: number) => new Date(x * 1000))(x.last_used);
+            x.rate_limit = ((x) => {
+              x.reset = ((x: number) => new Date(x * 1000))(x.reset);
+              return x;
+            })(x.rate_limit);
+            x.timestamp = ((x: number) => new Date(x * 1000))(x.timestamp);
+            return x;
+          });
+        })(x.api_tokens);
+        if (
+          typeof x.user_verification_deadline !== 'undefined' &&
+          x.user_verification_deadline !== null
+        )
+          x.user_verification_deadline = ((x: number) => new Date(x * 1000))(
+            x.user_verification_deadline,
+          );
+        return x;
+      })(x.session);
+    return x;
+  }),
 };
 
 export const Submission = {
+  list: apiCall<
+    messages.SubmissionListRequest,
+    messages._SubmissionListServerResponse,
+    messages.SubmissionListResponse
+  >('/api/submission/list/', (x) => {
+    x.submissions = ((x) => {
+      if (!Array.isArray(x)) {
+        return x;
+      }
+      return x.map((x) => {
+        x.time = ((x: number) => new Date(x * 1000))(x.time);
+        return x;
+      });
+    })(x.submissions);
+    return x;
+  }),
   setFeedback: apiCall<
     messages.SubmissionSetFeedbackRequest,
     messages.SubmissionSetFeedbackResponse
   >('/api/submission/setFeedback/'),
+  setFeedbackList: apiCall<
+    messages.SubmissionSetFeedbackListRequest,
+    messages.SubmissionSetFeedbackListResponse
+  >('/api/submission/setFeedbackList/'),
 };
 
 export const Tag = {
@@ -1695,8 +2117,15 @@ export const TeamsGroup = {
   >('/api/teamsGroup/create/'),
   details: apiCall<
     messages.TeamsGroupDetailsRequest,
+    messages._TeamsGroupDetailsServerResponse,
     messages.TeamsGroupDetailsResponse
-  >('/api/teamsGroup/details/'),
+  >('/api/teamsGroup/details/', (x) => {
+    x.team_group = ((x) => {
+      x.create_time = ((x: number) => new Date(x * 1000))(x.create_time);
+      return x;
+    })(x.team_group);
+    return x;
+  }),
   list: apiCall<
     messages.TeamsGroupListRequest,
     messages.TeamsGroupListResponse
@@ -1777,6 +2206,45 @@ export const User = {
     messages.UserCoderOfTheMonthListRequest,
     messages.UserCoderOfTheMonthListResponse
   >('/api/user/coderOfTheMonthList/'),
+  compare: apiCall<
+    messages.UserCompareRequest,
+    messages._UserCompareServerResponse,
+    messages.UserCompareResponse
+  >('/api/user/compare/', (x) => {
+    if (typeof x.user1 !== 'undefined' && x.user1 !== null)
+      x.user1 = ((x) => {
+        x.profile = ((x) => {
+          if (typeof x.birth_date !== 'undefined' && x.birth_date !== null)
+            x.birth_date = ((x: number) => new Date(x * 1000))(x.birth_date);
+          if (
+            typeof x.graduation_date !== 'undefined' &&
+            x.graduation_date !== null
+          )
+            x.graduation_date = ((x: number) => new Date(x * 1000))(
+              x.graduation_date,
+            );
+          return x;
+        })(x.profile);
+        return x;
+      })(x.user1);
+    if (typeof x.user2 !== 'undefined' && x.user2 !== null)
+      x.user2 = ((x) => {
+        x.profile = ((x) => {
+          if (typeof x.birth_date !== 'undefined' && x.birth_date !== null)
+            x.birth_date = ((x: number) => new Date(x * 1000))(x.birth_date);
+          if (
+            typeof x.graduation_date !== 'undefined' &&
+            x.graduation_date !== null
+          )
+            x.graduation_date = ((x: number) => new Date(x * 1000))(
+              x.graduation_date,
+            );
+          return x;
+        })(x.profile);
+        return x;
+      })(x.user2);
+    return x;
+  }),
   contestStats: apiCall<
     messages.UserContestStatsRequest,
     messages._UserContestStatsServerResponse,
@@ -1833,6 +2301,21 @@ export const User = {
       x.last_login = ((x: number) => new Date(x * 1000))(x.last_login);
     return x;
   }),
+  follow: apiCall<messages.UserFollowRequest, messages.UserFollowResponse>(
+    '/api/user/follow/',
+  ),
+  followStatus: apiCall<
+    messages.UserFollowStatusRequest,
+    messages.UserFollowStatusResponse
+  >('/api/user/followStatus/'),
+  followers: apiCall<
+    messages.UserFollowersRequest,
+    messages.UserFollowersResponse
+  >('/api/user/followers/'),
+  following: apiCall<
+    messages.UserFollowingRequest,
+    messages.UserFollowingResponse
+  >('/api/user/following/'),
   generateGitToken: apiCall<
     messages.UserGenerateGitTokenRequest,
     messages.UserGenerateGitTokenResponse
@@ -1905,6 +2388,10 @@ export const User = {
       );
     return x;
   }),
+  profileStatistics: apiCall<
+    messages.UserProfileStatisticsRequest,
+    messages.UserProfileStatisticsResponse
+  >('/api/user/profileStatistics/'),
   removeExperiment: apiCall<
     messages.UserRemoveExperimentRequest,
     messages.UserRemoveExperimentResponse
@@ -1917,10 +2404,18 @@ export const User = {
     messages.UserRemoveRoleRequest,
     messages.UserRemoveRoleResponse
   >('/api/user/removeRole/'),
+  reportReadme: apiCall<
+    messages.UserReportReadmeRequest,
+    messages.UserReportReadmeResponse
+  >('/api/user/reportReadme/'),
   revokeAPIToken: apiCall<
     messages.UserRevokeAPITokenRequest,
     messages.UserRevokeAPITokenResponse
   >('/api/user/revokeAPIToken/'),
+  saveReadme: apiCall<
+    messages.UserSaveReadmeRequest,
+    messages.UserSaveReadmeResponse
+  >('/api/user/saveReadme/'),
   selectCoderOfTheMonth: apiCall<
     messages.UserSelectCoderOfTheMonthRequest,
     messages.UserSelectCoderOfTheMonthResponse
@@ -1932,6 +2427,10 @@ export const User = {
     messages.UserStatusVerifiedRequest,
     messages.UserStatusVerifiedResponse
   >('/api/user/statusVerified/'),
+  unfollow: apiCall<
+    messages.UserUnfollowRequest,
+    messages.UserUnfollowResponse
+  >('/api/user/unfollow/'),
   update: apiCall<messages.UserUpdateRequest, messages.UserUpdateResponse>(
     '/api/user/update/',
   ),

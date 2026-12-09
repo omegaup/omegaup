@@ -4,6 +4,7 @@ import { messages, types } from '../api_types';
 import * as api from '../api';
 import * as ui from '../ui';
 import Vue from 'vue';
+import T from '../lang';
 
 OmegaUp.on('ready', () => {
   const now = new Date();
@@ -19,7 +20,7 @@ OmegaUp.on('ready', () => {
       'omegaup-course-form': course_Form,
     },
     data: () => ({
-      invalidParameterName: '',
+      invalidParameterName: null as null | string,
       searchResultSchools: searchResultSchools,
     }),
     render: function (createElement) {
@@ -40,24 +41,29 @@ OmegaUp.on('ready', () => {
             requests_user_information: 'no',
             is_curator: payload.is_curator,
             is_admin: payload.is_admin,
+            hasVisitedSection: payload.hasVisitedSection,
           },
           allLanguages: payload.languages,
           invalidParameterName: this.invalidParameterName,
           searchResultSchools: this.searchResultSchools,
+          hasVisitedSection: payload.hasVisitedSection,
         },
         on: {
           submit: (request: messages.CourseCreateRequest) => {
-            new Promise<number | null>((accept) => {
-              if (request.school.key) {
-                accept(request.school.key);
-              } else if (request.school.value) {
+            new Promise<number | null>((resolve, reject) => {
+              if (request.school?.key) {
+                resolve(request.school.key);
+              } else if (request.school?.value) {
                 api.School.create({ name: request.school.value })
                   .then((data) => {
-                    accept(data.school_id);
+                    resolve(data.school_id);
                   })
-                  .catch(ui.apiError);
+                  .catch((error) => {
+                    ui.apiError(error);
+                    this.invalidParameterName = 'school';
+                  });
               } else {
-                accept(null);
+                reject(new Error(T.schoolNotSelected));
               }
             })
               .then((schoolId) => {
@@ -76,12 +82,18 @@ OmegaUp.on('ready', () => {
                     this.invalidParameterName = error.parameter || '';
                   });
               })
-              .catch(ui.apiError);
+              .catch((error) => {
+                ui.error(error.message);
+                this.invalidParameterName = 'school';
+              });
           },
           cancel: () => {
             window.location.href = '/course/';
           },
           'update-search-result-schools': (query: string) => {
+            if (this.invalidParameterName === 'school') {
+              this.invalidParameterName = '';
+            }
             api.School.list({ query })
               .then(({ results }) => {
                 if (!results.length) {
@@ -101,6 +113,20 @@ OmegaUp.on('ready', () => {
                 );
               })
               .catch(ui.apiError);
+          },
+          'invalid-languages': () => {
+            ui.error(T.courseNewFormLanguagesRequired, {
+              onDismiss: () => {
+                this.invalidParameterName = '';
+              },
+            });
+            this.invalidParameterName = 'languages';
+          },
+          'clear-language-error': () => {
+            if (this.invalidParameterName === 'languages') {
+              this.invalidParameterName = null;
+              ui.dismissNotifications();
+            }
           },
         },
       });

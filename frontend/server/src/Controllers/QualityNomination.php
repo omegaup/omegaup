@@ -8,6 +8,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type ProblemStatement=array{images: array<string, string>, sources: array<string, string>, language: string, markdown: string}
  * @psalm-type PageItem=array{class: string, label: string, page: int, url?: string}
  * @psalm-type NominationListItem=array{author: array{name: null|string, username: string}, contents?: array{before_ac?: bool, difficulty?: int, quality?: int, rationale?: string, reason?: string, statements?: array<string, string>, tags?: list<string>}, nomination: string, nominator: array{name: null|string, username: string}, problem: array{alias: string, title: string}, qualitynomination_id: int, status: string, time: \OmegaUp\Timestamp, votes: list<array{time: \OmegaUp\Timestamp|null, user: array{name: null|string, username: string}, vote: int}>}
+ * @psalm-type NominationContents=array{tags?: string[], before_ac?: bool, difficulty?: int, quality?: int, statements?: array<string, array{markdown: string}>, source?: string, reason?: string, original?: string, tag?: list<string>, quality_seal?: bool, level?: string, rationale?: string}
  *
  */
 class QualityNomination extends \OmegaUp\Controllers\Controller {
@@ -221,7 +222,18 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
     ];
 
     /**
-     * @param array{tags?: mixed, before_ac?: mixed, difficulty?: mixed, quality?: mixed, statements?: mixed, source?: mixed, reason?: mixed, original?: mixed, tag?: mixed, quality_seal?: bool} $contents
+     * Types of nomination that require the identity to have already solved
+     * the problem, except when a valid `before_ac` suggestion/dismissal is
+     * being made (see {@see self::validateProblemSolvedPrecondition()}).
+     */
+    const TYPES_REQUIRING_SOLVED_PROBLEM = [
+        'suggestion',
+        'promotion',
+        'dismissal',
+    ];
+
+    /**
+     * @param NominationContents $contents
      * @return \OmegaUp\DAO\VO\QualityNominations
      */
     public static function createNomination(
@@ -230,307 +242,417 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
         string $nominationType,
         array $contents
     ): \OmegaUp\DAO\VO\QualityNominations {
-        if ($nominationType !== 'demotion' && $nominationType !== 'quality_tag') {
-            if (
-                isset($contents['before_ac']) &&
-                boolval($contents['before_ac']) &&
-                ($nominationType === 'dismissal' ||
-                 $nominationType === 'suggestion')
-            ) {
-                // Before AC suggestions or dismissals are only allowed
-                // for users who didn't solve a problem, but tried to.
-                if (
-                    \OmegaUp\DAO\Problems::isProblemSolved(
-                        $problem,
-                        intval($identity->identity_id)
-                    )
-                ) {
-                    throw new \OmegaUp\Exceptions\PreconditionFailedException(
-                        'qualityNominationMustNotHaveSolvedProblem'
-                    );
-                }
+        self::validateProblemSolvedPrecondition(
+            $problem,
+            $identity,
+            $nominationType,
+            $contents
+        );
 
-                if (
-                    !\OmegaUp\DAO\Problems::hasTriedToSolveProblem(
-                        $problem,
-                        intval($identity->identity_id)
-                    )
-                ) {
-                    throw new \OmegaUp\Exceptions\PreconditionFailedException(
-                        'qualityNominationMustHaveTriedToSolveProblem'
-                    );
-                }
-            } else {
-                // All nominations types, except demotions and before AC
-                // suggestions/demotions, are only allowed for users who
-                // have already solved the problem.
-                if (
-                    !\OmegaUp\DAO\Problems::isProblemSolved(
-                        $problem,
-                        intval($identity->identity_id)
-                    )
-                ) {
-                    throw new \OmegaUp\Exceptions\PreconditionFailedException(
-                        'qualityNominationMustHaveSolvedProblem'
-                    );
-                }
-            }
-        }
-
-        if ($nominationType === 'suggestion') {
-            $atLeastOneFieldIsPresent = false;
-            if (isset($contents['difficulty'])) {
-                if (
-                    !is_int($contents['difficulty']) ||
-                    $contents['difficulty'] < 0 ||
-                    $contents['difficulty'] > 4
-                ) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-                $atLeastOneFieldIsPresent = true;
-            }
-            if (isset($contents['tags'])) {
-                if (!is_array($contents['tags'])) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-                if (!empty($contents['tags'])) {
-                    $atLeastOneFieldIsPresent = true;
-                }
-            }
-            if (isset($contents['quality'])) {
-                if (
-                    !is_int($contents['quality']) ||
-                    $contents['quality'] < 0 ||
-                    $contents['quality'] > 4
-                ) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-                $atLeastOneFieldIsPresent = true;
-            }
-            if (!$atLeastOneFieldIsPresent) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-            // Tags must be strings.
-            if (isset($contents['tags']) && is_array($contents['tags'])) {
-                /** @var mixed $tag */
-                foreach ($contents['tags'] as &$tag) {
-                    if (
-                        !is_string($tag) ||
-                        !in_array($tag, self::ALLOWED_TAGS)
-                    ) {
-                        throw new \OmegaUp\Exceptions\InvalidParameterException(
-                            'parameterInvalid',
-                            'contents'
-                        );
-                    }
-                }
-                if (self::hasDuplicates($contents['tags'])) {
-                    throw new \OmegaUp\Exceptions\DuplicatedEntryInArrayException(
-                        'duplicateTagsNotAllowed'
-                    );
-                }
-            }
-        } elseif ($nominationType === 'promotion') {
-            if (
-                (!isset($contents['statements'])
-                || !is_array($contents['statements']))
-                || (!isset($contents['source'])
-                || !is_string($contents['source'])
-                || empty($contents['source']))
-                || (!isset($contents['tags'])
-                || !is_array($contents['tags']))
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-            // Tags must be strings.
-            /** @var mixed $tag */
-            foreach ($contents['tags'] as &$tag) {
-                if (
-                    !is_string($tag) ||
-                    !in_array($tag, self::ALLOWED_TAGS)
-                ) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-            }
-            if (self::hasDuplicates($contents['tags'])) {
-                throw new \OmegaUp\Exceptions\DuplicatedEntryInArrayException(
-                    'duplicateTagsNotAllowed'
-                );
-            }
-
-            /**
-             * Statements must be a dictionary of language => { 'markdown': string }.
-             * @var string $language
-             * @var mixed $statement
-             */
-            foreach ($contents['statements'] as $language => $statement) {
-                if (
-                    !is_array($statement) ||
-                    empty($language) ||
-                    !isset($statement['markdown']) ||
-                    !is_string($statement['markdown']) ||
-                    empty($statement['markdown'])
-                ) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-            }
-        } elseif ($nominationType === 'demotion') {
-            if (
-                !isset($contents['reason']) ||
-                !in_array(
-                    $contents['reason'],
-                    ['duplicate', 'no-problem-statement', 'offensive', 'other', 'spam', 'wrong-test-cases', 'poorly-described']
-                )
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-            if (
-                $contents['reason'] === 'other' &&
-                !isset($contents['rationale'])
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-            // Duplicate reports need more validation.
-            if ($contents['reason'] === 'duplicate') {
-                if (
-                    !isset($contents['original']) ||
-                    !is_string($contents['original']) ||
-                    empty($contents['original'])
-                ) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-                $original = \OmegaUp\DAO\Problems::getByAlias(
-                    $contents['original']
-                );
-                if (is_null($original)) {
-                    $contents['original'] = self::extractAliasFromArgument(
+        $qualityNomination = null;
+        switch ($nominationType) {
+            case 'suggestion':
+                self::validateSuggestionContents($contents);
+                break;
+            case 'promotion':
+                self::validatePromotionContents($contents);
+                break;
+            case 'demotion':
+                self::validateDemotionContents($contents);
+                /** @var string $contents['reason'] */
+                if ($contents['reason'] === 'duplicate') {
+                    /** @var string $contents['original'] */
+                    $contents['original'] = self::normalizeOriginalProblemAlias(
                         $contents['original']
                     );
-                    if (is_null($contents['original'])) {
-                        throw new \OmegaUp\Exceptions\NotFoundException(
-                            'problemNotFound'
-                        );
-                    }
-                    $original = \OmegaUp\DAO\Problems::getByAlias(
-                        $contents['original']
-                    );
-                    if (is_null($original)) {
-                        throw new \OmegaUp\Exceptions\NotFoundException(
-                            'problemNotFound'
-                        );
-                    }
                 }
-            }
-        } elseif ($nominationType === 'dismissal') {
-            if (
-                isset($contents['origin'])
-                || isset($contents['difficulty'])
-                || isset($contents['source'])
-                || isset($contents['tags'])
-                || isset($contents['statements'])
-                || isset($contents['reason'])
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-        } elseif ($nominationType === 'quality_tag') {
-            // Only reviewers are allowed to send this type of nominations
-            if (!\OmegaUp\Authorization::isQualityReviewer($identity)) {
-                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
-                    'userNotAllowed'
-                );
-            }
-
-            if (
-                !isset($contents['quality_seal']) ||
-                (
-                    $contents['quality_seal'] &&
-                    !isset($contents['tag'])
-                )
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-            // TODO: rename 'tag' to 'level'.
-            if (
-                isset($contents['tag']) &&
-                !in_array($contents['tag'], self::LEVEL_TAGS)
-            ) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalid',
-                    'contents'
-                );
-            }
-
-            if (
-                isset($contents['tags'])
-            ) {
-                if (!is_array($contents['tags'])) {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalid',
-                        'contents'
-                    );
-                }
-                /** @var mixed $tag */
-                foreach ($contents['tags'] as &$tag) {
-                    if (
-                        !is_string($tag) ||
-                        !in_array($tag, self::ALLOWED_PUBLIC_TAGS)
-                    ) {
-                        throw new \OmegaUp\Exceptions\InvalidParameterException(
-                            'parameterInvalid',
-                            'contents'
-                        );
-                    }
-                }
-            }
-
-            if (
-                \OmegaUp\DAO\QualityNominations::reviewerHasQualityTagNominatedProblem(
+                break;
+            case 'dismissal':
+                self::validateDismissalContents($contents);
+                break;
+            case 'quality_tag':
+                self::validateQualityTagContents($identity, $contents);
+                $qualityNomination = \OmegaUp\DAO\QualityNominations::getQualityNominationContentsForProblemAndReviewer(
                     $identity,
                     $problem
+                );
+                break;
+            default:
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'nomination'
+                );
+        }
+
+        return self::saveNomination(
+            $problem,
+            $identity,
+            $nominationType,
+            $contents,
+            $qualityNomination
+        );
+    }
+
+    /**
+     * Before AC suggestions or dismissals are only allowed for users who
+     * didn't solve a problem, but tried to. All other nomination types
+     * (except demotions and quality tags, which are not tied to having
+     * solved the problem) require the identity to have already solved it.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validateProblemSolvedPrecondition(
+        \OmegaUp\DAO\VO\Problems $problem,
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $nominationType,
+        array $contents
+    ): void {
+        if (
+            !in_array(
+                $nominationType,
+                self::TYPES_REQUIRING_SOLVED_PROBLEM,
+                true
+            )
+        ) {
+            return;
+        }
+
+        $isBeforeAc = (
+            isset($contents['before_ac']) &&
+            boolval($contents['before_ac']) &&
+            ($nominationType === 'dismissal' ||
+             $nominationType === 'suggestion')
+        );
+
+        if ($isBeforeAc) {
+            if (
+                \OmegaUp\DAO\Problems::isProblemSolved(
+                    $problem,
+                    intval($identity->identity_id)
                 )
             ) {
                 throw new \OmegaUp\Exceptions\PreconditionFailedException(
-                    'qualityNominationReviewerHasAlreadySentNominationForProblem'
+                    'qualityNominationMustNotHaveSolvedProblem'
+                );
+            }
+
+            if (
+                !\OmegaUp\DAO\Problems::hasTriedToSolveProblem(
+                    $problem,
+                    intval($identity->identity_id)
+                )
+            ) {
+                throw new \OmegaUp\Exceptions\PreconditionFailedException(
+                    'qualityNominationMustHaveTriedToSolveProblem'
+                );
+            }
+            return;
+        }
+
+        // All nominations types, except demotions, quality tags and before
+        // AC suggestions/dismissals, are only allowed for users who have
+        // already solved the problem.
+        if (
+            !\OmegaUp\DAO\Problems::isProblemSolved(
+                $problem,
+                intval($identity->identity_id)
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\PreconditionFailedException(
+                'qualityNominationMustHaveSolvedProblem'
+            );
+        }
+    }
+
+    /**
+     * Validates the `contents` for a `suggestion` nomination.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validateSuggestionContents(array $contents): void {
+        $atLeastOneFieldIsPresent = false;
+        if (isset($contents['difficulty'])) {
+            if (
+                $contents['difficulty'] < 0 ||
+                $contents['difficulty'] > 4
+            ) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'contents'
+                );
+            }
+            $atLeastOneFieldIsPresent = true;
+        }
+        if (isset($contents['tags'])) {
+            if (!empty($contents['tags'])) {
+                $atLeastOneFieldIsPresent = true;
+            }
+        }
+        if (isset($contents['quality'])) {
+            if (
+                $contents['quality'] < 0 ||
+                $contents['quality'] > 4
+            ) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'contents'
+                );
+            }
+            $atLeastOneFieldIsPresent = true;
+        }
+        if (!$atLeastOneFieldIsPresent) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+        // Tags must be strings.
+        if (isset($contents['tags'])) {
+            self::validateAllowedTags($contents['tags'], self::ALLOWED_TAGS);
+            self::validateNoDuplicatedTags($contents['tags']);
+        }
+    }
+
+    /**
+     * Validates the `contents` for a `promotion` nomination.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validatePromotionContents(array $contents): void {
+        if (
+            (!isset($contents['statements']))
+            || (!isset($contents['source'])
+            || empty($contents['source']))
+            || (!isset($contents['tags']))
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+        // Tags must be strings.
+        self::validateAllowedTags($contents['tags'], self::ALLOWED_TAGS);
+        self::validateNoDuplicatedTags($contents['tags']);
+
+        /**
+         * Statements must be a dictionary of language => { 'markdown': string }.
+         * @var string $language
+         * @var array{markdown: string} $statement
+         */
+        foreach ($contents['statements'] as $language => $statement) {
+            if (
+                empty($language) ||
+                !isset($statement['markdown']) ||
+                empty($statement['markdown'])
+            ) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'contents'
                 );
             }
         }
+    }
 
+    /**
+     * Validates the `contents` for a `demotion` nomination: the `reason`,
+     * the `rationale` (required when `reason` is `other`), and that
+     * `original` is present when `reason` is `duplicate`. This function is
+     * purely a validator and does not mutate `$contents`; normalizing the
+     * `original` alias is handled separately by
+     * {@see self::normalizeOriginalProblemAlias()}.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validateDemotionContents(array $contents): void {
+        if (
+            !isset($contents['reason']) ||
+            !in_array(
+                $contents['reason'],
+                ['duplicate', 'no-problem-statement', 'offensive', 'other', 'spam', 'wrong-test-cases', 'poorly-described']
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+        if (
+            $contents['reason'] === 'other' &&
+            !isset($contents['rationale'])
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+        // Duplicate reports need more validation.
+        if (
+            $contents['reason'] === 'duplicate' &&
+            (
+                !isset($contents['original']) ||
+                empty($contents['original'])
+            )
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+    }
+
+    /**
+     * Normalizes a demotion's `original` problem reference (a plain alias
+     * or a full problem URL) into a plain, existing problem alias.
+     *
+     * @return string The normalized problem alias.
+     */
+    private static function normalizeOriginalProblemAlias(
+        string $original
+    ): string {
+        $originalProblem = \OmegaUp\DAO\Problems::getByAlias($original);
+        if (!is_null($originalProblem)) {
+            return $original;
+        }
+
+        $alias = self::extractAliasFromArgument($original);
+        if (is_null($alias)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'problemNotFound'
+            );
+        }
+
+        $originalProblem = \OmegaUp\DAO\Problems::getByAlias($alias);
+        if (is_null($originalProblem)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'problemNotFound'
+            );
+        }
+
+        return $alias;
+    }
+
+    /**
+     * Validates the `contents` for a `dismissal` nomination. A dismissal
+     * carries no extra fields.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validateDismissalContents(array $contents): void {
+        if (
+            isset($contents['origin'])
+            || isset($contents['difficulty'])
+            || isset($contents['source'])
+            || isset($contents['tags'])
+            || isset($contents['statements'])
+            || isset($contents['reason'])
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'contents'
+            );
+        }
+    }
+
+    /**
+     * Validates the `contents` for a `quality_tag` nomination. Only
+     * reviewers are allowed to send this type of nomination. Fetching the
+     * existing nomination contents for the (problem, reviewer) pair is the
+     * caller's responsibility, once validation has passed.
+     *
+     * @param NominationContents $contents
+     */
+    private static function validateQualityTagContents(
+        \OmegaUp\DAO\VO\Identities $identity,
+        array $contents
+    ): void {
+        // Only reviewers are allowed to send this type of nominations
+        if (!\OmegaUp\Authorization::isQualityReviewer($identity)) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'userNotAllowed'
+            );
+        }
+
+        if (!isset($contents['quality_seal'])) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'quality_seal'
+            );
+        }
+        if (
+            isset($contents['level']) &&
+            !in_array($contents['level'], self::LEVEL_TAGS)
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'level'
+            );
+        }
+
+        if (isset($contents['tags'])) {
+            self::validateAllowedTags(
+                $contents['tags'],
+                self::ALLOWED_PUBLIC_TAGS
+            );
+        }
+    }
+
+    /**
+     * Checks that every tag in `$tags` belongs to `$allowedTags`.
+     *
+     * @param list<string> $tags
+     * @param list<string> $allowedTags
+     */
+    private static function validateAllowedTags(
+        array $tags,
+        array $allowedTags
+    ): void {
+        /** @var string $tag */
+        foreach ($tags as $tag) {
+            if (!in_array($tag, $allowedTags)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalid',
+                    'contents'
+                );
+            }
+        }
+    }
+
+    /**
+     * Checks that `$tags` has no duplicated entries.
+     *
+     * @param list<string> $tags
+     */
+    private static function validateNoDuplicatedTags(array $tags): void {
+        $duplicatedTags = self::getDuplicatedTags($tags);
+
+        if (!empty($duplicatedTags)) {
+            throw new \OmegaUp\Exceptions\DuplicatedEntryInArrayException(
+                'duplicateTagsNotAllowed',
+                'tags',
+                duplicatedItemsInArray: array_slice(
+                    $duplicatedTags,
+                    0,
+                    20
+                )
+            );
+        }
+    }
+
+    /**
+     * Persists the nomination (creating it, or updating the existing one in
+     * the `quality_tag` case) inside a transaction, and assigns reviewers
+     * when it is a `promotion`.
+     *
+     * @param NominationContents $contents
+     * @param null|array{qualitynomination_id: int} $qualityNomination
+     */
+    private static function saveNomination(
+        \OmegaUp\DAO\VO\Problems $problem,
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $nominationType,
+        array $contents,
+        ?array $qualityNomination
+    ): \OmegaUp\DAO\VO\QualityNominations {
         $nomination = new \OmegaUp\DAO\VO\QualityNominations([
             'user_id' => $identity->user_id,
             'problem_id' => $problem->problem_id,
@@ -538,30 +660,60 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
             'contents' => json_encode($contents),
             'status' => 'open',
         ]);
-        \OmegaUp\DAO\QualityNominations::create($nomination);
 
-        if ($nomination->nomination == 'promotion') {
-            $qualityReviewerGroup = \OmegaUp\DAO\Groups::findByAlias(
-                \OmegaUp\Authorization::QUALITY_REVIEWER_GROUP_ALIAS
-            );
-            if (is_null($qualityReviewerGroup)) {
-                throw new \OmegaUp\Exceptions\NotFoundException(
-                    'groupNotFound'
-                );
-            }
-            foreach (
-                \OmegaUp\DAO\Groups::sampleMembers(
-                    $qualityReviewerGroup,
-                    self::REVIEWERS_PER_NOMINATION
-                ) as $reviewer
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
+
+            if (
+                $nominationType === 'quality_tag' && !is_null(
+                    $qualityNomination
+                )
             ) {
-                \OmegaUp\DAO\QualityNominationReviewers::create(new \OmegaUp\DAO\VO\QualityNominationReviewers([
-                    'qualitynomination_id' => $nomination->qualitynomination_id,
-                    'user_id' => $reviewer->user_id,
-                ]));
+                $nomination->qualitynomination_id = $qualityNomination['qualitynomination_id'];
+                \OmegaUp\DAO\QualityNominations::update($nomination);
+            } else {
+                \OmegaUp\DAO\QualityNominations::create($nomination);
             }
+
+            if ($nomination->nomination == 'promotion') {
+                self::assignReviewers($nomination);
+            }
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
         }
+
         return $nomination;
+    }
+
+    /**
+     * Randomly assigns {@see self::REVIEWERS_PER_NOMINATION} members of the
+     * quality reviewer group to review a `promotion` nomination.
+     */
+    private static function assignReviewers(
+        \OmegaUp\DAO\VO\QualityNominations $nomination
+    ): void {
+        $qualityReviewerGroup = \OmegaUp\DAO\Groups::findByAlias(
+            \OmegaUp\Authorization::QUALITY_REVIEWER_GROUP_ALIAS
+        );
+        if (is_null($qualityReviewerGroup)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'groupNotFound'
+            );
+        }
+        foreach (
+            \OmegaUp\DAO\Groups::sampleMembers(
+                $qualityReviewerGroup,
+                self::REVIEWERS_PER_NOMINATION
+            ) as $reviewer
+        ) {
+            \OmegaUp\DAO\QualityNominationReviewers::create(new \OmegaUp\DAO\VO\QualityNominationReviewers([
+                'qualitynomination_id' => $nomination->qualitynomination_id,
+                'user_id' => $reviewer->user_id,
+            ]));
+        }
     }
 
     /**
@@ -642,11 +794,11 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
             'problem_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        \OmegaUp\Validators::validateStringNonEmpty($r['contents'], 'contents');
+        $contents = $r->ensureString('contents');
         /**
-         * @var null|array{tags?: mixed, before_ac?: mixed, difficulty?: mixed, quality?: mixed, statements?: mixed, source?: mixed, reason?: mixed, original?: mixed} $contents
+         * @var null|array{tags?: list<string>, before_ac?: bool, difficulty?: int, quality?: int, statements?: array<string, array{markdown: string}>, source?: string, reason?: string, original?: string} $contents
          */
-        $contents = json_decode($r['contents'], associative: true);
+        $contents = json_decode($contents, associative: true);
         if (!is_array($contents)) {
             throw new \OmegaUp\Exceptions\InvalidParameterException(
                 'parameterInvalid',
@@ -689,7 +841,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
 
         // Validate request
         $r->ensureMainUserIdentity();
-        self::validateMemberOfReviewerGroup($r);
+        self::validateMemberOfReviewerGroup($r->identity);
 
         $status = $r->ensureEnum(
             'status',
@@ -806,7 +958,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
                     ])
                 );
                 /**
-                * @var null|array{tags?: mixed, before_ac?: mixed, difficulty?: mixed, quality?: mixed, statements?: mixed, source?: mixed, reason?: mixed, original?: mixed} $contents
+                * @var null|array{tags?: list<string>, before_ac?: bool, difficulty?: int, quality?: int, statements?: array<string, array{markdown: string}>, source?: string, reason?: string, original?: string} $contents
                 */
                 $contents = json_decode($nomination->contents ?? '{}', true);
                 $contents['rationale'] = $rationale;
@@ -910,17 +1062,15 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        \OmegaUp\DAO\Base\Notifications::create(
-            new \OmegaUp\DAO\VO\Notifications([
-                'user_id' => $userId,
-                'contents' =>  json_encode(
-                    [
-                        'type' => \OmegaUp\DAO\Notifications::DEMOTION,
-                        'message' => $notificationContents,
-                        'status' => $status
-                    ]
-                ),
-            ])
+        \OmegaUp\Controllers\Notification::setNotification(
+            [$userId],
+            json_encode(
+                [
+                    'type' => \OmegaUp\DAO\Notifications::DEMOTION,
+                    'message' => $notificationContents,
+                    'status' => $status
+                ]
+            )
         );
 
         \OmegaUp\Email::sendEmail([$email], $subject, $body);
@@ -945,15 +1095,8 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
         ?int $nominator,
         ?int $assignee
     ): array {
-        $r->ensureOptionalInt('page');
-        $r->ensureOptionalInt('page_size');
-
-        $page = is_null($r['page']) ? 1 : intval($r['page']);
-        $pageSize = is_null(
-            $r['page_size']
-        ) ? self::PAGE_SIZE : intval(
-            $r['page_size']
-        );
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $pageSize = $r->ensureOptionalInt('page_size') ?? self::PAGE_SIZE;
 
         $types = $r->getStringList('types', ['promotion', 'demotion']);
 
@@ -977,9 +1120,10 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
      * @return void
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
      */
-    private static function validateMemberOfReviewerGroup(\OmegaUp\Request $r) {
-        $r->ensureIdentity();
-        if (!\OmegaUp\Authorization::isQualityReviewer($r->identity)) {
+    private static function validateMemberOfReviewerGroup(
+        \OmegaUp\DAO\VO\Identities $identity
+    ): void {
+        if (!\OmegaUp\Authorization::isQualityReviewer($identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
                 'userNotAllowed'
             );
@@ -991,41 +1135,41 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
      *
      * @template T
      * @param array<T> $contents
+     * @return list<string>
      */
-    private static function hasDuplicates(array $contents): bool {
-        return count($contents) !== count(array_unique($contents));
+    private static function getDuplicatedTags(array $contents): array {
+        $counts = array_count_values($contents);
+        $duplicates = [];
+        foreach ($counts as $value => $count) {
+            if ($count > 1) {
+                $duplicates[] = $value;
+            }
+        }
+        return $duplicates;
     }
 
     /**
+     * @return array{nominations: list<NominationListItem>, pager_items: list<PageItem>}
+     *
      * @omegaup-request-param 'author_username'|'nominator_username'|'problem_alias'|null $column
      * @omegaup-request-param int $offset
      * @omegaup-request-param null|string $query
      * @omegaup-request-param int $rowcount
-     * @omegaup-request-param mixed $status
-     *
-     * @return array{nominations: list<NominationListItem>, pager_items: list<PageItem>}
+     * @omegaup-request-param 'all'|'banned'|'open'|'resolved'|'warning'|null $status
      */
     public static function apiList(\OmegaUp\Request $r) {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
 
         $r->ensureMainUserIdentity();
 
-        $r->ensureOptionalInt('offset');
-        $r->ensureOptionalInt('rowcount');
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['status'],
+        $offset = $r->ensureOptionalInt('offset') ?? 1;
+        $rowCount = $r->ensureOptionalInt('rowcount') ?? self::PAGE_SIZE;
+        $status = $r->ensureOptionalEnum(
             'status',
-            ['all','open','resolved','banned','warning']
-        );
-        $status = $r['status'] ?? 'all';
-        self::validateMemberOfReviewerGroup($r);
-
-        $offset = is_null($r['offset']) ? 1 : intval($r['offset']);
-        $rowCount = is_null(
-            $r['rowcount']
-        ) ? self::PAGE_SIZE : intval(
-            $r['rowcount']
-        );
+            ['all','open','resolved','banned','warning'],
+            required: false
+        ) ?? 'all';
+        self::validateMemberOfReviewerGroup($r->identity);
 
         $types = $r->getStringList('types', ['promotion', 'demotion']);
         \OmegaUp\Validators::validateValidSubset(
@@ -1082,7 +1226,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
 
         // Validate request
         $r->ensureMainUserIdentity();
-        self::validateMemberOfReviewerGroup($r);
+        self::validateMemberOfReviewerGroup($r->identity);
 
         return self::getListImpl(
             $r,
@@ -1103,15 +1247,8 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
 
         $r->ensureMainUserIdentity();
 
-        $r->ensureOptionalInt('offset');
-        $r->ensureOptionalInt('rowcount');
-
-        $offset = is_null($r['offset']) ? 1 : intval($r['offset']);
-        $rowCount = is_null(
-            $r['rowcount']
-        ) ? self::PAGE_SIZE : intval(
-            $r['rowcount']
-        );
+        $offset = $r->ensureOptionalInt('offset') ?? 1;
+        $rowCount = $r->ensureOptionalInt('rowcount') ?? self::PAGE_SIZE;
 
         $types = $r->getStringList('types', ['promotion', 'demotion']);
 
@@ -1246,7 +1383,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @return array{templateProperties: array{payload: array{author: array{name: null|string, username: string}, contents?: array{before_ac?: bool, difficulty?: int, quality?: int, rationale?: string, reason?: string, statements?: array<string, string>, tags?: list<string>}, nomination: string, nomination_status: string, nominator: array{name: null|string, username: string}, original_contents?: array{source: null|string, statements: mixed|\object, tags?: list<array{source: string, name: string}>}, problem: array{alias: string, title: string}, qualitynomination_id: int, reviewer: bool, status: string, time: \OmegaUp\Timestamp, votes: list<array{time: \OmegaUp\Timestamp|null, user: array{name: null|string, username: string}, vote: int}>}, title: \OmegaUp\TranslationString}, entrypoint: string}
+     * @return array{templateProperties: array{payload: array{author: array{name: null|string, username: string}, contents?: array{before_ac?: bool, difficulty?: int, quality?: int, rationale?: string, reason?: string, statements?: array<string, string>, tags?: list<string>}, nomination: string, nomination_status: string, nominator: array{name: null|string, username: string}, original_contents?: array{source: null|string, statements: array<string, ProblemStatement>|object, tags?: list<array{source: string, name: string}>}, problem: array{alias: string, title: string}, qualitynomination_id: int, reviewer: bool, status: string, time: \OmegaUp\Timestamp, votes: list<array{time: \OmegaUp\Timestamp|null, user: array{name: null|string, username: string}, vote: int}>}, title: \OmegaUp\TranslationString}, entrypoint: string}
      *
      * @omegaup-request-param int $qualitynomination_id
      */
@@ -1285,16 +1422,9 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
 
         $r->ensureMainUserIdentity();
-        $r->ensureOptionalInt('page');
-        $r->ensureOptionalInt('length');
-        self::validateMemberOfReviewerGroup($r);
-
-        $page = is_null($r['page']) ? 1 : intval($r['page']);
-        $length = is_null(
-            $r['length']
-        ) ? self::PAGE_SIZE : intval(
-            $r['length']
-        );
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $length = $r->ensureOptionalInt('length') ?? self::PAGE_SIZE;
+        self::validateMemberOfReviewerGroup($r->identity);
 
         return [
             'templateProperties' => [
@@ -1324,15 +1454,8 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
 
         $r->ensureMainUserIdentity();
-        $r->ensureOptionalInt('page');
-        $r->ensureOptionalInt('length');
-
-        $page = is_null($r['page']) ? 1 : intval($r['page']);
-        $length = is_null(
-            $r['length']
-        ) ? self::PAGE_SIZE : intval(
-            $r['length']
-        );
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $length = $r->ensureOptionalInt('length') ?? self::PAGE_SIZE;
 
         return [
             'templateProperties' => [

@@ -15,7 +15,7 @@ OmegaUp.on('ready', () => {
     ui.success(T.problemEditUpdatedSuccessfully);
   }
   const solutions: types.Statements = {
-    [payload.statement?.language || 'es']: payload.solution?.markdown || '',
+    [payload.solution?.language || 'es']: payload.solution?.markdown || '',
   };
   const problemEdit = new Vue({
     el: '#main-container',
@@ -25,6 +25,9 @@ OmegaUp.on('ready', () => {
     data: () => ({
       admins: payload.admins,
       groups: payload.groupAdmins,
+      initialTab: window.location.hash
+        ? window.location.hash.substring(1)
+        : 'edit',
       publishedRevision: payload.publishedRevision,
       statement: payload.statement,
       solution: payload.solution || {
@@ -38,6 +41,9 @@ OmegaUp.on('ready', () => {
       searchResultUsers: [] as types.ListItem[],
       searchResultGroups: [] as types.ListItem[],
     }),
+    beforeDestroy() {
+      window.removeEventListener('hashchange', onHashChange);
+    },
     methods: {
       refreshProblemAdmins: (): void => {
         api.Problem.admins({ problem_alias: payload.alias })
@@ -52,6 +58,7 @@ OmegaUp.on('ready', () => {
       return createElement('omegaup-problem-edit', {
         props: {
           data: payload,
+          initialTab: this.initialTab,
           originalVisibility: payload.visibility,
           admins: this.admins,
           groups: this.groups,
@@ -108,14 +115,24 @@ OmegaUp.on('ready', () => {
                 { quiet: true },
               )
                 .then((response) => {
-                  if (response.statement.language !== language) {
-                    response.statement.markdown = '';
-                  }
-                  statements[language] = response.statement.markdown;
-                  problemEdit.statement = response.statement;
+                  const statement = response.statement;
+                  const statementMarkdown =
+                    statement.language === language ? statement.markdown : '';
+                  statements[language] = statementMarkdown;
+                  problemEdit.statement = {
+                    ...statement,
+                    language,
+                    markdown: statementMarkdown,
+                  };
                 })
                 .catch((error) => {
                   if (error.httpStatusCode == 404) {
+                    statements[language] = '';
+                    problemEdit.statement = {
+                      ...problemEdit.statement,
+                      language,
+                      markdown: '',
+                    };
                     return;
                   }
                   ui.apiError(error);
@@ -123,7 +140,11 @@ OmegaUp.on('ready', () => {
             } else {
               problemEdit.solution.markdown = currentMarkdown;
               if (Object.prototype.hasOwnProperty.call(solutions, language)) {
-                problemEdit.solution.markdown = solutions[language];
+                problemEdit.solution = {
+                  ...problemEdit.solution,
+                  language,
+                  markdown: solutions[language],
+                };
                 return;
               }
               api.Problem.solution(
@@ -139,14 +160,23 @@ OmegaUp.on('ready', () => {
                     markdown: '',
                     images: {},
                   };
-                  if (solution.language !== language) {
-                    solution.markdown = '';
-                  }
-                  solutions[language] = solution.markdown;
-                  problemEdit.solution = solution;
+                  const solutionMarkdown =
+                    solution.language === language ? solution.markdown : '';
+                  solutions[language] = solutionMarkdown;
+                  problemEdit.solution = {
+                    ...solution,
+                    language,
+                    markdown: solutionMarkdown,
+                  };
                 })
                 .catch((error) => {
                   if (error.httpStatusCode == 404) {
+                    solutions[language] = '';
+                    problemEdit.solution = {
+                      ...problemEdit.solution,
+                      language,
+                      markdown: '',
+                    };
                     return;
                   }
                   ui.apiError(error);
@@ -327,4 +357,12 @@ OmegaUp.on('ready', () => {
       });
     },
   });
+
+  // Handle browser back/forward navigation for hash-based tabs
+  function onHashChange(): void {
+    const hash = window.location.hash.substring(1).split('#')[0];
+    problemEdit.$data.initialTab = hash || 'edit';
+  }
+
+  window.addEventListener('hashchange', onHashChange);
 });

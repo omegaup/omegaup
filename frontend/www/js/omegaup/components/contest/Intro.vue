@@ -9,7 +9,9 @@
           <span>{{ contest.finish_time.long() }}</span>
         </div>
 
-        <template v-if="isLoggedIn">
+        <template
+          v-if="isLoggedIn && !shouldShowModalToLoginWithRegisteredIdentity"
+        >
           <!-- Wait for contest start -->
           <div v-if="now < contest.start_time.getTime()">
             <omegaup-countdown
@@ -37,7 +39,32 @@
               <omegaup-markdown
                 v-if="needsBasicInformation"
                 :markdown="T.contestBasicInformationNeeded"
-              ></omegaup-markdown>
+              >
+              </omegaup-markdown>
+              <ul
+                v-if="needsBasicInformation"
+                :class="['list-unstyled', 'text-muted', 'font-weight-light']"
+              >
+                <li>
+                  {{ T.wordsCountry }}:
+                  <span :class="userInfoStatus.country">
+                    {{ userBasicInformation.country ? '✔️' : '❌' }}
+                  </span>
+                </li>
+                <li>
+                  {{ T.profileState }}:
+                  <span :class="userInfoStatus.state">
+                    {{ userBasicInformation.state ? '✔️' : '❌' }}
+                  </span>
+                </li>
+                <li>
+                  {{ T.wordsSchool }}:
+                  <span :class="userInfoStatus.school">
+                    {{ userBasicInformation.school ? '✔️' : '❌' }}
+                  </span>
+                </li>
+              </ul>
+
               <template v-if="requestsUserInformation !== 'no'">
                 <omegaup-markdown
                   :markdown="(statement && statement.markdown) || ''"
@@ -65,7 +92,7 @@
                 type="submit"
                 data-start-contest
                 :disabled="isButtonDisabled"
-                class="btn btn-primary btn-lg"
+                class="btn btn-primary"
               >
                 {{ T.startContest }}
               </button>
@@ -89,8 +116,27 @@
               <!-- Registration denied -->
               <div v-else-if="!contest.user_registration_accepted">
                 <p>{{ T.registrationDenied }}</p>
+                <p>
+                  {{
+                    ui.formatString(T.registrationRejectionFeedback, {
+                      extra_note: contest.extra_note,
+                    })
+                  }}
+                </p>
               </div>
             </form>
+          </div>
+        </template>
+
+        <template v-else-if="shouldShowModalToLoginWithRegisteredIdentity">
+          <div class="card">
+            <div class="card-body">
+              <p>{{ T.contestIntroLogoutToJoinWithRegisteredUser }}</p>
+              <a href="/" class="card-link">{{ T.contestIntroGoToHomePage }}</a>
+              <a :href="logoutLink" class="card-link">{{
+                T.contestIntroLogout
+              }}</a>
+            </div>
           </div>
         </template>
 
@@ -108,11 +154,11 @@
       </div>
       <hr />
       <div>
-        <h1>{{ T.registerForContestChallenges }}</h1>
+        <h3 class="ml-4">{{ T.registerForContestChallenges }}</h3>
         <omegaup-markdown :markdown="contest.description"></omegaup-markdown>
       </div>
       <div>
-        <h1>{{ T.registerForContestRules }}</h1>
+        <h3 class="ml-4">{{ T.registerForContestRules }}</h3>
         <ul>
           <li v-if="contest.show_scoreboard_after">
             {{ T.contestNewFormScoreboardAtContestEnd }}
@@ -120,11 +166,19 @@
           <li v-if="contest.window_length !== null">
             {{ differentStartsDescription }}
           </li>
-          <li>{{ scoreboardDescription }}</li>
-          <li>{{ submissionsGapDescription }}</li>
-          <li>{{ penaltyTypes[contest.penalty_type] }}</li>
+          <li v-if="scoreboardDescription !== ''">
+            {{ scoreboardDescription }}
+          </li>
+          <li v-if="contest.submissions_gap !== 0">
+            {{ submissionsGapDescription }}
+          </li>
+          <li v-if="contest.penalty_type !== 'none'">
+            {{ penaltyTypes[contest.penalty_type] }}
+          </li>
           <li v-if="contest.penalty !== 0">{{ penaltyDescription }}</li>
-          <li>{{ feedbackTypes[contest.feedback] }}</li>
+          <li v-if="contest.feedback !== 'none'">
+            {{ feedbackTypes[contest.feedback] }}
+          </li>
           <li v-if="contest.points_decay_factor !== 0">
             {{ pointsDecayDescription }}
           </li>
@@ -155,6 +209,9 @@ export default class ContestIntro extends Vue {
   @Prop() requestsUserInformation!: string;
   @Prop() needsBasicInformation!: boolean;
   @Prop() statement!: types.PrivacyStatement;
+  @Prop({ default: false })
+  shouldShowModalToLoginWithRegisteredIdentity!: boolean;
+  @Prop() userBasicInformation!: types.UserBasicInformation;
 
   T = T;
   ui = ui;
@@ -176,6 +233,11 @@ export default class ContestIntro extends Vue {
   get redirectURL(): string {
     const url = encodeURIComponent(window.location.pathname);
     return `/login/?redirect=${url}`;
+  }
+
+  get logoutLink(): string {
+    const url = encodeURIComponent(window.location.pathname);
+    return `/logout/?redirect=${url}`;
   }
 
   get differentStartsDescription(): string {
@@ -234,6 +296,18 @@ export default class ContestIntro extends Vue {
       (this.requestsUserInformation === 'required' &&
         !this.shareUserInformation)
     );
+  }
+
+  get userInfoStatus() {
+    return {
+      country: this.userBasicInformation?.country
+        ? 'text-success'
+        : 'text-danger',
+      state: this.userBasicInformation?.state ? 'text-success' : 'text-danger',
+      school: this.userBasicInformation?.school
+        ? 'text-success'
+        : 'text-danger',
+    };
   }
 
   formatTimeInRules(timeInMinutes?: number): string {

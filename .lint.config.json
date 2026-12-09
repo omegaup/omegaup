@@ -41,7 +41,7 @@
 		},
 		"javascript": {
 			"extra_js_linters": [
-				"yarn run refactor"
+				"node stuff/refactor.js"
 			],
 			"allowlist": [
 				"frontend/www/js/.*\\.js$"
@@ -54,7 +54,8 @@
 		"eslint": {
 			"allowlist": [
 				"frontend/www/.*\\.ts$",
-				"frontend/www/.*\\.vue$"
+				"frontend/www/.*\\.vue$",
+				"cypress/.*\\.ts$"
 			],
 			"denylist": [
 				".*js/omegaup/lang\\..*",
@@ -73,6 +74,7 @@
 				"frontend/www/docs/.*",
 				"frontend/www/grader/.*",
 				"frontend/www/karel.js/.*",
+				"frontend/www/rekarel/.*",
 				"frontend/www/libinteractive/.*",
 				"frontend/www/preguntas/.*",
 				"frontend/www/third_party/.*"
@@ -80,10 +82,11 @@
 		},
 		"typescript": {
 			"extra_js_linters": [
-				"yarn run refactor"
+				"node stuff/refactor.js"
 			],
 			"allowlist": [
-				"frontend/www/.*\\.ts$"
+				"frontend/www/.*\\.ts$",
+				"cypress/.*\\.ts$"
 			],
 			"denylist": [
 				".*third_party.*",
@@ -92,7 +95,7 @@
 		},
 		"vue": {
 			"extra_js_linters": [
-				"yarn run refactor"
+				"node stuff/refactor.js"
 			],
 			"stylelint": true,
 			"allowlist": [

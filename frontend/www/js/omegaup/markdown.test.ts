@@ -10,36 +10,45 @@ describe('markdown', () => {
 
     it('Should handle templates', () => {
       expect(converter.makeHtml('{{libinteractive:download}}')).toEqual(
-        '<p><code class="libinteractive-download"><i class="glyphicon glyphicon-download-alt"></i></code></p>',
+        '<p><code class="libinteractive-download">📥</code></p>',
       );
       expect(converter.makeHtml('{{output-only:download}}')).toEqual(
-        '<p><code class="output-only-download"><i class="glyphicon glyphicon-download-alt"></i></code></p>',
+        '<p><code class="output-only-download">📥</code></p>',
       );
     });
 
     it('Should handle path-style links', () => {
       expect(converter.makeHtml('[foo](/foo)')).toEqual(
-        '<p><a href="/foo">foo</a></p>',
+        '<p><a href="/foo" target="_blank" rel="noopener noreferrer">foo</a></p>',
       );
     });
 
     it('Should handle path-style links with titles', () => {
       expect(converter.makeHtml('[foo](/foo "foo")')).toEqual(
-        '<p><a href="/foo" title="foo">foo</a></p>',
+        '<p><a href="/foo" target="_blank" rel="noopener noreferrer" title="foo">foo</a></p>',
+      );
+    });
+
+    it('Should handle OmegaUp domain links', () => {
+      const url = window.location.origin;
+      expect(converter.makeHtml(`[OmegaUp](${url})`)).toEqual(
+        `<p><a href="${url}">OmegaUp</a></p>`,
       );
     });
 
     it('Should handle mailto links', () => {
       expect(
         converter.makeHtml('[foo](mailto:foo@foo.com?subject=foo)'),
-      ).toEqual('<p><a href="mailto:foo@foo.com?subject=foo">foo</a></p>');
+      ).toEqual(
+        '<p><a href="mailto:foo@foo.com?subject=foo" target="_blank" rel="noopener noreferrer">foo</a></p>',
+      );
     });
 
     it('Should handle mailto links with titles', () => {
       expect(
         converter.makeHtml('[foo](mailto:foo@foo.com?subject=foo "foo")'),
       ).toEqual(
-        '<p><a href="mailto:foo@foo.com?subject=foo" title="foo">foo</a></p>',
+        '<p><a href="mailto:foo@foo.com?subject=foo" target="_blank" rel="noopener noreferrer" title="foo">foo</a></p>',
       );
     });
 
@@ -596,6 +605,42 @@ Tags &lt;b&gt;hello&lt;/b&gt;
       ).toEqual(
         '<p><pre><code class="language-in">&lt;&gt;&amp;\n*foo* _bar_\n[img](img)\n\\\n</code></pre></p>',
       );
+    });
+
+    it('Should clear source mapping after rendering', () => {
+      const customConverter = new markdown.Converter();
+      expect(
+        customConverter.makeHtmlWithImages(
+          '{{foo.py}}',
+          {},
+          { 'foo.py': 'print(1)' },
+        ),
+      ).toEqual(
+        '<p><pre><code class="language-python"><span class="token keyword">print</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">)</span></code></pre></p>',
+      );
+      const result = customConverter.makeHtml('{{foo.py}}');
+      expect(result).toContain('Unrecognized source filename: foo.py');
+      expect(result).not.toContain('print');
+    });
+
+    it('Should clear source mapping even if an error is thrown during conversion', () => {
+      const customConverter = new markdown.Converter();
+      jest
+        .spyOn(customConverter.converter, 'makeHtml')
+        .mockImplementationOnce(() => {
+          throw new Error('Conversion error');
+        });
+      expect(() =>
+        customConverter.makeHtmlWithImages(
+          '{{foo.py}}',
+          {},
+          { 'foo.py': 'print(1)' },
+        ),
+      ).toThrow('Conversion error');
+
+      const result = customConverter.makeHtml('{{foo.py}}');
+      expect(result).toContain('Unrecognized source filename: foo.py');
+      expect(result).not.toContain('print');
     });
   });
 });

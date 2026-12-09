@@ -8,7 +8,8 @@ namespace OmegaUp\Controllers;
  * @psalm-type PageItem=array{class: string, label: string, page: int, url?: string}
  * @psalm-type PrivacyStatement=array{markdown: string, statementType: string, gitObjectId?: string}
  * @psalm-type Contest=array{acl_id?: int, admission_mode: string, alias: string, contest_id: int, description: string, feedback?: string, finish_time: \OmegaUp\Timestamp, languages?: null|string, last_updated: \OmegaUp\Timestamp, original_finish_time?: \OmegaUp\Timestamp, score_mode: string, penalty?: int, penalty_calc_policy?: string, penalty_type?: string, points_decay_factor?: float, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard?: int, scoreboard_url: string, scoreboard_url_admin: string, show_scoreboard_after?: int, start_time: \OmegaUp\Timestamp, submissions_gap?: int, title: string, urgent?: int, window_length: int|null}
- * @psalm-type NavbarProblemsetProblem=array{acceptsSubmissions: bool, alias: string, bestScore: int, hasRuns: bool, maxScore: float|int, text: string}
+ * @psalm-type ContestProblemChangeLog=array{change_type: string, changedBy: string, problemAlias: string, timestamp: \OmegaUp\Timestamp}
+ * @psalm-type NavbarProblemsetProblem=array{acceptsSubmissions: bool, alias: string, bestScore: int, hasRuns: bool, maxScore: float|int, text: string, myBestScore?: float|null, hasMyRuns?: bool|null}
  * @psalm-type ContestUser=array{access_time: \OmegaUp\Timestamp|null, country_id: null|string, end_time: \OmegaUp\Timestamp|null, is_owner: int|null, username: string}
  * @psalm-type ContestGroup=array{alias: string, name: string}
  * @psalm-type ContestRequest=array{accepted: bool|null, admin?: array{username?: null|string}, country: null|string, last_update: \OmegaUp\Timestamp|null, request_time: \OmegaUp\Timestamp, username: string}
@@ -22,26 +23,29 @@ namespace OmegaUp\Controllers;
  * @psalm-type ProblemVersion=array{author: Signature, commit: string, committer: Signature, message: string, parents: list<string>, tree: array<string, string>, version: string}
  * @psalm-type ProblemsetProblemWithVersions=array{accepted: int, accepts_submissions: bool, alias: string, commit: string, difficulty: float, has_submissions: bool, input_limit: int, languages: string, letter?: string, order: int, points: float, quality_payload?: ProblemQualityPayload, quality_seal: bool, submissions: int, title: string, version: string, versions: array{log: list<ProblemVersion>, published: string}, visibility: int, visits: int}
  * @psalm-type ContestListMinePayload=array{contests: list<Contest>, privateContestsAlert: bool}
- * @psalm-type ContestDetails=array{admin: bool, admission_mode: string, alias: string, archived: bool, contest_for_teams: bool, description: string, director: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: list<string>, needs_basic_information: bool, opened: bool, original_contest_alias: null|string, original_problemset_id: int|null, score_mode: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problems: list<ProblemsetProblem>, problemset_id: int, requests_user_information: string, rerun_id?: int, score_mode: string, scoreboard: int, scoreboard_url?: string, scoreboard_url_admin?: string, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submission_deadline?: \OmegaUp\Timestamp|null, submissions_gap: int, title: string, window_length: int|null}
+ * @psalm-type ContestDetails=array{admin: bool, admission_mode: string, alias: string, archived: bool, contest_for_teams: bool, description: string, director: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: list<string>, needs_basic_information: bool, opened: bool, original_contest_alias: null|string, original_problemset_id: int|null, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problems: list<ProblemsetProblem>, problemset_id: int, recommended: bool, requests_user_information: string, rerun_id?: int, score_mode: string, scoreboard: int, scoreboard_url?: string, scoreboard_url_admin?: string, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submission_deadline?: \OmegaUp\Timestamp|null, submissions_gap: int, title: string, window_length: int|null}
  * @psalm-type ArenaContest=array{alias: string, director: string, finish_time: \OmegaUp\Timestamp|null, start_time: \OmegaUp\Timestamp|null, rerun_id?: int, title: string, window_length?: int}
- * @psalm-type ContestAdminDetails=array{admin: bool, admission_mode: string, alias: string, archived: bool, available_languages: array<string, string>, contest_for_teams: bool, description: string, director: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: list<string>, needs_basic_information: bool, opened: bool, original_contest_alias: null|string, original_problemset_id: int|null, score_mode?: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problems?: list<ProblemsetProblem>, problemset_id: int, requests_user_information: string, rerun_id?: int, score_mode: string, scoreboard: int, scoreboard_url: null|string, scoreboard_url_admin: null|string, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submission_deadline?: \OmegaUp\Timestamp|null, submissions_gap: int, title: string, window_length: int|null}
+ * @psalm-type ContestAdminDetails=array{admin: bool, admission_mode: string, alias: string, archived: bool, available_languages: array<string, string>, canSetRecommended: bool, contest_for_teams: bool, description: string, director: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: list<string>, needs_basic_information: bool, opened: bool, original_contest_alias: null|string, original_problemset_id: int|null, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problems?: list<ProblemsetProblem>, problemset_id: int, recommended?: bool, requests_user_information: string, rerun_id?: int, score_mode: string, scoreboard: int, scoreboard_url: null|string, scoreboard_url_admin: null|string, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submission_deadline?: \OmegaUp\Timestamp|null, submissions_gap: int, title: string, window_length: int|null}
  * @psalm-type StatsPayload=array{alias: string, entity_type: string, cases_stats?: array<string, int>, pending_runs: list<string>, total_runs: int, verdict_counts: array<string, int>, max_wait_time?: \OmegaUp\Timestamp|null, max_wait_time_guid?: null|string, distribution?: array<int, int>, size_of_bucket?: float, total_points?: float}
- * @psalm-type ContestPublicDetails=array{admission_mode: string, alias: string, description: string, director: string, feedback: string, finish_time: \OmegaUp\Timestamp, languages: string, score_mode: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problemset_id: int, rerun_id: int|null, score_mode: string, scoreboard: int, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, user_registration_requested?: bool, user_registration_answered?: bool, user_registration_accepted?: bool|null, window_length: int|null}
+ * @psalm-type ContestPublicDetails=array{admission_mode: string, alias: string, description: string, director: string, extra_note?: string|null, feedback: string, finish_time: \OmegaUp\Timestamp, languages: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problemset_id: int, rerun_id: int|null, score_mode: string, scoreboard: int, show_penalty: bool, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, user_registration_requested?: bool, user_registration_answered?: bool, user_registration_accepted?: bool|null, window_length: int|null}
  * @psalm-type ContestVirtualDetailsPayload=array{contest: ContestPublicDetails}
- * @psalm-type ContestEditPayload=array{details: ContestAdminDetails, problems: list<ProblemsetProblemWithVersions>, users: list<ContestUser>, groups: list<ContestGroup>, teams_group: ContestGroup|null, requests: list<ContestRequest>, admins: list<ContestAdmin>, group_admins: list<ContestGroupAdmin>, original_contest_admission_mode: null|string}
- * @psalm-type ContestIntroPayload=array{contest: ContestPublicDetails, needsBasicInformation: bool, privacyStatement: PrivacyStatement, requestsUserInformation: string}
- * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration?: int, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
+ * @psalm-type ContestCertificatesAdminDetails=array{certificateCutoff: int|null, certificatesStatus: string, isCertificateGenerator: bool}
+ * @psalm-type ContestEditPayload=array{details: ContestAdminDetails, problems: list<ProblemsetProblemWithVersions>, users: list<ContestUser>, groups: list<ContestGroup>, teams_group: ContestGroup|null, requests: list<ContestRequest>, admins: list<ContestAdmin>, group_admins: list<ContestGroupAdmin>, original_contest_admission_mode: null|string, certificatesDetails: ContestCertificatesAdminDetails}
+ * @psalm-type UserBasicInformation=array{country: null|string, state: null|string, school: null|int}
+ * @psalm-type ContestIntroPayload=array{contest: ContestPublicDetails, needsBasicInformation: bool, privacyStatement: PrivacyStatement, requestsUserInformation: string, shouldShowModalToLoginWithRegisteredIdentity: bool, userBasicInformation: UserBasicInformation}
+ * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
  * @psalm-type ContestList=array{current: list<ContestListItem>, future: list<ContestListItem>, past: list<ContestListItem>}
+ * @psalm-type ContestListTabPayload=array{number_of_results: int, results: list<ContestListItem>}
  * @psalm-type TimeTypeContests=array<string, list<ContestListItem>>
- * @psalm-type ContestListPayload=array{contests: TimeTypeContests, countContests: array<string, int>, isLogged: bool, query: null|string}
- * @psalm-type ContestListv2Payload=array{contests: ContestList, countContests: array{current: int, future: int, past: int}, query: string | null}
- * @psalm-type ContestNewPayload=array{languages: array<string, string>}
- * @psalm-type Run=array{guid: string, language: string, status: string, verdict: string, runtime: int, penalty: int, memory: int, score: float, contest_score: float|null, time: \OmegaUp\Timestamp, submit_delay: int, type: null|string, username: string, classname: string, alias: string, country: string, contest_alias: null|string, execution: null|string, output: null|string, status_memory: null|string, status_runtime: null|string}
+ * @psalm-type ContestListPayload=array{contests: list<ContestListItem>, countContests: int, query: string | null}
+ * @psalm-type ContestListv2Payload=array{contests: ContestList, countContests: array{current: int, future: int, past: int}, pageSize: int, query: string | null}
+ * @psalm-type ContestNewPayload=array{languages: array<string, string>, hasVisitedSection?: bool, canSetRecommended?: bool}
+ * @psalm-type Run=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, suggestions?: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
  * @psalm-type RunMetadata=array{verdict: string, time: float, sys_time: int, wall_time: float, memory: int}
  * @psalm-type ScoreboardEvent=array{classname: string, country: string, delta: float, is_invited: bool, total: array{points: float, penalty: float}, name: null|string, username: string, problem: array{alias: string, points: float, penalty: float}}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
  * @psalm-type ScoreboardRankingProblemDetailsGroup=array{cases: list<array{meta: RunMetadata}>}
- * @psalm-type ScoreboardRankingProblem=array{alias: string, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
+ * @psalm-type ScoreboardRankingProblem=array{alias: string, first_solved?: float, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
  * @psalm-type ScoreboardRankingEntry=array{classname: string, country: string, is_invited: bool, name: null|string, place?: int, problems: list<ScoreboardRankingProblem>, total: array{penalty: float, points: float}, username: string}
  * @psalm-type Scoreboard=array{finish_time: \OmegaUp\Timestamp|null, problems: list<array{alias: string, order: int}>, ranking: list<ScoreboardRankingEntry>, start_time: \OmegaUp\Timestamp, time: \OmegaUp\Timestamp, title: string}
  * @psalm-type ContestScoreboardPayload=array{contest: ContestDetails, contestAdmin: bool, problems: list<NavbarProblemsetProblem>, scoreboard: Scoreboard, scoreboardEvents: list<ScoreboardEvent>, scoreboardToken:null|string}
@@ -53,7 +57,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type Contestant=array{name: null|string, username: string, email: null|string, gender: null|string, state: null|string, country: null|string, school: null|string}
  * @psalm-type ListItem=array{key: string, value: string}
  * @psalm-type ScoreboardMergePayload=array{contests: list<ContestListItem>}
- * @psalm-type MergedScoreboardEntry=array{name: null|string, username: string, contests: array<string, array{points: float, penalty: float}>, total: array{points: float, penalty: float}, place?: int}
+ * @psalm-type MergedScoreboardEntry=array{name: null|string, username: string, classname: string, contests: array<string, array{points: float, penalty: float}>, total: array{points: float, penalty: float}, place?: int}
  * @psalm-type ContestReport=array{country: null|string, is_invited: bool, name: null|string, place?: int, problems: list<ScoreboardRankingProblem>, total: array{penalty: float, points: float}, username: string}
  * @psalm-type ContestReportDetailsPayload=array{contestAlias: string, contestReport: list<ContestReport>}
  * @psalm-type SettingLimits=array{input_limit: string, memory_limit: string, overall_wall_time_limit: string, time_limit: string}
@@ -66,120 +70,103 @@ namespace OmegaUp\Controllers;
  * @psalm-type ProblemStatement=array{images: array<string, string>, sources: array<string, string>, language: string, markdown: string}
  * @psalm-type ProblemCasesContents=array<string, array{contestantOutput?: string, in: string, out: string}>
  * @psalm-type RunDetailsGroup=array{cases: list<CaseResult>, contest_score: float, group: string, max_score: float, score: float, verdict?: string}
- * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp}
+ * @psalm-type SubmissionFeedbackThread=array{author: string, authorClassname: string, submission_feedback_thread_id: int, text: string, timestamp: \OmegaUp\Timestamp}
+ * @psalm-type SubmissionFeedback=array{author: string, author_classname: string, feedback: string, date: \OmegaUp\Timestamp, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int, feedback_thread?: list<SubmissionFeedbackThread>}
  * @psalm-type RunDetailsV2=array{admin: bool, cases: ProblemCasesContents, compile_error?: string, details?: array{compile_meta?: array<string, RunMetadata>, groups?: list<RunDetailsGroup>, judged_by: string, max_score?: float, memory?: float, score: float, time?: float, verdict: string, wall_time?: float}, feedback?: string, judged_by?: string, logs?: string, show_diff: string, source?: string, source_link?: bool, source_name?: string, source_url?: string, feedback: null|SubmissionFeedback}
- * @psalm-type RunWithDetails=array{guid: string, language: string, status: string, verdict: string, runtime: int, penalty: int, memory: int, score: float, contest_score: float|null, time: \OmegaUp\Timestamp, submit_delay: int, type: null|string, username: string, classname: string, alias: string, country: string, contest_alias: null|string, details: null|RunDetailsV2, execution: null|string, output: null|string, status_memory: null|string, status_runtime: null|string}
- * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
+ * @psalm-type RunWithDetails=array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, details: null|RunDetailsV2, execution: null|string, guid: string, language: string, memory: int, output: null|string, penalty: int, runtime: int, score: float, score_by_group?: array<string, float|null>, status: string, status_memory: null|string, status_runtime: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}
+ * @psalm-type ProblemDetails=array{accepts_submissions: bool, accepted: int, admin?: bool, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, difficulty: float|null, email_clarifications: bool, input_limit: int, karel_problem: bool, languages: list<string>, letter?: string, limits: SettingLimits, nextExecutionTimestamp?: \OmegaUp\Timestamp, nextSubmissionTimestamp?: \OmegaUp\Timestamp, nominationStatus: NominationStatus, order: string, points: float, preferred_language?: string, problem_id: int, problemsetter?: ProblemsetterInfo, quality_seal: bool, runs?: list<RunWithDetails>, score: float, settings: ProblemSettingsDistrib, show_diff: string, solvers?: list<BestSolvers>, source?: string, statement: ProblemStatement, submissions: int, title: string, version: string, visibility: int, visits: int}
  * @psalm-type ContestPrintDetailsPayload=array{contestTitle: string, problems: array<int, null|ProblemDetails>}
  */
+
 class Contest extends \OmegaUp\Controllers\Controller {
+    /** @var null|\OmegaUp\Broadcaster */
+    public static $broadcaster = null;
+
     const SHOW_INTRO = true;
-    const MAX_CONTEST_LENGTH_SECONDS = 2678400; // 31 days
+    const MAX_CONTEST_LENGTH_SECONDS = 60 * 60 * 24 * 31; // 31 days
+    const MAX_CONTEST_LENGTH_SYSADMIN_SECONDS = 60 * 60 * 24 * 60; // 60 days
     const CONTEST_LIST_PAGE_SIZE = 10;
+
+    /**
+     * Creates an instance of Broadcaster if not already created.
+     */
+    private static function getBroadcasterInstance(): \OmegaUp\Broadcaster {
+        if (is_null(self::$broadcaster)) {
+            self::$broadcaster = new \OmegaUp\Broadcaster();
+        }
+
+        return self::$broadcaster;
+    }
+
+    private static function isContestActive(
+        \OmegaUp\DAO\VO\Contests $contest
+    ): bool {
+        $now = \OmegaUp\Time::get();
+
+        return $contest->start_time->time <= $now &&
+            $contest->finish_time->time >= $now;
+    }
+
+    private static function logAndBroadcastContestProblemChange(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Problems $problem,
+        int $userId,
+        string $changeType
+    ): void {
+        if (!self::isContestActive($contest)) {
+            return;
+        }
+
+        try {
+            \OmegaUp\DAO\ContestProblemChangeLog::create(
+                new \OmegaUp\DAO\VO\ContestProblemChangeLog([
+                    'contest_id' => $contest->contest_id,
+                    'problem_id' => $problem->problem_id,
+                    'user_id' => $userId,
+                    'change_type' => $changeType,
+                ])
+            );
+
+            self::getBroadcasterInstance()->broadcastContestProblemChange(
+                contest: $contest,
+                problem: $problem,
+                userId: $userId,
+                changeType: $changeType
+            );
+        } catch (\Exception $e) {
+            self::$log->error(
+                'Failed to log and broadcast contest problem change',
+                ['exception' => $e],
+            );
+        }
+    }
 
     /**
      * Returns a list of contests
      *
-     * @return array{number_of_results: int, results: list<ContestListItem>}
+     * @return ContestListTabPayload
      *
-     * @omegaup-request-param int|null $active
-     * @omegaup-request-param mixed $admission_mode
-     * @omegaup-request-param int $page
-     * @omegaup-request-param int $page_size
-     * @omegaup-request-param string $tab_name
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
+     * @omegaup-request-param 'all'|'recommended'|'signedup'|null $filter
+     * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $page_size
      * @omegaup-request-param int|null $participating
-     * @omegaup-request-param string $query
+     * @omegaup-request-param null|string $query
      * @omegaup-request-param int|null $recommended
+     * @omegaup-request-param 'contestants'|'duration'|'ends'|'none'|'organizer'|'signedup'|'title'|null $sort_order
+     * @omegaup-request-param 'all'|'current'|'future'|'past'|null $tab_name
      */
     public static function apiList(\OmegaUp\Request $r): array {
-        // Check who is visiting, but a not logged user can still view
-        // the list of contests
-        try {
-            $r->ensureIdentity();
-        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
-            // Do nothing.
-            /** @var null $r->identity */
-        }
-
-        /** @var list<ContestListItem> */
-        $contests = [];
-        \OmegaUp\Validators::validateOptionalNumber($r['active'], 'active');
-        \OmegaUp\Validators::validateOptionalNumber(
-            $r['recommended'],
-            'recommended'
-        );
-        \OmegaUp\Validators::validateOptionalNumber(
-            $r['participating'],
-            'participating'
-        );
-        $tabName = $r->ensureOptionalEnum(
-            'tab_name',
-            [
-                'current',
-                'future',
-                'past',
-            ]
-        );
-        $page = $r->ensureOptionalInt('page') ?? 1;
-        $pageSize = $r->ensureOptionalInt('page_size') ?? 20;
-        $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::getIntValue(
-            intval($r['active'] ?? \OmegaUp\DAO\Enum\ActiveStatus::ALL)
-        );
-        if (!is_null($tabName)) {
-            if ($tabName === 'current') {
-                $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE;
-            } elseif ($tabName === 'future') {
-                $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::FUTURE;
-            } else {
-                $activeContests = \OmegaUp\DAO\Enum\ActiveStatus::PAST;
-            }
-        }
-        // If the parameter was not set, the default should be ALL which is
-        // a number and should pass this check.
-        \OmegaUp\Validators::validateNumber($activeContests, 'active');
-        $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::getIntValue(
-            intval(
-                $r['recommended'] ?? \OmegaUp\DAO\Enum\RecommendedStatus::ALL
-            )
-        );
-        // Same as above.
-        \OmegaUp\Validators::validateNumber($recommended, 'recommended');
-        $participating = \OmegaUp\DAO\Enum\ParticipatingStatus::getIntValue(
-            intval(
-                $r['participating'] ?? \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            )
-        );
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['admission_mode'],
-            'admission_mode',
-            [
-                'public',
-                'private',
-                'registration',
-            ]
-        );
-
-        // admission mode status in contest is public
-        $public = (
-            isset($r['admission_mode']) &&
-            self::isPublic(strval($r['admission_mode']))
-        );
-
-        if (is_null($participating)) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalid',
-                'participating'
-            );
-        }
-        $query = $r->ensureOptionalString(
-            key: 'query',
-            required: false,
-            validator: fn (string $query) => \OmegaUp\Validators::stringOfLengthInRange(
-                $query,
-                0,
-                250
-            )
-        );
+        [
+            'activeContests' => $activeContests,
+            'orderBy' => $orderBy,
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'participating' => $participating,
+            'public' => $public,
+            'query' => $query,
+            'recommended' => $recommended,
+        ] = self::getContestListRequestParams($r);
 
         [
             'contests' => $contests,
@@ -192,12 +179,222 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $activeContests,
             $recommended,
             $public,
-            $participating
+            $participating,
+            $orderBy
         );
 
         return [
             'number_of_results' => $count,
             'results' => $contests,
+        ];
+    }
+
+    /**
+     * Returns paginated contest lists for current, past, and future in one API call.
+     *
+     * @return array{current: ContestListTabPayload, future: ContestListTabPayload, past: ContestListTabPayload}
+     *
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
+     * @omegaup-request-param 'all'|'recommended'|'signedup'|null $filter
+     * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $page_size
+     * @omegaup-request-param int|null $participating
+     * @omegaup-request-param null|string $query
+     * @omegaup-request-param int|null $recommended
+     * @omegaup-request-param 'contestants'|'duration'|'ends'|'none'|'organizer'|'signedup'|'title'|null $sort_order
+     * @omegaup-request-param 'all'|'current'|'future'|'past'|null $tab_name
+     */
+    public static function apiListAllTabs(\OmegaUp\Request $r): array {
+        [
+            'orderBy' => $orderBy,
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'participating' => $participating,
+            'public' => $public,
+            'query' => $query,
+            'recommended' => $recommended,
+        ] = self::getContestListRequestParams(
+            $r,
+            \OmegaUp\DAO\Enum\ContestTabStatus::ALL
+        );
+
+        return self::getContestListAllTabs(
+            identity: $r->identity,
+            query: $query,
+            page: $page,
+            pageSize: $pageSize,
+            recommended: $recommended,
+            public: $public,
+            participating: $participating,
+            orderBy: $orderBy
+        );
+    }
+
+    /**
+     * @return array{activeContests: int, orderBy: int, page: int, pageSize: int, participating: int, public: bool, query: string | null, recommended: int}
+     *
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
+     * @omegaup-request-param 'all'|'recommended'|'signedup'|null $filter
+     * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $page_size
+     * @omegaup-request-param int|null $participating
+     * @omegaup-request-param null|string $query
+     * @omegaup-request-param int|null $recommended
+     * @omegaup-request-param 'contestants'|'duration'|'ends'|'none'|'organizer'|'signedup'|'title'|null $sort_order
+     * @omegaup-request-param 'all'|'current'|'future'|'past'|null $tab_name
+     */
+    private static function getContestListRequestParams(
+        \OmegaUp\Request $r,
+        int $defaultTabStatus = \OmegaUp\DAO\Enum\ContestTabStatus::CURRENT
+    ): array {
+        // Check who is visiting, but a not logged user can still view
+        // the list of contests
+        try {
+            $r->ensureIdentity();
+        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
+            // Do nothing.
+            /** @var null $r->identity */
+        }
+
+        $recommended = $r->ensureOptionalInt(
+            'recommended'
+        ) ?? \OmegaUp\DAO\Enum\RecommendedStatus::ALL;
+        $participating = $r->ensureOptionalInt(
+            'participating'
+        ) ?? \OmegaUp\DAO\Enum\ParticipatingStatus::NO;
+        $filter = $r->ensureOptionalEnum(
+            'filter',
+            \OmegaUp\DAO\Enum\ContestFilterStatus::NAME_FOR_STATUS
+        );
+        $activeFilter = \OmegaUp\DAO\Enum\ContestFilterStatus::convertToInt(
+            fieldName: 'filter',
+            field: $filter,
+            defaultValue: \OmegaUp\DAO\Enum\ContestFilterStatus::ALL
+        );
+        if ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::ONLY_RECOMMENDED) {
+            $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::RECOMMENDED;
+        } elseif ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::SIGNED_UP) {
+            $participating = \OmegaUp\DAO\Enum\ParticipatingStatus::YES;
+        }
+
+        $tabName = $r->ensureOptionalEnum(
+            'tab_name',
+            \OmegaUp\DAO\Enum\ContestTabStatus::NAME_FOR_STATUS
+        );
+        $activeContests = \OmegaUp\DAO\Enum\ContestTabStatus::convertToInt(
+            fieldName: 'tab_name',
+            field: $tabName,
+            defaultValue: $defaultTabStatus
+        );
+        $page = $r->ensureOptionalInt('page') ?? 1;
+        $pageSize = $r->ensureOptionalInt(
+            key: 'page_size',
+            lowerBound: 1,
+            upperBound: 100
+        ) ?? \OmegaUp\Controllers\Contest::CONTEST_LIST_PAGE_SIZE;
+        $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::getIntValue(
+            $recommended
+        ) ?? \OmegaUp\DAO\Enum\RecommendedStatus::ALL;
+        $participating = \OmegaUp\DAO\Enum\ParticipatingStatus::getIntValue(
+            $participating
+        );
+        $admissionMode = $r->ensureOptionalEnum(
+            'admission_mode',
+            \OmegaUp\CourseParams::VALID_ADMISSION_MODES
+        );
+        $public = (!is_null($admissionMode) && self::isPublic($admissionMode));
+
+        if (is_null($participating)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'participating'
+            );
+        }
+        $query = $r->ensureOptionalString(
+            key: 'query',
+            required: false,
+            validator: fn(string $query) => \OmegaUp\Validators::stringOfLengthInRange(
+                $query,
+                0,
+                250
+            )
+        );
+        $order = $r->ensureOptionalEnum(
+            'sort_order',
+            \OmegaUp\DAO\Enum\ContestOrderStatus::NAME_FOR_STATUS,
+            required: false
+        );
+        $orderBy = \OmegaUp\DAO\Enum\ContestOrderStatus::convertToInt(
+            fieldName: 'order',
+            field: $order,
+            defaultValue: \OmegaUp\DAO\Enum\ContestOrderStatus::NONE
+        );
+
+        return [
+            'activeContests' => $activeContests,
+            'orderBy' => $orderBy,
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'participating' => $participating,
+            'public' => $public,
+            'query' => $query,
+            'recommended' => $recommended,
+        ];
+    }
+
+    /**
+     * @return array{current: ContestListTabPayload, future: ContestListTabPayload, past: ContestListTabPayload}
+     */
+    private static function getContestListAllTabs(
+        ?\OmegaUp\DAO\VO\Identities $identity,
+        ?string $query,
+        int $page,
+        int $pageSize,
+        int $recommended,
+        bool $public,
+        int $participating,
+        int $orderBy
+    ): array {
+        $getTabPayload = function (int $activeContests) use (
+            $identity,
+            $query,
+            $page,
+            $pageSize,
+            $recommended,
+            $public,
+            $participating,
+            $orderBy
+        ): array {
+            [
+                'contests' => $contests,
+                'count' => $count,
+            ] = self::getContestList(
+                $identity,
+                $query,
+                $page,
+                $pageSize,
+                $activeContests,
+                $recommended,
+                $public,
+                $participating,
+                $orderBy
+            );
+            return [
+                'number_of_results' => $count,
+                'results' => $contests,
+            ];
+        };
+
+        return [
+            'current' => $getTabPayload(
+                \OmegaUp\DAO\Enum\ContestTabStatus::CURRENT
+            ),
+            'future' => $getTabPayload(
+                \OmegaUp\DAO\Enum\ContestTabStatus::FUTURE
+            ),
+            'past' => $getTabPayload(
+                \OmegaUp\DAO\Enum\ContestTabStatus::PAST
+            ),
         ];
     }
 
@@ -212,18 +409,23 @@ class Contest extends \OmegaUp\Controllers\Controller {
         int $activeContests,
         int $recommended,
         bool $public = false,
-        ?int $participating = null
+        ?int $participating = null,
+        int $orderBy = 0
     ) {
-        $cacheKey = "0-{$activeContests}-{$recommended}-{$page}-{$pageSize}";
+        $identityId = $identity?->identity_id ?? 0;
+        $cacheKey = "01-{$identityId}-{$activeContests}-{$recommended}-{$participating}-{$page}-{$pageSize}";
         if (is_null($identity) || is_null($identity->identity_id)) {
             // Get all public contests
-            $callback = /** @return array{contests: list<ContestListItem>, count: int} */ fn () => \OmegaUp\DAO\Contests::getAllPublicContests(
-                $page,
-                $pageSize,
-                $activeContests,
-                $recommended,
-                $query
-            );
+            $callback =
+                /** @return array{contests: list<ContestListItem>, count: int} */
+                fn() => \OmegaUp\DAO\Contests::getAllPublicContests(
+                    $page,
+                    $pageSize,
+                    $activeContests,
+                    $recommended,
+                    $query,
+                    $orderBy
+                );
             if (empty($query)) {
                 [
                     'contests' => $contests,
@@ -248,7 +450,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 $page,
                 $pageSize,
                 $activeContests,
-                $query
+                $query,
+                $orderBy
             );
         } elseif ($public) {
             [
@@ -258,17 +461,22 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 $identity->identity_id,
                 $page,
                 $pageSize,
-                $query
+                $activeContests,
+                $query,
+                $orderBy
             );
         } elseif (\OmegaUp\Authorization::isSystemAdmin($identity)) {
             // Get all contests
-            $callback = /** @return array{contests: list<ContestListItem>, count: int} */ fn () => \OmegaUp\DAO\Contests::getAllContests(
-                $page,
-                $pageSize,
-                $activeContests,
-                $recommended,
-                $query
-            );
+            $callback =
+                /** @return array{contests: list<ContestListItem>, count: int} */
+                fn() => \OmegaUp\DAO\Contests::getAllContests(
+                    $page,
+                    $pageSize,
+                    $activeContests,
+                    $recommended,
+                    $query,
+                    $orderBy
+                );
             if (empty($query)) {
                 [
                     'contests' => $contests,
@@ -295,14 +503,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 $pageSize,
                 $activeContests,
                 $recommended,
-                $query
+                $query,
+                $orderBy
             );
         }
         $addedContests = [];
         foreach ($contests as $contestInfo) {
-            $contestInfo['duration'] = (is_null($contestInfo['window_length']) ?
-                $contestInfo['finish_time']->time - $contestInfo['start_time']->time :
-                ($contestInfo['window_length'] * 60)
+            $contestInfo['duration_minutes'] = (is_null(
+                $contestInfo['window_length']
+            ) ?
+                $contestInfo['finish_time']->time - $contestInfo['start_time']->time : ($contestInfo['window_length'] * 60)
             );
 
             $addedContests[] = $contestInfo;
@@ -414,12 +624,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         return self::getContestListInternal(
             $r,
-            fn (
-                int $identityId,
-                int $page,
-                int $pageSize,
-                bool $showArchived,
-                ?string $query
+            fn(
+            int $identityId,
+            int $page,
+            int $pageSize,
+            bool $showArchived,
+            ?string $query
             ) => \OmegaUp\DAO\Contests::getAllContestsOwnedByUser(
                 $identityId,
                 $page,
@@ -443,12 +653,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         return self::getContestListInternal(
             $r,
-            fn (
-                int $identityId,
-                int $page,
-                int $pageSize,
-                bool $showArchived,
-                ?string $query
+            fn(
+            int $identityId,
+            int $page,
+            int $pageSize,
+            bool $showArchived,
+            ?string $query
             ) => \OmegaUp\DAO\Contests::getContestsParticipating(
                 $identityId,
                 $page,
@@ -475,7 +685,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\VO\Contests $contest,
         \OmegaUp\DAO\VO\Identities $identity
     ): void {
-        if (self::canAccessContest($contest, $identity)) {
+        if (\OmegaUp\Authorization::canAccessContest($contest, $identity)) {
             return;
         }
         if ($contest->admission_mode === 'private') {
@@ -486,55 +696,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
         throw new \OmegaUp\Exceptions\ForbiddenAccessException(
             'contestNotRegistered'
         );
-    }
-
-    /**
-     * Checks if user can access contests: If the contest is private then the
-     * user must be added to the contest (an entry ProblemsetIdentities must
-     * exists) OR the user should be a Contest Admin.
-     *
-     * @throws \OmegaUp\Exceptions\NotFoundException
-     */
-    private static function canAccessContest(
-        \OmegaUp\DAO\VO\Contests $contest,
-        \OmegaUp\DAO\VO\Identities $identity
-    ): bool {
-        if (is_null($contest->problemset_id)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
-        }
-        if ($contest->admission_mode === 'private') {
-            if (
-                \OmegaUp\DAO\ProblemsetIdentities::existsByPK(
-                    $identity->identity_id,
-                    $contest->problemset_id
-                )
-            ) {
-                return true;
-            }
-            if (
-                \OmegaUp\Authorization::canSubmitToProblemset(
-                    $identity,
-                    \OmegaUp\DAO\Problemsets::getByPK(
-                        $contest->problemset_id
-                    )
-                )
-            ) {
-                return true;
-            }
-            return false;
-        } elseif (
-            $contest->admission_mode === 'registration' &&
-            !\OmegaUp\Authorization::isContestAdmin($identity, $contest)
-        ) {
-            $req = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
-                $identity->identity_id,
-                $contest->problemset_id
-            );
-            if (is_null($req) || !$req->accepted) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -646,6 +807,26 @@ class Contest extends \OmegaUp\Controllers\Controller {
             token: null,
             isPracticeMode: $isPracticeMode
         );
+
+        if (is_null($problemset->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'problemsetNotFound'
+            );
+        }
+
+        [
+            'runs' => $runs,
+        ] = \OmegaUp\DAO\Runs::getAllRuns(
+            $problemset->problemset_id,
+            null,
+            null,
+            null,
+            null,
+            $identity->identity_id,
+            null,
+            null,
+        );
+
         /** @var list<NavbarProblemsetProblem> */
         $problems = [];
         foreach ($contestDetails['problems'] as $problem) {
@@ -661,8 +842,31 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     'bestScore' => 0,
                     'maxScore' => floatval($problem['points']),
                     'hasRuns' => $problem['has_submissions'],
+                    'myBestScore' => null,
+                    'hasMyRuns' => false,
                 ]
             );
+        }
+
+        $problemIndex = [];
+
+        foreach ($problems as &$problem) {
+            $problemIndex[$problem['alias']] = &$problem;
+        }
+
+        foreach ($runs as $run) {
+            if (isset($problemIndex[$run['alias']])) {
+                $alias = $run['alias'];
+                if (isset($problemIndex[$alias]['myBestScore'])) {
+                    $problemIndex[$alias]['myBestScore'] = max(
+                        $problemIndex[$alias]['myBestScore'],
+                        $run['contest_score']
+                    );
+                } else {
+                    $problemIndex[$alias]['myBestScore'] = $run['contest_score'];
+                }
+                $problemIndex[$alias]['hasMyRuns'] = true;
+            }
         }
 
         return [
@@ -671,8 +875,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 course: null,
                 isAdmin: $contestAdmin,
                 currentIdentity: $identity,
-                offset: null,
-                rowcount: 100,
+                page: 1,
+                pageSize: 100,
             )['clarifications'],
             'problems' => $problems,
             'submissionDeadline' => $contestDetails['submission_deadline'] ?? $contest->finish_time,
@@ -694,7 +898,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         [
@@ -713,11 +917,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $r->identity
         );
 
+        // Bulk fetch all problems in a single query to avoid N+1
+        $aliases = array_map(
+            fn($problem) => $problem['alias'],
+            $details['problems']
+        );
+        $problemsMap = \OmegaUp\DAO\Problems::getByAliases($aliases);
+
         $problems = [];
         foreach ($details['problems'] as $index => $problem) {
-            $problemDetails = \OmegaUp\DAO\Problems::getByAlias(
-                $problem['alias']
-            );
+            $problemDetails = $problemsMap[$problem['alias']] ?? null;
             if (is_null($problemDetails)) {
                 throw new \OmegaUp\Exceptions\NotFoundException(
                     'problemNotFound'
@@ -762,14 +971,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param null|string $auth_token
      * @omegaup-request-param string $contest_alias
+     * @omegaup-request-param bool|null $start_fresh
      */
     public static function getContestDetailsForTypeScript(
         \OmegaUp\Request $r
     ): array {
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
+        $startFresh = $r->ensureOptionalBool('start_fresh');
         [
             'contest' => $contest,
             'contestWithDirector' => $contestWithDirector,
@@ -788,13 +999,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
             // Request can proceed unauthenticated.
         }
 
-        $shouldShowIntro = \OmegaUp\Controllers\Contest::shouldShowIntro(
-            $r->identity,
-            $contest
-        );
-
-        // Half-authenticate, in case there is no session in place.
-        \OmegaUp\Controllers\Session::getCurrentSession($r);
         $result = [
             'templateProperties' => [
                 'payload' => [
@@ -802,11 +1006,31 @@ class Contest extends \OmegaUp\Controllers\Controller {
                         $contestWithDirector,
                         $r->identity
                     ),
+                    'shouldShowModalToLoginWithRegisteredIdentity' => false,
                 ],
                 'title' => new \OmegaUp\TranslationString('enterContest'),
             ],
             'entrypoint' => 'contest_intro',
         ];
+
+        if (
+            $startFresh
+            && !is_null($r->identity)
+            && !\OmegaUp\Authorization::canAccessContest($contest, $r->identity)
+            && $contest->admission_mode === 'private'
+        ) {
+            $result['templateProperties']['payload']['shouldShowModalToLoginWithRegisteredIdentity'] = true;
+            return $result;
+        }
+
+        $shouldShowIntro = \OmegaUp\Controllers\Contest::shouldShowIntro(
+            $r->identity,
+            $contest
+        );
+
+        // Half-authenticate, in case there is no session in place.
+        \OmegaUp\Controllers\Session::getCurrentSession($r);
+
         if (!$shouldShowIntro) {
             [
                 'contest' => $contest,
@@ -922,10 +1146,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $result['entrypoint'] = 'arena_contest_contestant';
             return $result;
         }
-        $result['templateProperties']['payload']['needsBasicInformation'] = false;
-        $result['templateProperties']['payload']['requestsUserInformation'] = 'no';
+
         if (is_null($r->identity)) {
-            // No session, show the intro if public, so that they can login.
             return $result;
         }
 
@@ -934,13 +1156,21 @@ class Contest extends \OmegaUp\Controllers\Controller {
             'requestsUserInformation' => $requestsUserInformation,
         ] = \OmegaUp\DAO\Contests::getNeedsInformation($contest->problemset_id);
 
-        $result['templateProperties']['payload']['requestsUserInformation'] = $requestsUserInformation;
-        $result['templateProperties']['payload']['needsBasicInformation'] =
-            $needsBasicInformation &&
-            (
-                !$r->identity->country_id || !$r->identity->state_id ||
-                is_null($r->identity->current_identity_school_id)
+        $userBasicInformation = [
+            'country' => $r->identity->country_id,
+            'state' => $r->identity->state_id,
+            'school' => $r->identity->current_identity_school_id,
+        ];
+
+        $needsBasicInformation = $needsBasicInformation && (
+            is_null($userBasicInformation['country']) ||
+            is_null($userBasicInformation['state']) ||
+            is_null($userBasicInformation['school'])
         );
+
+        $result['templateProperties']['payload']['requestsUserInformation'] = $requestsUserInformation;
+        $result['templateProperties']['payload']['needsBasicInformation'] = $needsBasicInformation;
+        $result['templateProperties']['payload']['userBasicInformation'] = $userBasicInformation;
 
         // Privacy Statement Information
         $privacyStatementMarkdown = \OmegaUp\PrivacyStatement::getForProblemset(
@@ -981,7 +1211,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         [
             'contestWithDirector' => $contestWithDirector,
@@ -1044,15 +1274,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @return array{templateProperties: array{payload: ContestListPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     * @return array{response: array<int, int>}
      *
-     * @omegaup-request-param int $page
-     * @omegaup-request-param int $page_size
-     * @omegaup-request-param null|string $query
+     * @omegaup-request-param string $contest_ids
      */
-    public static function getContestListDetailsForTypeScript(
-        \OmegaUp\Request $r
-    ) {
+    public static function apiGetNumberOfContestants(\OmegaUp\Request $r) {
         try {
             $r->ensureIdentity();
         } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
@@ -1060,114 +1286,72 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $r->identity = null;
         }
 
-        $page = $r->ensureOptionalInt('page') ?? 1;
-        $pageSize = $r->ensureOptionalInt('page_size') ?? 1000;
-        $query = $r->ensureOptionalString(
-            key: 'query',
-            required: false,
-            validator: fn (string $query) => \OmegaUp\Validators::stringOfLengthInRange(
-                $query,
-                0,
-                250
-            )
-        );
-        $contestsByType = [];
-        $countContestsByType = [];
-        // tab_name => request settings
-        //
-        // These same settings should be replicated in the frontend to do
-        // API calls to fetch this same data asynchronously.
-        $tab_settings = [
-            'participating' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::ALL,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::ALL,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::YES
-            ],
-            'recommended_current' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ],
-            'current' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::NOT_RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ],
-            'public' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::NOT_RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ],
-            'future' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::FUTURE,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::NOT_RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ],
-            'recommended_past' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::PAST,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ],
-            'past' => [
-                'active' => \OmegaUp\DAO\Enum\ActiveStatus::PAST,
-                'recommended' => \OmegaUp\DAO\Enum\RecommendedStatus::NOT_RECOMMENDED,
-                'public' => false,
-                'participating' => \OmegaUp\DAO\Enum\ParticipatingStatus::NO
-            ]
-        ];
-        foreach ($tab_settings as $tab_name => $settings) {
-            // Special case tabs that require being signed in.
-            if (
-                $settings['participating'] == \OmegaUp\DAO\Enum\ParticipatingStatus::YES &&
-                is_null($r->identity)
-            ) {
-                continue;
+        $contestIDsAsString = $r->ensureString('contest_ids');
+        $contestIDStrings = explode(',', $contestIDsAsString);
+
+        // Validate and convert all IDs upfront
+        $validContestIds = [];
+        foreach ($contestIDStrings as $contestIdString) {
+            \OmegaUp\Validators::validateNumber($contestIdString, 'contest_id');
+            $validContestIds[] = intval($contestIdString);
+        }
+
+        // Bulk fetch all contests in a single query to avoid N+1
+        $contestsMap = \OmegaUp\DAO\Contests::getByPKs($validContestIds);
+
+        $contestants = [];
+        foreach ($validContestIds as $contestID) {
+            try {
+                $contest = $contestsMap[$contestID] ?? null;
+                if (is_null($contest)) {
+                    $contestants[$contestID] = 0;
+                    continue;
+                }
+
+                // Only validate access when user is logged in and the admission
+                // mode for the contest is not public
+                if (
+                    !is_null(
+                        $r->identity
+                    ) && $contest->admission_mode !== 'public'
+                ) {
+                    self::validateAccessContest($contest, $r->identity);
+                }
+
+                $callback =
+                    /** @return int */
+                    fn() => \OmegaUp\DAO\Contests::getNumberOfContestants(
+                        $contestID
+                    );
+
+                $contestants[$contestID] = \OmegaUp\Cache::getFromCacheOrSet(
+                    \OmegaUp\Cache::CONTESTS_CONTESTANTS_LIST,
+                    strval($contestID),
+                    $callback
+                );
+            } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+                // For all the contests where user can not have access, we set
+                // the number of contestants in 0
+                $contestants[$contestID] = 0;
             }
-            [
-                'contests' => $contests,
-                'count' => $count,
-            ] = self::getContestList(
-                $r->identity,
-                $query,
-                $page,
-                $pageSize,
-                $settings['active'],
-                $settings['recommended'],
-                $settings['public'],
-                $settings['participating']
-            );
-            $contestsByType[$tab_name] = $contests;
-            $countContestsByType[$tab_name] = $count;
         }
 
         return [
-            'templateProperties' => [
-                'payload' => [
-                    'query' => $query,
-                    'isLogged' => !is_null($r->identity),
-                    'contests' => $contestsByType,
-                    'countContests' => $countContestsByType,
-                ],
-                'title' => new \OmegaUp\TranslationString(
-                    'omegaupTitleContestList'
-                ),
-            ],
-            'entrypoint' => 'arena_contest_list',
+            'response' => $contestants,
         ];
     }
 
     /**
      * @return array{templateProperties: array{payload: ContestListv2Payload, title: \OmegaUp\TranslationString}, entrypoint: string}
      *
+     * @omegaup-request-param 'all'|'recommended'|'signedup'|null $filter
      * @omegaup-request-param int|null $page
      * @omegaup-request-param int|null $page_size
+     * @omegaup-request-param int|null $participating
      * @omegaup-request-param null|string $query
+     * @omegaup-request-param int|null $recommended
+     * @omegaup-request-param null|string $sort_order
+     * @omegaup-request-param string $tab_name
      */
     public static function getContestListDetailsv2ForTypeScript(
         \OmegaUp\Request $r
@@ -1179,6 +1363,35 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $r->identity = null;
         }
 
+        $recommended = $r->ensureOptionalInt(
+            'recommended'
+        ) ?? \OmegaUp\DAO\Enum\RecommendedStatus::ALL;
+        $participating = $r->ensureOptionalInt(
+            'participating'
+        ) ?? \OmegaUp\DAO\Enum\ParticipatingStatus::NO;
+        $filter = $r->ensureOptionalEnum(
+            'filter',
+            \OmegaUp\DAO\Enum\ContestFilterStatus::NAME_FOR_STATUS
+        );
+        $activeFilter = \OmegaUp\DAO\Enum\ContestFilterStatus::convertToInt(
+            fieldName: 'filter',
+            field: $filter,
+            defaultValue: \OmegaUp\DAO\Enum\ContestFilterStatus::ALL
+        );
+        if ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::ONLY_RECOMMENDED) {
+            $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::RECOMMENDED;
+        } elseif ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::SIGNED_UP) {
+            $participating = \OmegaUp\DAO\Enum\ParticipatingStatus::YES;
+        }
+        $tabName = $r->ensureOptionalEnum(
+            'tab_name',
+            \OmegaUp\DAO\Enum\ContestTabStatus::NAME_FOR_STATUS
+        ) ?? 'current';
+        $activeContests = \OmegaUp\DAO\Enum\ContestTabStatus::convertToInt(
+            fieldName: 'tab_name',
+            field: $tabName,
+            defaultValue: \OmegaUp\DAO\Enum\ContestTabStatus::CURRENT
+        );
         $page = $r->ensureOptionalInt('page') ?? 1;
         $pageSize = $r->ensureOptionalInt(
             'page_size'
@@ -1186,70 +1399,72 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $query = $r->ensureOptionalString(
             key: 'query',
             required: false,
-            validator: fn (string $query) => \OmegaUp\Validators::stringOfLengthInRange(
+            validator: fn(string $query) => \OmegaUp\Validators::stringOfLengthInRange(
                 $query,
                 0,
                 250
             )
         );
 
-        [
-            'contests' => $currentContests,
-            'count' => $countCurrentContests,
-        ] = self::getContestList(
-            $r->identity,
-            $query,
-            $page,
-            $pageSize,
-            \OmegaUp\DAO\Enum\ActiveStatus::ACTIVE,
-            \OmegaUp\DAO\Enum\RecommendedStatus::ALL
+        $order = $r->ensureOptionalEnum(
+            'sort_order',
+            \OmegaUp\DAO\Enum\ContestOrderStatus::NAME_FOR_STATUS,
+            required: false
+        );
+
+        $orderBy = \OmegaUp\DAO\Enum\ContestOrderStatus::convertToInt(
+            fieldName: 'order',
+            field: $order,
+            defaultValue: \OmegaUp\DAO\Enum\ContestOrderStatus::NONE
         );
         [
-            'contests' => $futureContests,
-            'count' => $countFutureContests,
+            'contests' => $contests,
+            'count' => $countContests,
         ] = self::getContestList(
             $r->identity,
             $query,
             $page,
             $pageSize,
-            \OmegaUp\DAO\Enum\ActiveStatus::FUTURE,
-            \OmegaUp\DAO\Enum\RecommendedStatus::ALL
-        );
-        [
-            'contests' => $pastContests,
-            'count' => $countPastContests,
-        ] = self::getContestList(
-            $r->identity,
-            $query,
-            $page,
-            $pageSize,
-            \OmegaUp\DAO\Enum\ActiveStatus::PAST,
-            \OmegaUp\DAO\Enum\RecommendedStatus::ALL
+            $activeContests,
+            $recommended,
+            false,
+            $participating,
+            $orderBy
         );
 
         $contests = [
-            'current' => $currentContests,
-            'future' => $futureContests,
-            'past' => $pastContests,
+            $tabName => $contests,
         ];
         $countContests = [
-            'current' => $countCurrentContests,
-            'future' => $countFutureContests,
-            'past' => $countPastContests,
+            $tabName => $countContests,
+        ];
+
+        $contests = [
+            'current' => $contests['current'] ?? [],
+            'past' => $contests['past'] ?? [],
+            'future' => $contests['future'] ?? []
+        ];
+
+        $countContests = [
+            'current' => $countContests['current'] ?? 0,
+            'past' => $countContests['past'] ?? 0,
+            'future' => $countContests['future'] ?? 0
         ];
 
         return [
             'templateProperties' => [
                 'payload' => [
                     'contests' => $contests,
+                    'pageSize' => $pageSize,
                     'countContests' => $countContests,
                     'query' => $r->ensureOptionalString('query'),
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleContestList'
                 ),
+                'fullWidth' => true,
             ],
-            'entrypoint' => 'arena_contest_listv2',
+            'entrypoint' => 'arena_contest_list',
         ];
     }
 
@@ -1283,12 +1498,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestsList = self::getContestListInternal(
             $r,
-            fn (
-                int $identityId,
-                int $page,
-                int $pageSize,
-                bool $showArchived,
-                ?string $query
+            fn(
+            int $identityId,
+            int $page,
+            int $pageSize,
+            bool $showArchived,
+            ?string $query
             ) => \OmegaUp\DAO\Contests::getAllContestsOwnedByUser(
                 $identityId,
                 $page,
@@ -1318,10 +1533,21 @@ class Contest extends \OmegaUp\Controllers\Controller {
         \OmegaUp\Request $r
     ): array {
         $r->ensureMainUserIdentity();
+        if (\OmegaUp\Authorization::isUnderThirteenUser($r->user)) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'under13UserException'
+            );
+        }
         return [
             'templateProperties' => [
                 'payload' => [
-                    'languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES,
+                    'languages' => \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES(),
+                    'hasVisitedSection' => \OmegaUp\UITools::hasVisitedSection(
+                        'has-visited-create-contest'
+                    ),
+                    'canSetRecommended' => \OmegaUp\Authorization::isSupportTeamMember(
+                        $r->identity
+                    ),
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleContestNew'
@@ -1345,7 +1571,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         [
             'contest' => $contest,
@@ -1435,10 +1661,17 @@ class Contest extends \OmegaUp\Controllers\Controller {
                         $contest
                     ),
                     'original_contest_admission_mode' => $originalContest?->admission_mode,
+                    'certificatesDetails' => [
+                        'isCertificateGenerator' => \OmegaUp\Authorization::isCertificateGenerator(
+                            $r->identity
+                        ),
+                        'certificatesStatus' => $contest->certificates_status,
+                        'certificateCutoff' => $contest->certificate_cutoff,
+                    ],
                 ],
                 'title' => new \OmegaUp\TranslationString(
                     'omegaupTitleContestEdit'
-                )
+                ),
             ],
             'entrypoint' => 'contest_edit',
         ];
@@ -1479,32 +1712,51 @@ class Contest extends \OmegaUp\Controllers\Controller {
         ?\OmegaUp\DAO\VO\Identities $identity,
         \OmegaUp\DAO\VO\Contests $contest
     ): bool {
+        if (is_null($identity)) {
+            // No session, show the intro (if public), so that they can login.
+            return self::isPublic($contest->admission_mode);
+        }
+
         try {
-            if (is_null($identity)) {
-                // No session, show the intro (if public), so that they can login.
-                return self::isPublic($contest->admission_mode);
-            }
-            self::validateAccessContest($contest, $identity);
-            $contestAdmin = \OmegaUp\Authorization::isContestAdmin(
+            return self::determineShowIntroForAuthenticatedUser(
                 $identity,
                 $contest
             );
-            if ($contestAdmin) {
-                return !\OmegaUp\Controllers\Contest::SHOW_INTRO;
-            }
         } catch (\Exception $e) {
-            // Could not access contest. Private contests must not be leaked, so
-            // unless they were manually added beforehand, show them a 404 error.
-            if (
-                is_null($identity) ||
-                !self::isInvitedToContest($contest, $identity)
-            ) {
-                throw $e;
-            }
-            self::$log->error('Exception while trying to verify access: ' . $e);
+            return self::handleShowIntroException($e, $identity, $contest);
+        }
+    }
+
+    /**
+     * Determine if intro should be shown for authenticated user
+     */
+    private static function determineShowIntroForAuthenticatedUser(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Contests $contest
+    ): bool {
+        self::validateAccessContest($contest, $identity);
+
+        if (\OmegaUp\Authorization::isContestAdmin($identity, $contest)) {
+            return !\OmegaUp\Controllers\Contest::SHOW_INTRO;
+        }
+
+        if (
+            !\OmegaUp\DAO\Contests::hasStarted($contest) &&
+            self::isInvitedToContest($contest, $identity)
+        ) {
             return \OmegaUp\Controllers\Contest::SHOW_INTRO;
         }
 
+        return self::hasUserStartedContest($identity, $contest);
+    }
+
+    /**
+     * Check if user has already started the contest
+     */
+    private static function hasUserStartedContest(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Contests $contest
+    ): bool {
         // You already started the contest.
         $contestOpened = \OmegaUp\DAO\ProblemsetIdentities::getByPK(
             $identity->identity_id,
@@ -1516,6 +1768,25 @@ class Contest extends \OmegaUp\Controllers\Controller {
             );
             return !\OmegaUp\Controllers\Contest::SHOW_INTRO;
         }
+
+        return \OmegaUp\Controllers\Contest::SHOW_INTRO;
+    }
+
+    /**
+     * Handle exception when determining if intro should be shown
+     */
+    private static function handleShowIntroException(
+        \Exception $e,
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Contests $contest
+    ): bool {
+        // Could not access contest. Private contests must not be leaked, so
+        // unless they were manually added beforehand, show them a 404 error.
+        if (!self::isInvitedToContest($contest, $identity)) {
+            throw $e;
+        }
+
+        self::$log->error('Exception while trying to verify access: ' . $e);
         return \OmegaUp\Controllers\Contest::SHOW_INTRO;
     }
 
@@ -1541,13 +1812,19 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $contestAdmin = false;
 
         // If the contest has not started, user should not see it, unless it is
-        // admin or has a token.
+        // admin, staff, or has a token.
         if (is_null($token)) {
             // Crack the request to get the current user
             if (is_null($identity)) {
                 throw new \OmegaUp\Exceptions\UnauthorizedException();
             }
-            self::validateAccessContest($contest, $identity);
+            $canInspectContest = self::canInspectContestDetails(
+                $contest,
+                $identity
+            );
+            if (!$canInspectContest) {
+                self::validateAccessContest($contest, $identity);
+            }
 
             $contestAdmin = \OmegaUp\Authorization::isContestAdmin(
                 $identity,
@@ -1555,7 +1832,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
             );
             if (
                 !\OmegaUp\DAO\Contests::hasStarted($contest) &&
-                !$contestAdmin
+                !$contestAdmin &&
+                !$canInspectContest
             ) {
                 $exception = new \OmegaUp\Exceptions\PreconditionFailedException(
                     'contestNotStarted'
@@ -1586,6 +1864,15 @@ class Contest extends \OmegaUp\Controllers\Controller {
         ];
     }
 
+    private static function canInspectContestDetails(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        return \OmegaUp\Authorization::isContestAdmin($identity, $contest) ||
+            \OmegaUp\Authorization::isSupportTeamMember($identity) ||
+            \OmegaUp\Authorization::isSystemAdmin($identity);
+    }
+
     /**
      * @return ContestPublicDetails
      *
@@ -1600,7 +1887,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         }
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         [
@@ -1638,6 +1925,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     $registration->accepted
                 );
                 $contest['user_registration_accepted'] = $registration->accepted;
+                $contest['extra_note'] = $registration->extra_note;
             }
         }
 
@@ -1655,15 +1943,48 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContest($contestAlias);
+        $admins = \OmegaUp\DAO\UserRoles::getContestAdmins($contest);
+        $notificationContents = [
+            'type' => \OmegaUp\DAO\Notifications::CONTEST_REGISTRATION_REQUEST,
+            'body' => [
+                'localizationString' => new \OmegaUp\TranslationString(
+                    'notificationContestRegisterRequest'
+                ),
+                'localizationParams' => [
+                    'username' => $r->identity->username,
+                    'contestTitle' => $contest->title,
+                ],
+                'url' => "/contest/{$contest->alias}/edit/#contestants",
+                'iconUrl' => '/media/info.png',
+            ],
+        ];
 
-        \OmegaUp\DAO\ProblemsetIdentityRequest::create(new \OmegaUp\DAO\VO\ProblemsetIdentityRequest([
-            'identity_id' => $r->identity->identity_id,
-            'problemset_id' => $contest->problemset_id,
-            'request_time' => \OmegaUp\Time::get(),
-        ]));
+        try {
+            \OmegaUp\DAO\DAO::transBegin();
+
+            \OmegaUp\DAO\ProblemsetIdentityRequest::create(new \OmegaUp\DAO\VO\ProblemsetIdentityRequest([
+                'identity_id' => $r->identity->identity_id,
+                'problemset_id' => $contest->problemset_id,
+                'request_time' => \OmegaUp\Time::get(),
+            ]));
+
+            $notifications = array_map(
+                fn($admin) => new \OmegaUp\DAO\VO\Notifications([
+                    'user_id' => $admin['user_id'],
+                    'contents' => json_encode($notificationContents),
+                ]),
+                $admins
+            );
+            \OmegaUp\DAO\Notifications::createBulk($notifications);
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Exception $e) {
+            \OmegaUp\DAO\DAO::transRollback();
+            throw $e;
+        }
 
         return ['status' => 'ok'];
     }
@@ -1686,7 +2007,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
 
@@ -1703,9 +2024,9 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         if (
             $needsInformation
-              && (is_null($r->identity->country_id)
-                  || is_null($r->identity->state_id)
-                  || is_null($r->identity->current_identity_school_id))
+            && (is_null($r->identity->country_id)
+                || is_null($r->identity->state_id)
+                || is_null($r->identity->current_identity_school_id))
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
                 'contestBasicInformationNeeded'
@@ -1771,6 +2092,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
         self::$log->info(
             "User '{$r->identity->username}' joined contest '{$response['contest']->alias}'"
         );
+
+        // Invalidate user compare data cache since contest count changed
+        \OmegaUp\Controllers\User::invalidateUserCompareDataCache(
+            strval($r->identity->username)
+        );
+
         return ['status' => 'ok'];
     }
 
@@ -1789,7 +2116,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             /** @return ContestDetails */
             function () use ($contest) {
                 // Initialize response to be the contest information
-                /** @var array{admission_mode: string, alias: string, archived: bool, contest_for_teams: bool, description: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: string, score_mode: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problemset_id: int, rerun_id: int|null, scoreboard: int, scoreboard_url: string, scoreboard_url_admin: string, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, window_length: int|null} */
+                /** @var array{admission_mode: string, alias: string, archived: bool, contest_for_teams: bool, description: string, feedback: string, finish_time: \OmegaUp\Timestamp, has_submissions: bool, languages: string, score_mode: string, penalty: int, penalty_calc_policy: string, penalty_type: string, points_decay_factor: float, problemset_id: int, recommended: bool, rerun_id: int|null, scoreboard: int, scoreboard_url: string, scoreboard_url_admin: string, default_show_all_contestants_in_scoreboard: bool, show_scoreboard_after: bool, start_time: \OmegaUp\Timestamp, submissions_gap: int, title: string, window_length: int|null} */
                 $result = $contest->asFilteredArray([
                     'admission_mode',
                     'alias',
@@ -1806,6 +2133,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     'penalty_type',
                     'points_decay_factor',
                     'problemset_id',
+                    'recommended',
                     'rerun_id',
                     'scoreboard',
                     'scoreboard_url',
@@ -1923,7 +2251,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         }
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
         [
@@ -1976,9 +2304,13 @@ class Contest extends \OmegaUp\Controllers\Controller {
             ),
         ]));
 
-        // When user is admin or user joins contest in practice mode, saving
+        // When user is admin, support team member, or user joins contest in practice mode, saving
         // first access time is not necessary
-        if ($isPracticeMode || $contestAdmin) {
+        if (
+            $isPracticeMode || $contestAdmin || \OmegaUp\Authorization::isSupportTeamMember(
+                $identity
+            )
+        ) {
             return $result;
         }
 
@@ -1989,7 +2321,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $identity,
             $contest
         );
-        $problemsetIdentity->access_time = $problemsetIdentity->access_time;
 
         // Add time left to response
         if (is_null($contest->window_length)) {
@@ -2040,10 +2371,14 @@ class Contest extends \OmegaUp\Controllers\Controller {
             intval($adminIdentity->identity_id),
             $contest->problemset_id
         );
-        $result['available_languages'] = \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES;
+        $result['available_languages'] = \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES();
         $result['admin'] = true;
         $result['scoreboard_url'] = $problemset->scoreboard_url;
         $result['scoreboard_url_admin'] = $problemset->scoreboard_url_admin;
+        $result['recommended'] = $contest->recommended;
+        $result['canSetRecommended'] = \OmegaUp\Authorization::isSupportTeamMember(
+            $adminIdentity
+        );
         return $result;
     }
 
@@ -2061,7 +2396,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
         [
@@ -2097,7 +2432,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $length = $r->ensureOptionalInt('length') ?? 100;
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
         $response = self::validateDetails($contestAlias, $r->identity, $token);
@@ -2146,7 +2481,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $alias = $r->ensureString(
             'contest',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         ['contest' => $contest] = self::validateBasicDetails($alias);
 
@@ -2228,7 +2563,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateOptionalStringNonEmpty(
             $r['auth_token'],
@@ -2245,7 +2580,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Validates form
         $alias = $r->ensureString(
             'alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty($r['title'], 'title');
         \OmegaUp\Validators::validateStringNonEmpty(
@@ -2278,8 +2613,9 @@ class Contest extends \OmegaUp\Controllers\Controller {
             'feedback' => $originalContest->feedback,
             'penalty_type' => $originalContest->penalty_type,
             'admission_mode' => 'private', // Cloned contests start in private
-                                           // admission_mode
+            // admission_mode
             'check_plagiarism' => $originalContest->check_plagiarism,
+            'languages' => $originalContest->languages, // Cloned contests start with the same languages
         ]);
 
         \OmegaUp\DAO\DAO::transBegin();
@@ -2336,7 +2672,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $originalContest = \OmegaUp\DAO\Contests::getByAlias($contestAlias);
         if (is_null($originalContest)) {
@@ -2440,7 +2776,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
             $contest->problemset_id = $problemset->problemset_id;
             $contest->penalty_calc_policy = $contest->penalty_calc_policy ?: 'sum';
-            $contest->rerun_id = $contest->rerun_id;
             if (!is_null($originalProblemsetId)) {
                 if (is_null($contest->problemset_id)) {
                     throw new \OmegaUp\Exceptions\NotFoundException(
@@ -2510,34 +2845,38 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @return array{status: string}
      *
-     * @omegaup-request-param mixed $admission_mode
-     * @omegaup-request-param mixed $alias
-     * @omegaup-request-param mixed $description
-     * @omegaup-request-param mixed $feedback
-     * @omegaup-request-param mixed $finish_time
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param bool|null $needs_basic_information
-     * @omegaup-request-param mixed $penalty
-     * @omegaup-request-param mixed $penalty_calc_policy
-     * @omegaup-request-param mixed $penalty_type
-     * @omegaup-request-param mixed $points_decay_factor
-     * @omegaup-request-param null|string $problems
-     * @omegaup-request-param mixed $requests_user_information
-     * @omegaup-request-param mixed $scoreboard
-     * @omegaup-request-param null|string $score_mode
-     * @omegaup-request-param mixed $show_scoreboard_after
-     * @omegaup-request-param mixed $start_time
-     * @omegaup-request-param mixed $submissions_gap
-     * @omegaup-request-param bool|null $contest_for_teams
-     * @omegaup-request-param null|string $teams_group_alias
-     * @omegaup-request-param mixed $title
-     * @omegaup-request-param int|null $window_length
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
+     * @omegaup-request-param null|string $alias
      * @omegaup-request-param bool|null $check_plagiarism
+     * @omegaup-request-param bool|null $contest_for_teams
+     * @omegaup-request-param null|string $description
+     * @omegaup-request-param 'detailed'|'none'|'summary'|null $feedback
+     * @omegaup-request-param int $finish_time
+     * @omegaup-request-param null|string $languages
+     * @omegaup-request-param bool|null $needs_basic_information
+     * @omegaup-request-param int|null $penalty
+     * @omegaup-request-param 'max'|'sum'|null $penalty_calc_policy
+     * @omegaup-request-param 'contest_start'|'none'|'problem_open'|'runtime'|null $penalty_type
+     * @omegaup-request-param float|null $points_decay_factor
+     * @omegaup-request-param null|string $problems
+     * @omegaup-request-param bool|null $requests_user_information
+     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
+     * @omegaup-request-param float|null $scoreboard
+     * @omegaup-request-param bool|null $show_scoreboard_after
+     * @omegaup-request-param int $start_time
+     * @omegaup-request-param int $submissions_gap
+     * @omegaup-request-param null|string $teams_group_alias
+     * @omegaup-request-param null|string $title
+     * @omegaup-request-param int $window_length
+     * @omegaup-request-param bool|null $recommended
+
      */
     public static function apiCreate(\OmegaUp\Request $r) {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
         // Authenticate user
         $r->ensureMainUserIdentityIsOver13();
+
+        \OmegaUp\RateLimiter::assertWithinLimit($r->identity);
 
         // Validate request
         self::validateCreate($r, $r->identity);
@@ -2561,24 +2900,23 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         /** @var null|list<string>|scalar $languages */
         $languages = $r['languages'];
-        $languages = (
-            empty($languages) || !is_array($languages) ?
-            null :
-            join(',', $languages)
-        );
+
         $forTeams = $r->ensureOptionalBool('contest_for_teams') ?? false;
         $teamsGroupsAlias = $forTeams ? $r->ensureString(
             'teams_group_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias(
+            fn(string $alias) => \OmegaUp\Validators::alias(
                 $alias
             )
         ) : null;
 
         $scoreMode = $r->ensureOptionalEnum(
             'score_mode',
-            ['partial','all_or_nothing','max_per_group'],
+            ['partial', 'all_or_nothing', 'max_per_group'],
         );
         $checkPlagiarism = $r->ensureOptionalBool('check_plagiarism') ?? false;
+
+        // Handle recommended flag - only available for admins and support team
+        $recommendedValue = $r->ensureOptionalBool('recommended');
         $contest = new \OmegaUp\DAO\VO\Contests([
             'admission_mode' => 'private',
             'title' => $r['title'],
@@ -2601,6 +2939,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
             'check_plagiarism' => $checkPlagiarism ? true : false,
         ]);
 
+        if (!is_null($recommendedValue)) {
+            if (\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
+                $contest->recommended = $recommendedValue;
+            } else {
+                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                    'userNotAllowed'
+                );
+            }
+        }
+
         self::createContest(
             $problemset,
             $contest,
@@ -2619,27 +2967,27 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      *
-     * @omegaup-request-param mixed $admission_mode
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
      * @omegaup-request-param null|string $alias
+     * @omegaup-request-param bool|null $check_plagiarism
      * @omegaup-request-param bool|null $contest_for_teams
      * @omegaup-request-param null|string $description
-     * @omegaup-request-param mixed $feedback
+     * @omegaup-request-param 'detailed'|'none'|'summary'|null $feedback
      * @omegaup-request-param int $finish_time
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
+     * @omegaup-request-param null|string $languages
      * @omegaup-request-param int|null $penalty
-     * @omegaup-request-param mixed $penalty_calc_policy
-     * @omegaup-request-param mixed $penalty_type
+     * @omegaup-request-param 'max'|'sum'|null $penalty_calc_policy
+     * @omegaup-request-param 'contest_start'|'none'|'problem_open'|'runtime'|null $penalty_type
      * @omegaup-request-param float|null $points_decay_factor
      * @omegaup-request-param null|string $problems
+     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
      * @omegaup-request-param float|null $scoreboard
      * @omegaup-request-param bool|null $show_scoreboard_after
      * @omegaup-request-param int $start_time
-     * @omegaup-request-param null|string $teams_group_alias
      * @omegaup-request-param int $submissions_gap
+     * @omegaup-request-param null|string $teams_group_alias
      * @omegaup-request-param null|string $title
      * @omegaup-request-param int $window_length
-     * @omegaup-request-param bool|null $check_plagiarism
      */
     private static function validateCommonCreateOrUpdate(
         \OmegaUp\Request $r,
@@ -2647,49 +2995,38 @@ class Contest extends \OmegaUp\Controllers\Controller {
         ?\OmegaUp\DAO\VO\Contests $contest = null,
         bool $isRequired = true
     ): void {
-        \OmegaUp\Validators::validateOptionalStringNonEmpty(
-            $r['title'],
-            'title',
-            $isRequired
-        );
-        \OmegaUp\Validators::validateOptionalStringNonEmpty(
-            $r['description'],
-            'description',
-            $isRequired
-        );
+        $r->ensureOptionalString('title', $isRequired);
+        $r->ensureOptionalString('description', $isRequired);
 
         // Get the actual start and finish time of the contest, considering that
         // in case of update, parameters can be optional
         $startTime = $r->ensureOptionalTimestamp(
             'start_time',
-            null,
-            null,
-            $isRequired
+            required: $isRequired
         ) ?? (
             is_null($contest)
-                ? null
-                : \OmegaUp\DAO\DAO::fromMySQLTimestamp(
-                    $contest->start_time
-                )
+            ? null
+            : \OmegaUp\DAO\DAO::fromMySQLTimestamp(
+                $contest->start_time
+            )
         );
         $finishTime = $r->ensureOptionalTimestamp(
             'finish_time',
-            null,
-            null,
-            $isRequired
+            required: $isRequired
         ) ?? (
             is_null($contest)
-                ? null
-                : \OmegaUp\DAO\DAO::fromMySQLTimestamp(
-                    $contest->finish_time
-                )
+            ? null
+            : \OmegaUp\DAO\DAO::fromMySQLTimestamp(
+                $contest->finish_time
+            )
         );
 
         // Calculate the actual contest length
-        $contestLength = null;
+        $contestLength = 0;
         if (!is_null($finishTime) && !is_null($startTime)) {
-            // Validate start & finish time
-            if ($startTime->time > $finishTime->time) {
+            // Validate start & finish time where finish_time must be strictly
+            // greater than start_time
+            if ($startTime->time >= $finishTime->time) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'contestNewInvalidStartTime',
                     'finish_time'
@@ -2698,11 +3035,18 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $contestLength = $finishTime->time - $startTime->time;
         }
 
-        // Validate max contest length
-        if ($contestLength > \OmegaUp\Controllers\Contest::MAX_CONTEST_LENGTH_SECONDS) {
+        // Validate max contest length (sys-admins get an extended limit)
+        $isSystemAdmin = \OmegaUp\Authorization::isSystemAdmin($identity);
+        $maxContestLength = $isSystemAdmin
+            ? \OmegaUp\Controllers\Contest::MAX_CONTEST_LENGTH_SYSADMIN_SECONDS
+            : \OmegaUp\Controllers\Contest::MAX_CONTEST_LENGTH_SECONDS;
+
+        if ($contestLength > $maxContestLength) {
+            $maxDays = intval($maxContestLength / (60 * 60 * 24)); // Convert seconds to days
             throw new \OmegaUp\Exceptions\InvalidParameterException(
                 'contestLengthTooLong',
-                'finish_time'
+                'finish_time',
+                ['max_days' => strval($maxDays)]
             );
         }
 
@@ -2710,24 +3054,20 @@ class Contest extends \OmegaUp\Controllers\Controller {
         if (!empty($r['window_length'])) {
             $r->ensureOptionalInt(
                 'window_length',
-                0,
-                is_null($contestLength) ? null : intval($contestLength / 60)
+                lowerBound: 0,
+                upperBound: intval(floor($contestLength / 60)),
+                required: false
             );
         }
 
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['admission_mode'],
+        $r->ensureOptionalEnum(
             'admission_mode',
-            [
-                'public',
-                'private',
-                'registration',
-            ]
+            ['public', 'private', 'registration']
         );
         $contestAlias = $r->ensureOptionalString(
             'alias',
             $isRequired,
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         if (
             !is_null($contestAlias) &&
@@ -2743,50 +3083,48 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureOptionalFloat('points_decay_factor', 0, 1, $isRequired);
         $r->ensureOptionalEnum(
             'score_mode',
-            ['partial','all_or_nothing','max_per_group'],
+            ['partial', 'all_or_nothing', 'max_per_group'],
         );
-        $r->ensureOptionalInt('submissions_gap', 0, null, $isRequired);
+        $submissionsGap = $r->ensureOptionalInt(
+            'submissions_gap',
+            0,
+            null,
+            $isRequired
+        );
         $r->ensureOptionalInt('penalty', 0, 10000, $isRequired);
         // Validate the submission_gap in minutes so that the error message
         // matches what is displayed in the UI.
         \OmegaUp\Validators::validateNumberInRange(
             (
-                is_null($r['submissions_gap']) ?
+                is_null($submissionsGap) ?
                 null :
-                floor(intval($r['submissions_gap']) / 60)
+                floor(intval($submissionsGap) / 60)
             ),
             'submissions_gap',
             1,
-            is_null($contestLength) ? null : floor($contestLength / 60),
+            $contestLength === 0 ? null : floor($contestLength / 60),
             $isRequired
         );
 
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['feedback'],
+        $r->ensureOptionalEnum(
             'feedback',
             ['none', 'summary', 'detailed'],
             $isRequired
         );
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['penalty_type'],
+        $r->ensureOptionalEnum(
             'penalty_type',
             ['contest_start', 'problem_open', 'runtime', 'none'],
             $isRequired
         );
-        \OmegaUp\Validators::validateOptionalInEnum(
-            $r['penalty_calc_policy'],
+        $r->ensureOptionalEnum(
             'penalty_calc_policy',
             ['sum', 'max']
         );
-        \OmegaUp\Validators::validateOptionalStringNonEmpty(
-            $r['problems'],
-            'problems'
-        );
+        $problems = $r->ensureOptionalString('problems');
 
         // Problems is optional
-        if (!is_null($r['problems'])) {
-            /** @var list<array{problem: string, points: int}>|null */
-            $requestProblems = json_decode($r['problems'], associative: true);
+        if (!is_null($problems)) {
+            $requestProblems = json_decode($problems, associative: true);
             if (!is_array($requestProblems)) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'invalidParameters',
@@ -2797,6 +3135,22 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $problems = [];
 
             foreach ($requestProblems as $requestProblem) {
+                if (
+                    !is_array($requestProblem)
+                    || !isset($requestProblem['problem'])
+                    || !is_string($requestProblem['problem'])
+                    || !isset($requestProblem['points'])
+                    || (
+                        !is_int($requestProblem['points'])
+                        && !is_float($requestProblem['points'])
+                    )
+                ) {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'invalidParameters',
+                        'problems'
+                    );
+                }
+
                 $problem = \OmegaUp\DAO\Problems::getByAlias(
                     $requestProblem['problem']
                 );
@@ -2823,37 +3177,33 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Show scoreboard is always optional
         $r->ensureOptionalBool('show_scoreboard_after');
 
-        // languages is required only when a contest is created
-        if ($isRequired && empty($r['languages'])) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterEmpty',
-                'languages'
-            );
-        }
-
-        if (is_string($r['languages'])) {
-            $r['languages'] = explode(',', $r['languages']);
-        }
-        if (is_array($r['languages'])) {
-            foreach ($r['languages'] as $language) {
-                \OmegaUp\Validators::validateOptionalInEnum(
-                    $language,
-                    'languages',
-                    array_keys(
-                        \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES
-                    )
-                );
-            }
-        }
-
         $forTeams = $r->ensureOptionalBool('contest_for_teams') ?? false;
         if ($forTeams) {
-            \OmegaUp\Validators::validateAlias(
-                $r['teams_group_alias'],
-                'teams_group_alias'
+            $r->ensureString(
+                'teams_group_alias',
+                fn(string $alias) => \OmegaUp\Validators::alias($alias)
             );
         }
         $r->ensureOptionalBool('check_plagiarism') ?? false;
+
+        // languages is required only when a contest is created
+        $languagesAsString = $r->ensureOptionalString('languages', $isRequired);
+        if (is_null($languagesAsString)) {
+            return;
+        }
+
+        $languages = explode(',', $languagesAsString);
+
+        $supportedLanguages = array_keys(
+            \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES()
+        );
+        \OmegaUp\Validators::validateValidSubset(
+            array_values(array_filter($languages, function ($language) {
+                return !empty($language);
+            })),
+            'langauges',
+            $supportedLanguages
+        );
     }
 
     /**
@@ -2862,19 +3212,20 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      *
-     * @omegaup-request-param mixed $admission_mode
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
      * @omegaup-request-param null|string $alias
+     * @omegaup-request-param bool|null $check_plagiarism
      * @omegaup-request-param bool|null $contest_for_teams
      * @omegaup-request-param null|string $description
-     * @omegaup-request-param mixed $feedback
+     * @omegaup-request-param 'detailed'|'none'|'summary'|null $feedback
      * @omegaup-request-param int $finish_time
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
+     * @omegaup-request-param null|string $languages
      * @omegaup-request-param int|null $penalty
-     * @omegaup-request-param mixed $penalty_calc_policy
-     * @omegaup-request-param mixed $penalty_type
+     * @omegaup-request-param 'max'|'sum'|null $penalty_calc_policy
+     * @omegaup-request-param 'contest_start'|'none'|'problem_open'|'runtime'|null $penalty_type
      * @omegaup-request-param float|null $points_decay_factor
      * @omegaup-request-param null|string $problems
+     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
      * @omegaup-request-param float|null $scoreboard
      * @omegaup-request-param bool|null $show_scoreboard_after
      * @omegaup-request-param int $start_time
@@ -2882,7 +3233,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $teams_group_alias
      * @omegaup-request-param null|string $title
      * @omegaup-request-param int $window_length
-     * @omegaup-request-param bool|null $check_plagiarism
      */
     private static function validateCreate(
         \OmegaUp\Request $r,
@@ -2900,27 +3250,27 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @return \OmegaUp\DAO\VO\Contests
      *
-     * @omegaup-request-param mixed $admission_mode
+     * @omegaup-request-param 'private'|'public'|'registration'|null $admission_mode
      * @omegaup-request-param null|string $alias
+     * @omegaup-request-param bool|null $check_plagiarism
      * @omegaup-request-param bool|null $contest_for_teams
      * @omegaup-request-param null|string $description
-     * @omegaup-request-param mixed $feedback
+     * @omegaup-request-param 'detailed'|'none'|'summary'|null $feedback
      * @omegaup-request-param int $finish_time
-     * @omegaup-request-param mixed $languages
-     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
+     * @omegaup-request-param null|string $languages
      * @omegaup-request-param int|null $penalty
-     * @omegaup-request-param mixed $penalty_calc_policy
-     * @omegaup-request-param mixed $penalty_type
+     * @omegaup-request-param 'max'|'sum'|null $penalty_calc_policy
+     * @omegaup-request-param 'contest_start'|'none'|'problem_open'|'runtime'|null $penalty_type
      * @omegaup-request-param float|null $points_decay_factor
      * @omegaup-request-param null|string $problems
+     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
      * @omegaup-request-param float|null $scoreboard
      * @omegaup-request-param bool|null $show_scoreboard_after
-     * @omegaup-request-param OmegaUp\Timestamp|null $start_time
-     * @omegaup-request-param null|string $teams_group_alias
+     * @omegaup-request-param int $start_time
      * @omegaup-request-param int $submissions_gap
+     * @omegaup-request-param null|string $teams_group_alias
      * @omegaup-request-param null|string $title
      * @omegaup-request-param int $window_length
-     * @omegaup-request-param bool|null $check_plagiarism
      */
     private static function validateUpdate(
         \OmegaUp\Request $r,
@@ -3014,7 +3364,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         // Only director is allowed to create problems in contest
@@ -3050,7 +3400,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
     /**
      * Adds a problem to a contest
      *
-     * @return array{status: string}
+     * @return array{status: string, solutionStatus: string}
      *
      * @omegaup-request-param null|string $commit
      * @omegaup-request-param string $contest_alias
@@ -3064,11 +3414,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentityIsOver13();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $problemAlias = $r->ensureString(
             'problem_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $points = $r->ensureFloat('points', 0, INF);
         $orderInContest = $r->ensureOptionalInt(
@@ -3102,12 +3452,19 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 'problemsetNotFound'
             );
         }
+        // Extract the problem from the problemset if exists
+        $originalProblemsetProblem = \OmegaUp\DAO\Base\ProblemsetProblems::getByPK(
+            $contest->problemset_id,
+            $problem->problem_id
+        );
 
         if (
+            is_null($originalProblemsetProblem)
+            &&
             \OmegaUp\DAO\ProblemsetProblems::countProblemsetProblems(
                 $problemset
             )
-                >= MAX_PROBLEMS_IN_CONTEST
+            >= MAX_PROBLEMS_IN_CONTEST
         ) {
             throw new \OmegaUp\Exceptions\PreconditionFailedException(
                 'contestAddproblemTooManyProblems'
@@ -3122,7 +3479,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $r->ensureOptionalString(
                 'commit',
                 required: false,
-                validator: fn (string $commit) => \OmegaUp\Validators::stringOfLengthInRange(
+                validator: fn(string $commit) => \OmegaUp\Validators::stringOfLengthInRange(
                     $commit,
                     1,
                     40,
@@ -3137,7 +3494,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $currentVersion,
             $r->identity,
             $points,
-            $orderInContest
+            $orderInContest,
+            $originalProblemsetProblem
         );
 
         // Invalidar cache
@@ -3151,7 +3509,28 @@ class Contest extends \OmegaUp\Controllers\Controller {
             )
         );
 
-        return ['status' => 'ok'];
+        self::logAndBroadcastContestProblemChange(
+            contest: $contest,
+            problem: $problem,
+            userId: intval($r->identity->user_id),
+            changeType: is_null($originalProblemsetProblem) ? 'added' : 'modified'
+        );
+
+        $solutionStatus = \OmegaUp\Controllers\Problem::SOLUTION_NOT_FOUND;
+
+        if (\OmegaUp\DAO\Problems::isVisible($problem)) {
+            $solutionStatus = \OmegaUp\Controllers\Problem::getProblemSolutionStatus(
+                $problem,
+                $r->identity
+            );
+        }
+
+        \OmegaUp\DAO\Runs::recalculatePenaltyForContest($contest);
+
+        return [
+            'status' => 'ok',
+            'solutionStatus' => $solutionStatus,
+        ];
     }
 
     /**
@@ -3168,11 +3547,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $problemAlias = $r->ensureString(
             'problem_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         // Validate the request and get the problem and the contest in an array
@@ -3200,7 +3579,57 @@ class Contest extends \OmegaUp\Controllers\Controller {
             )
         );
 
+        self::logAndBroadcastContestProblemChange(
+            contest: $params['contest'],
+            problem: $params['problem'],
+            userId: intval($r->identity->user_id),
+            changeType: 'removed'
+        );
+
         return ['status' => 'ok'];
+    }
+
+    /**
+     * Returns the problem change log for a contest.
+     * Queries the Contest_Problem_Change_Log table directly to get the change history of problems in a contest, including additions, removals, and modifications.
+     *
+     * @return array{logs: list<ContestProblemChangeLog>}
+     *
+     * @omegaup-request-param string $contest_alias
+     */
+    public static function apiProblemChangeLogs(\OmegaUp\Request $r): array {
+        $r->ensureIdentity();
+
+        $contestAlias = $r->ensureString(
+            'contest_alias',
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+
+        $contest = \OmegaUp\DAO\Contests::getByAlias($contestAlias);
+        if (is_null($contest) || is_null($contest->contest_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'contestNotFound'
+            );
+        }
+
+        $logs = \OmegaUp\DAO\ContestProblemChangeLog::getByContestId(
+            $contest->contest_id
+        );
+
+        // Transform column names to match frontend expectations
+        $transformedLogs = [];
+        foreach ($logs as $log) {
+            $transformedLogs[] = [
+                'change_type' => $log['change_type'],
+                'changedBy' => $log['changed_by'],
+                'problemAlias' => $log['problem_alias'],
+                'timestamp' => $log['timestamp'],
+            ];
+        }
+
+        return [
+            'logs' => $transformedLogs,
+        ];
     }
 
     /**
@@ -3292,11 +3721,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $problemAlias = $r->ensureString(
             'problem_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty($r['version'], 'version');
 
@@ -3383,7 +3812,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty(
             $r['usernameOrEmail'],
@@ -3438,6 +3867,10 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
             throw $e;
         }
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::CONTESTS_CONTESTANTS_LIST,
+            strval($contest->contest_id)
+        );
 
         return ['status' => 'ok'];
     }
@@ -3494,7 +3927,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty(
             $r['usernameOrEmail'],
@@ -3532,11 +3965,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $teamsGroupAlias = $r->ensureString(
             'teams_group_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $teamsGroup = \OmegaUp\DAO\TeamGroups::getByAlias($teamsGroupAlias);
@@ -3612,11 +4045,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $group = \OmegaUp\DAO\Groups::findByAlias($groupAlias);
@@ -3669,11 +4102,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $group = \OmegaUp\DAO\Groups::findByAlias($groupAlias);
@@ -3721,7 +4154,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty(
             $r['usernameOrEmail'],
@@ -3760,7 +4193,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty(
             $r['usernameOrEmail'],
@@ -3809,11 +4242,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $group = \OmegaUp\DAO\Groups::findByAlias($groupAlias);
@@ -3850,11 +4283,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $groupAlias = $r->ensureString(
             'group',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $group = \OmegaUp\DAO\Groups::findByAlias($groupAlias);
@@ -3886,16 +4319,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
     public static function apiClarifications(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
 
-        $offset = $r->ensureOptionalInt('offset');
-        $rowcount = $r->ensureOptionalInt('rowcount') ?? 1000;
-        if ($offset < 0) {
-            $offset = 0;
+        $page = $r->ensureOptionalInt('offset') ?? 1;
+        $pageSize = $r->ensureOptionalInt('rowcount') ?? 1000;
+        if ($page < 1) {
+            $page = 1;
         }
 
         $contest = self::validateContest(
             $r->ensureString(
                 'contest_alias',
-                fn (string $alias) => \OmegaUp\Validators::alias($alias)
+                fn(string $alias) => \OmegaUp\Validators::alias($alias)
             )
         );
 
@@ -3908,8 +4341,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     $contest
                 ),
                 currentIdentity: $r->identity,
-                offset: $offset,
-                rowcount: $rowcount,
+                page: $page,
+                pageSize: $pageSize,
             )['clarifications'],
         ];
     }
@@ -3936,14 +4369,14 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $contest = self::validateContest(
             $r->ensureString(
                 'contest_alias',
-                fn (string $alias) => \OmegaUp\Validators::alias($alias)
+                fn(string $alias) => \OmegaUp\Validators::alias($alias)
             )
         );
 
         $problem = \OmegaUp\DAO\Problems::getByAliasAndProblemset(
             $r->ensureString(
                 'problem_alias',
-                fn (string $alias) => \OmegaUp\Validators::alias($alias)
+                fn(string $alias) => \OmegaUp\Validators::alias($alias)
             ),
             intval($contest->problemset_id)
         );
@@ -3988,7 +4421,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         }
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
         [
@@ -4033,7 +4466,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
     public static function apiScoreboard(\OmegaUp\Request $r): array {
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         [
             'contest' => $contest,
@@ -4068,7 +4501,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $contest
         );
 
-        if (!self::canAccessContest($contest, $identity)) {
+        if (!\OmegaUp\Authorization::canAccessContest($contest, $identity)) {
             return null;
         }
 
@@ -4083,7 +4516,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
     /**
      * @return Scoreboard
      */
-    private static function getScoreboard(
+    public static function getScoreboard(
         \OmegaUp\DAO\VO\Contests $contest,
         \OmegaUp\DAO\VO\Problemsets $problemset,
         ?\OmegaUp\DAO\VO\Identities $identity,
@@ -4149,13 +4582,13 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $scoreboardToken = $r->ensureOptionalString(
             'scoreboard_token',
             required: false,
-            validator: fn (string $token) => \OmegaUp\Validators::token($token)
+            validator: fn(string $token) => \OmegaUp\Validators::token($token)
         );
         [
             'contest' => $contest,
@@ -4180,9 +4613,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             $problem['letter'] = \OmegaUp\Controllers\Contest::columnName(
                 $letter++
             );
-            $problem['accepts_submissions'] = !empty(
-                $problem['languages']
-            );
+            $problem['accepts_submissions'] = !empty($problem['languages']);
             $problemsResponseArray[] = [
                 'acceptsSubmissions' => $problem['accepts_submissions'],
                 'alias' => strval($problem['alias']),
@@ -4334,6 +4765,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     $mergedScoreboard[$username] = [
                         'name' => $userResults['name'],
                         'username' => $username,
+                        'classname' => $userResults['classname'],
                         'contests' => [],
                         'total' => [
                             'points' => 0.0,
@@ -4414,7 +4846,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
@@ -4479,7 +4911,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         \OmegaUp\Validators::validateStringNonEmpty(
             $r['username'],
@@ -4544,7 +4976,19 @@ class Contest extends \OmegaUp\Controllers\Controller {
             . $targetIdentity->username . ', state=' . $resolution
         );
 
-        return ['status' => 'ok'];
+        $response = ['status' => 'ok'];
+
+        if (is_null($targetIdentity->user_id)) {
+            return $response;
+        }
+
+        \OmegaUp\Controllers\Notification::createForCourseAccessRequest(
+            $contest,
+            $targetIdentity->user_id,
+            $request->accepted
+        );
+
+        return $response;
     }
 
     /**
@@ -4560,7 +5004,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
 
@@ -4587,7 +5031,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
@@ -4621,7 +5065,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
@@ -4662,6 +5106,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             );
         }
     }
+
     /**
      * Update a Contest
      *
@@ -4669,29 +5114,30 @@ class Contest extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param null|string $admission_mode
      * @omegaup-request-param null|string $alias
+     * @omegaup-request-param bool|null $check_plagiarism
      * @omegaup-request-param string $contest_alias
      * @omegaup-request-param bool|null $contest_for_teams
      * @omegaup-request-param bool|null $default_show_all_contestants_in_scoreboard
      * @omegaup-request-param null|string $description
-     * @omegaup-request-param mixed $feedback
+     * @omegaup-request-param 'detailed'|'none'|'summary'|null $feedback
      * @omegaup-request-param int $finish_time
-     * @omegaup-request-param mixed $languages
+     * @omegaup-request-param null|string $languages
      * @omegaup-request-param bool|null $needs_basic_information
-     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
      * @omegaup-request-param int|null $penalty
-     * @omegaup-request-param mixed $penalty_calc_policy
-     * @omegaup-request-param mixed $penalty_type
+     * @omegaup-request-param 'max'|'sum'|null $penalty_calc_policy
+     * @omegaup-request-param 'contest_start'|'none'|'problem_open'|'runtime'|null $penalty_type
      * @omegaup-request-param float|null $points_decay_factor
      * @omegaup-request-param null|string $problems
+     * @omegaup-request-param bool|null $recommended
      * @omegaup-request-param 'no'|'optional'|'required'|null $requests_user_information
+     * @omegaup-request-param 'all_or_nothing'|'max_per_group'|'partial'|null $score_mode
      * @omegaup-request-param float|null $scoreboard
      * @omegaup-request-param bool|null $show_scoreboard_after
-     * @omegaup-request-param \OmegaUp\Timestamp|null $start_time
+     * @omegaup-request-param int $start_time
      * @omegaup-request-param int $submissions_gap
      * @omegaup-request-param null|string $teams_group_alias
      * @omegaup-request-param null|string $title
      * @omegaup-request-param int $window_length
-     * @omegaup-request-param bool|null $check_plagiarism
      */
     public static function apiUpdate(\OmegaUp\Request $r): array {
         \OmegaUp\Controllers\Controller::ensureNotInLockdown();
@@ -4701,7 +5147,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Validate request
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateUpdate($r, $r->identity, $contestAlias);
         if (is_null($contest->problemset_id)) {
@@ -4744,6 +5190,19 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $updateProblemset = true;
         $updateRequests = false;
+
+        // Handle recommended flag - only available for admins and support team
+        $recommendedValue = $r->ensureOptionalBool('recommended');
+        if (!is_null($recommendedValue)) {
+            if (\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
+                $contest->recommended = $recommendedValue;
+            } else {
+                throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                    'userNotAllowed'
+                );
+            }
+        }
+
         // Update contest DAO
         if (!is_null($r['admission_mode'])) {
             \OmegaUp\Validators::validateOptionalInEnum(
@@ -4779,7 +5238,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
             'start_time',
             'finish_time',
             'window_length' => [
-                'transform' => fn (?int $value): ?int => empty(
+                'transform' => fn(?int $value): ?int => empty(
                     $value
                 ) ? null : $value,
             ],
@@ -4788,14 +5247,16 @@ class Contest extends \OmegaUp\Controllers\Controller {
             'score_mode',
             'submissions_gap',
             'feedback',
-            'penalty' => ['transform' => fn (string $value): int => max(
-                0,
-                intval($value)
-            )],
+            'penalty' => [
+                'transform' => fn(string $value): int => max(
+                    0,
+                    intval($value)
+                )
+            ],
             'penalty_type',
             'penalty_calc_policy',
             'show_scoreboard_after' => [
-                'transform' => fn (string $value): bool => boolval(
+                'transform' => fn(string $value): bool => boolval(
                     filter_var($value, FILTER_VALIDATE_BOOLEAN)
                 ),
             ],
@@ -4907,7 +5368,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     /**
                      * @param array{access_time: \OmegaUp\Timestamp|null, country_id: null|string, email: null|string, end_time: \OmegaUp\Timestamp|null, identity_id: int, is_invited: bool, user_id: int|null, username: string} $identity
                      */
-                    fn ($identity) => $identity['identity_id'],
+                    fn($identity) => $identity['identity_id'],
                     $identities
                 );
                 self::preAcceptAccessRequest(
@@ -4967,7 +5428,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureMainUserIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
 
@@ -4996,13 +5457,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
     /**
      * This function reviews changes in penalty type, admission mode, finish
-     * time and window length to recalcualte information previously stored
+     * time and window length to recalculate information previously stored
      */
     private static function updateContest(
         \OmegaUp\DAO\VO\Contests $contest,
         \OmegaUp\DAO\VO\Contests $originalContest,
-        \OmegaUp\DAO\VO\Identities $identity,
-        ?string $teamsGroupAlias = null
+        \OmegaUp\DAO\VO\Identities $identity
     ): void {
         if ($originalContest->admission_mode !== $contest->admission_mode) {
             $timestamp = new \OmegaUp\Timestamp(\OmegaUp\Time::get());
@@ -5044,7 +5504,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
      * @return array{runs: list<Run>, totalRuns: int}
      *
      * @omegaup-request-param string $contest_alias
-     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language
+     * @omegaup-request-param 'c11-clang'|'c11-gcc'|'cat'|'cpp11-clang'|'cpp11-gcc'|'cpp17-clang'|'cpp17-gcc'|'cpp20-clang'|'cpp20-gcc'|'cs'|'go'|'hs'|'java'|'js'|'kj'|'kp'|'rk'|'kt'|'lua'|'pas'|'py2'|'py3'|'rb'|'rs'|null $language
      * @omegaup-request-param int|null $offset
      * @omegaup-request-param string $problem_alias
      * @omegaup-request-param int|null $rowcount
@@ -5059,7 +5519,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Contest information
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
         if (is_null($contest->problemset_id)) {
@@ -5083,7 +5543,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $problemAlias = $r->ensureOptionalString(
             'problem_alias',
             required: false,
-            validator: fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            validator: fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         if (!is_null($problemAlias)) {
             $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
@@ -5094,7 +5554,9 @@ class Contest extends \OmegaUp\Controllers\Controller {
             }
         }
 
-        $languages = array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES);
+        $languages = array_keys(
+            \OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES()
+        );
 
         // Get our runs
         return self::getAllRuns(
@@ -5180,7 +5642,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
         return self::getStats($contest, $r->identity);
@@ -5196,7 +5658,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
         return [
@@ -5348,7 +5810,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $authToken = $r->ensureOptionalString('auth_token');
@@ -5407,7 +5869,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $authToken = $r->ensureOptionalString('auth_token');
@@ -5463,6 +5925,108 @@ class Contest extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * @return array{templateProperties: array{payload: ContestListPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
+     *
+     * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $page_size
+     * @omegaup-request-param null|string $sort_order
+     * @omegaup-request-param null|string $filter
+     * @omegaup-request-param null|string $tab_name
+     * @omegaup-request-param null|string $query
+     */
+    public static function getContestListDetailsForTypeScript(
+        \OmegaUp\Request $r
+    ) {
+        try {
+            $r->ensureIdentity();
+        } catch (\OmegaUp\Exceptions\UnauthorizedException $e) {
+            // Do nothing.
+            $r->identity = null;
+        }
+
+        $page = $r->ensureOptionalInt('page') ?? 1; // The default page is 1 always
+        $pageSize = $r->ensureOptionalInt(
+            'page_size'
+        ) ?? \OmegaUp\Controllers\Contest::CONTEST_LIST_PAGE_SIZE;
+        $query = $r->ensureOptionalString(
+            key: 'query',
+            required: false,
+            validator: fn(string $query) => \OmegaUp\Validators::stringOfLengthInRange(
+                $query,
+                0,
+                250
+            )
+        );
+        $order = $r->ensureOptionalEnum(
+            'sort_order',
+            \OmegaUp\DAO\Enum\ContestOrderStatus::NAME_FOR_STATUS,
+            required: false
+        );
+        $orderBy = \OmegaUp\DAO\Enum\ContestOrderStatus::convertToInt(
+            fieldName: 'order',
+            field: $order,
+            defaultValue: \OmegaUp\DAO\Enum\ContestOrderStatus::NONE
+        );
+        $filter = $r->ensureOptionalEnum(
+            'filter',
+            \OmegaUp\DAO\Enum\ContestFilterStatus::NAME_FOR_STATUS
+        );
+        $activeFilter = \OmegaUp\DAO\Enum\ContestFilterStatus::convertToInt(
+            fieldName: 'filter',
+            field: $filter,
+            defaultValue: \OmegaUp\DAO\Enum\ContestFilterStatus::ALL
+        );
+        $tabName = $r->ensureOptionalEnum(
+            'tab_name',
+            \OmegaUp\DAO\Enum\ContestTabStatus::NAME_FOR_STATUS
+        );
+        $activeTab = \OmegaUp\DAO\Enum\ContestTabStatus::convertToInt(
+            fieldName: 'tab_name',
+            field: $tabName,
+            defaultValue: \OmegaUp\DAO\Enum\ContestTabStatus::CURRENT
+        );
+
+        $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::ALL;
+        if ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::ONLY_RECOMMENDED) {
+            $recommended = \OmegaUp\DAO\Enum\RecommendedStatus::RECOMMENDED;
+        }
+
+        $participating = null;
+        if ($activeFilter === \OmegaUp\DAO\Enum\ContestFilterStatus::SIGNED_UP) {
+            $participating = \OmegaUp\DAO\Enum\ParticipatingStatus::YES;
+        }
+
+        [
+            'contests' => $contests,
+            'count' => $count,
+        ] = self::getContestList(
+            $r->identity,
+            $query,
+            $page,
+            $pageSize,
+            $activeTab,
+            $recommended,
+            public: false,
+            participating: $participating,
+            orderBy: $orderBy
+        );
+
+        return [
+            'templateProperties' => [
+                'payload' => [
+                    'contests' => $contests,
+                    'countContests' => $count,
+                    'query' => $query,
+                ],
+                'title' => new \OmegaUp\TranslationString(
+                    'omegaupTitleContestList'
+                ),
+            ],
+            'entrypoint' => 'arena_contest_listv2',
+        ];
+    }
+
+    /**
      * @return array{templateProperties: array{payload: ContestVirtualDetailsPayload, title: \OmegaUp\TranslationString}, entrypoint: string}
      *
      * @omegaup-request-param null|string $contest_alias
@@ -5473,7 +6037,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         [
             'contest' => $contest,
@@ -5508,7 +6072,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $authToken = $r->ensureOptionalString('auth_token');
@@ -5577,9 +6141,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
                     empty($problemData['run_details']['cases'])
                 ) {
                     for (
-                        $i = 0; $i < count(
+                        $i = 0;
+                        $i < count(
                             $problemStats[$key]['cases_stats']
-                        ); $i++
+                        );
+                        $i++
                     ) {
                         $csvRow[] = '0';
                     }
@@ -5656,7 +6222,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         $r->ensureIdentity();
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
@@ -5695,7 +6261,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         }
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $token = $r->ensureOptionalString('token');
         if ($contestAlias === 'all-events') {
@@ -5719,7 +6285,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
     /**
      * Given a contest_alias, sets the recommended flag on/off.
-     * Only omegaUp admins can call this API.
+     * Only omegaUp admins and support team members can call this API.
      *
      * @return array{status: string}
      *
@@ -5729,7 +6295,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
     public static function apiSetRecommended(\OmegaUp\Request $r): array {
         $r->ensureIdentity();
 
-        if (!\OmegaUp\Authorization::isSystemAdmin($r->identity)) {
+        if (!\OmegaUp\Authorization::isSupportTeamMember($r->identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
                 'userNotAllowed'
             );
@@ -5738,7 +6304,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Validate & get contest_alias
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = \OmegaUp\DAO\Contests::getByAlias($contestAlias);
         if (is_null($contest)) {
@@ -5747,6 +6313,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contest->recommended = $r->ensureBool('value');
         \OmegaUp\DAO\Contests::update($contest);
+
+        \OmegaUp\Cache::deleteFromCache(
+            \OmegaUp\Cache::CONTEST_INFO,
+            $contestAlias
+        );
 
         return ['status' => 'ok'];
     }
@@ -5767,7 +6338,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         $contest = self::validateContestAdmin($contestAlias, $r->identity);
 
@@ -5813,7 +6384,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
         // Check whether contest exists
         $contestAlias = $r->ensureString(
             'contest_alias',
-            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
 
         $contest = \OmegaUp\DAO\Contests::getByAlias($contestAlias);
@@ -5840,6 +6411,6 @@ class Contest extends \OmegaUp\Controllers\Controller {
     }
 
     public static function isPublic(string $admissionMode): bool {
-        return $admissionMode !== 'private';
+        return $admissionMode !== \OmegaUp\CourseParams::COURSE_ADMISSION_MODE_PRIVATE;
     }
 }

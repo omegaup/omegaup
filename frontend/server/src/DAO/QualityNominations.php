@@ -13,16 +13,11 @@ namespace OmegaUp\DAO;
  */
 class QualityNominations extends \OmegaUp\DAO\Base\QualityNominations {
     /**
-     * If a problem has more than this number of problems, none will be assigned.
-     */
-    const MAX_NUM_TOPICS = 5;
-
-    /**
      * @return array{dismissed: bool, dismissedBeforeAc: bool, nominated: bool, nominatedBeforeAc: bool}
      */
     public static function getNominationStatusForProblem(
         int $problemId,
-        int $userId
+        ?int $userId
     ): array {
         $response = [
             'nominated' => false,
@@ -30,6 +25,10 @@ class QualityNominations extends \OmegaUp\DAO\Base\QualityNominations {
             'nominatedBeforeAc' => false,
             'dismissedBeforeAc' => false,
         ];
+
+        if (is_null($userId)) {
+            return $response;
+        }
 
         $sql = "SELECT
                     qnn.contents
@@ -121,6 +120,36 @@ class QualityNominations extends \OmegaUp\DAO\Base\QualityNominations {
                 [$identity->identity_id, $problem->problem_id]
             )
         ) > 0;
+    }
+
+    /**
+     * Returns the quality nomination ID and contents for a problem and reviewer.
+     *
+     * @return array{contents: string, qualitynomination_id: int}|null
+     */
+    public static function getQualityNominationContentsForProblemAndReviewer(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Problems $problem
+    ) {
+        $sql = "
+            SELECT
+                qualitynomination_id,
+                contents
+            FROM
+                QualityNominations qn
+            INNER JOIN
+                Identities i ON i.user_id = qn.user_id
+            WHERE
+                nomination = 'quality_tag' AND
+                i.identity_id = ? AND
+                qn.problem_id = ?
+            LIMIT 1";
+
+        /** @var array{contents: string, qualitynomination_id: int}|null */
+        return \OmegaUp\MySQLConnection::getInstance()->GetRow(
+            $sql,
+            [$identity->identity_id, $problem->problem_id]
+        );
     }
 
     /**
@@ -449,56 +478,6 @@ class QualityNominations extends \OmegaUp\DAO\Base\QualityNominations {
     }
 
     /**
-     * This function gets the contents of QualityNomination table
-     *
-     * @return list<array{contents: string}>
-     */
-    public static function getAllNominations(): array {
-        $sql = '
-            SELECT
-                contents
-            FROM
-                QualityNominations
-            WHERE
-                `nomination` = "suggestion";
-        ';
-
-        /** @var list<array{contents: string}> */
-        return \OmegaUp\MySQLConnection::getInstance()->GetAll($sql);
-    }
-
-    /**
-     * This function computes the average difficulty and quality among all problems.
-     *
-     * @param list<array{contents: string}> $contents
-     * @return array{0: float, 1: float}
-     */
-    public static function calculateGlobalDifficultyAndQuality(array $contents): array {
-        $qualitySum = 0;
-        $qualityN = 0;
-        $difficultySum = 0;
-        $difficultyN = 0;
-
-        foreach ($contents as $nomination) {
-            /** @var array{quality?: mixed, difficulty?: mixed, tags?: mixed} */
-            $feedback = json_decode($nomination['contents'], associative: true);
-            if (isset($feedback['quality']) && is_int($feedback['quality'])) {
-                $qualitySum += $feedback['quality'];
-                $qualityN++;
-            }
-            if (
-                isset($feedback['difficulty']) &&
-                is_int($feedback['difficulty'])
-            ) {
-                $difficultySum += $feedback['difficulty'];
-                $difficultyN++;
-            }
-        }
-
-        return [$qualitySum / $qualityN, $difficultySum / $difficultyN];
-    }
-
-    /**
      * This function gets contents of QualityNomination table
      *
      * @return list<\OmegaUp\DAO\VO\QualityNominations>
@@ -528,106 +507,41 @@ class QualityNominations extends \OmegaUp\DAO\Base\QualityNominations {
         }
         return $nominations;
     }
+
     /**
-     * This function gets contents of QualityNomination table
+     * Gets all rationales for a problem's active demotion nominations.
+     * Only considers nominations of type 'demotion' with status 'warning' or 'banned'.
      *
-     * @return list<array{contents: string}>
+     * @return list<string> List of unique rationale strings
      */
-    public static function getAllSuggestionsPerProblem(int $problemId): array {
+    public static function getDemotionRationales(int $problemId): array {
         $sql = '
             SELECT
                 contents
             FROM
                 QualityNominations
             WHERE
-                nomination = "suggestion" AND
-                problem_id = ?;
+                problem_id = ? AND
+                nomination = "demotion" AND
+                status IN ("warning", "banned");
         ';
+
         /** @var list<array{contents: string}> */
-        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+        $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$problemId]
         );
-    }
 
-    /**
-     * This function computes sums of difficulty, quality, and tag votes for
-     * each problem and returns that in the form of a table.
-     *
-     * @param list<array{contents: string}> $contents
-     * @return array{difficulty_n: int, difficulty_sum: int, quality_n: int, quality_sum: int, tags: array<string, int>, tags_n: int}
-     */
-    public static function calculateProblemSuggestionAggregates(array $contents) {
-        $problemAggregates = [
-            'quality_sum' => 0,
-            'quality_n' => 0,
-            'difficulty_sum' => 0,
-            'difficulty_n' => 0,
-            'tags_n' => 0,
-            'tags' => [],
-        ];
-
-        foreach ($contents as $nomination) {
-            /** @var array{quality?: mixed, difficulty?: mixed, tags?: mixed} */
-            $feedback = json_decode($nomination['contents'], associative: true);
-
-            if (isset($feedback['quality']) && is_int($feedback['quality'])) {
-                $problemAggregates['quality_sum'] += intval(
-                    $feedback['quality']
-                );
-                $problemAggregates['quality_n']++;
-            }
-
-            if (
-                isset($feedback['difficulty']) &&
-                is_int($feedback['difficulty'])
-            ) {
-                $problemAggregates['difficulty_sum'] += intval(
-                    $feedback['difficulty']
-                );
-                $problemAggregates['difficulty_n']++;
-            }
-
-            if (isset($feedback['tags']) && is_array($feedback['tags'])) {
-                /** @var string $tag */
-                foreach ($feedback['tags'] as $tag) {
-                    if (!isset($problemAggregates['tags'][$tag])) {
-                        $problemAggregates['tags'][$tag] = 1;
-                    } else {
-                        $problemAggregates['tags'][$tag]++;
-                    }
-                    $problemAggregates['tags_n']++;
-                }
+        $rationales = [];
+        foreach ($rs as $row) {
+            /** @var array{rationale?: string} */
+            $contents = json_decode($row['contents'], associative: true);
+            if (!empty($contents['rationale'])) {
+                $rationales[] = $contents['rationale'];
             }
         }
 
-        return $problemAggregates;
-    }
-
-    /**
-     * Algorithm that computes the list of tags to be assigned to a problem
-     * based on the number of votes each tag got for each problem.
-     *
-     * @param array<string, int> $tags
-     * @return list<string>
-     */
-    public static function mostVotedTags(array $tags, float $threshold): array {
-        if (empty($tags) || array_sum($tags) < 5) {
-            return [];
-        }
-
-        $max = max($tags);
-        $mostVoted = [];
-        foreach ($tags as $key => $value) {
-            if ($value < $max * $threshold) {
-                continue;
-            }
-            $mostVoted[] = $key;
-            if (count($mostVoted) > self::MAX_NUM_TOPICS) {
-                return [];
-            }
-        }
-        return $mostVoted;
+        return array_values(array_unique($rationales));
     }
 
     /**

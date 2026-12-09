@@ -1,19 +1,15 @@
 <template>
-  <div class="mb-3">
-    <form action="/problem/" method="GET" class="form-inline">
-      <div v-if="tags.length !== 0" class="form-group mr-2">
-        <div v-for="tag in tags" :key="tag" class="mr-1">
-          <input type="hidden" name="tag[]" :value="tag" />
-          <span class="badge badge-secondary m-1 p-2">{{
-            T[tag] ? T[tag] : tag
-          }}</span>
-        </div>
-        <a class="remove-all-tags" href="/problem/">
-          <font-awesome-icon :icon="['fas', 'times']" />
-        </a>
-      </div>
-      <div class="form-group mr-2 mt-1">
+  <div
+    class="card-header d-flex justify-content-between align-items-center container-lg"
+  >
+    <form
+      action="/problem/"
+      method="GET"
+      class="form-inline d-flex justify-content-start align-items-center flex-wrap form-mobile w-100"
+    >
+      <div class="form-group mr-2">
         <omegaup-common-typeahead
+          data-problem-keyword-search
           :only-existing-tags="false"
           :max-results="10"
           :existing-options="searchResultProblems"
@@ -26,13 +22,14 @@
         ></omegaup-common-typeahead>
         <input type="hidden" name="query" :value="currentKeywordValue" />
       </div>
-      <div class="form-group mr-2 mt-1">
+      <div class="form-group mr-2">
         <label>
           {{ T.wordsFilterByLanguage }}
           <select
             v-model="currentLanguage"
+            data-filter-language
             name="language"
-            class="ml-1 form-control"
+            class="ml-2 form-control"
           >
             <option
               v-for="language in languages"
@@ -44,11 +41,35 @@
           </select>
         </label>
       </div>
+      <div class="form-group mr-2">
+        <label class="ml-4 large:ml-0">
+          <input
+            v-model="currentOnlyQualitySeal"
+            name="only_quality_seal"
+            class="form-check-input"
+            type="checkbox"
+            :value="true"
+          />
+          {{ T.qualityFormQualityOnly }}
+        </label>
+      </div>
       <input
-        class="btn btn-primary mt-1"
+        data-filter-submit-button
+        class="btn btn-primary mr-2 button-mobile"
         type="submit"
         :value="T.wordsSearch"
       />
+      <div v-if="tags.length !== 0" class="selected-tags-row">
+        <div v-for="tag in tags" :key="tag" class="selected-tag mr-1">
+          <input type="hidden" name="tag[]" :value="tag" />
+          <span class="badge badge-secondary m-1 p-2">{{
+            T[tag] ? T[tag] : tag
+          }}</span>
+        </div>
+        <a class="remove-all-tags" href="/problem/">
+          <font-awesome-icon :icon="['fas', 'times']" />
+        </a>
+      </div>
     </form>
   </div>
 </template>
@@ -75,12 +96,14 @@ export default class ProblemSearchBar extends Vue {
   @Prop() keyword!: string;
   @Prop() language!: string;
   @Prop() languages!: string[];
+  @Prop() onlyQualitySeal!: boolean;
   @Prop() searchResultProblems!: types.ListItem[];
 
   T = T;
 
   currentKeyword: types.ListItem = { key: this.keyword, value: this.keyword };
   currentLanguage = this.language;
+  currentOnlyQualitySeal = this.onlyQualitySeal;
 
   getLanguageText(language: string): string {
     if (language === 'all') return T.wordsAll;
@@ -99,6 +122,38 @@ export default class ProblemSearchBar extends Vue {
 .form-group {
   label {
     font-weight: bold;
+  }
+}
+.selected-tags-row {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.5rem;
+}
+.selected-tag {
+  max-width: 100%;
+  min-width: 0;
+}
+.selected-tag .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.card-header {
+  border: 1px solid var(--header-problem-card-color);
+  border-bottom: none;
+  background-color: var(--header-problem-card-color-no-opacity);
+}
+
+@media (max-width: 576px) {
+  .button-mobile {
+    margin-left: 1rem;
+  }
+  .form-control {
+    margin-left: 0 !important;
   }
 }
 </style>

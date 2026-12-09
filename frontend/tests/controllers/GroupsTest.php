@@ -1,6 +1,4 @@
 <?php
-// phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-
 /**
  * GroupsTest
  */
@@ -10,7 +8,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      * Basic create group test
      */
     public function testCreateGroup() {
-        ['user' => $owner, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $name = \OmegaUp\Test\Utils::createRandomString();
         $description = \OmegaUp\Test\Utils::createRandomString();
         $alias = \OmegaUp\Test\Utils::createRandomString();
@@ -111,7 +109,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      * Attempts to create groups with a restricted alias should fail.
      */
     public function testCreateGroupRestrictedAlias() {
-        ['user' => $owner, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         try {
             $login = self::login($identity);
@@ -149,7 +147,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testAddUserToGroup() {
         $group = \OmegaUp\Test\Factories\Groups::createGroup();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($group['owner']);
         $response = \OmegaUp\Controllers\Group::apiAddUser(new \OmegaUp\Request([
@@ -171,8 +169,8 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testAddUserToGroupNotOwned() {
         $group = \OmegaUp\Test\Factories\Groups::createGroup();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
-        ['user' => $userCalling, 'identity' => $identityCalling] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityCalling] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identityCalling);
         try {
@@ -216,7 +214,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testRemoveUserFromGroupUserNotInGroup() {
         $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($groupData['owner']);
         try {
@@ -237,7 +235,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      */
     public function testRemoveUserFromGroupUserNotOwner() {
         $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
-        ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
         $login = self::login($identity);
         try {
@@ -256,13 +254,49 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
      * List of groups
      */
     public function testGroupsMyList() {
-        // Create 5 groups for the same owner
-        ['user' => $owner, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        // Create 5 groups for the same owner.
+        [
+            'user' => $user,
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createUser();
         $groups = [];
         $n = 5;
         for ($i = 0; $i < $n; $i++) {
             $groups[] = \OmegaUp\Test\Factories\Groups::createGroup($identity);
         }
+
+        // Create a group where the user has a direct admin role.
+        $directAdminGroup = \OmegaUp\Test\Factories\Groups::createGroup();
+        \OmegaUp\DAO\UserRoles::create(new \OmegaUp\DAO\VO\UserRoles([
+            'acl_id' => $directAdminGroup['group']->acl_id,
+            'role_id' => \OmegaUp\Authorization::ADMIN_ROLE,
+            'user_id' => $user->user_id,
+        ]));
+
+        // Create a group where the user has an inherited admin role through a group.
+        $adminGroup = \OmegaUp\Test\Factories\Groups::createGroup();
+        \OmegaUp\Test\Factories\Groups::addUserToGroup($adminGroup, $identity);
+        $inheritedAdminGroup = \OmegaUp\Test\Factories\Groups::createGroup();
+        \OmegaUp\DAO\GroupRoles::create(new \OmegaUp\DAO\VO\GroupRoles([
+            'acl_id' => $inheritedAdminGroup['group']->acl_id,
+            'group_id' => $adminGroup['group']->group_id,
+            'role_id' => \OmegaUp\Authorization::ADMIN_ROLE,
+        ]));
+
+        // Create a group where the user has access through all three routes.
+        $multipleAccessGroup = \OmegaUp\Test\Factories\Groups::createGroup(
+            $identity
+        );
+        \OmegaUp\DAO\UserRoles::create(new \OmegaUp\DAO\VO\UserRoles([
+            'acl_id' => $multipleAccessGroup['group']->acl_id,
+            'role_id' => \OmegaUp\Authorization::ADMIN_ROLE,
+            'user_id' => $user->user_id,
+        ]));
+        \OmegaUp\DAO\GroupRoles::create(new \OmegaUp\DAO\VO\GroupRoles([
+            'acl_id' => $multipleAccessGroup['group']->acl_id,
+            'group_id' => $adminGroup['group']->group_id,
+            'role_id' => \OmegaUp\Authorization::ADMIN_ROLE,
+        ]));
 
         // Create a group for another user
         \OmegaUp\Test\Factories\Groups::createGroup();
@@ -273,7 +307,24 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
             'auth_token' => $login->auth_token,
         ]));
 
-        $this->assertSame($n, count($response['groups']));
+        $expectedAliases = array_map(
+            fn ($groupData) => $groupData['group']->alias,
+            $groups
+        );
+        $expectedAliases[] = $directAdminGroup['group']->alias;
+        $expectedAliases[] = $inheritedAdminGroup['group']->alias;
+        $expectedAliases[] = $multipleAccessGroup['group']->alias;
+        sort($expectedAliases);
+
+        $actualAliases = array_column($response['groups'], 'alias');
+        $aliasesCount = array_count_values($actualAliases);
+        $this->assertSame(
+            1,
+            $aliasesCount[$multipleAccessGroup['group']->alias]
+        );
+        sort($actualAliases);
+
+        $this->assertSame($expectedAliases, $actualAliases);
     }
 
     /**
@@ -282,11 +333,10 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
     public function testGroupDetails() {
         // Create a group with 5 users
         $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
-        $users = [];
         $identities = [];
         $nUsers = 5;
         for ($i = 0; $i < $nUsers; $i++) {
-            ['user' => $users[], 'identity' => $identities[]] = \OmegaUp\Test\Factories\User::createUser();
+            ['identity' => $identities[]] = \OmegaUp\Test\Factories\User::createUser();
             \OmegaUp\Test\Factories\Groups::addUserToGroup(
                 $groupData,
                 $identities[$i]
@@ -343,9 +393,6 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
 
     public function testCreateScoreboardWithInvalidAlias() {
         $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
-        $name = \OmegaUp\Test\Utils::createRandomString();
-        $description = \OmegaUp\Test\Utils::createRandomString();
-        $alias = \OmegaUp\Test\Utils::createRandomString();
 
         $login = self::login($groupData['owner']);
         try {
@@ -475,12 +522,12 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
         $contestsData = [];
 
         // Create contestants to submit runs
-        ['user' => $contestantInGroup, 'identity' => $identityInGroup] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityInGroup] = \OmegaUp\Test\Factories\User::createUser();
         \OmegaUp\Test\Factories\Groups::addUserToGroup(
             $groupData,
             $identityInGroup
         );
-        ['user' => $contestantNotInGroup, 'identity' => $identityNotInGroup] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityNotInGroup] = \OmegaUp\Test\Factories\User::createUser();
 
         $n = 5;
 
@@ -569,12 +616,12 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
         $contestsData = [];
 
         // Create contestants to submit runs
-        ['user' => $contestantInGroup, 'identity' => $identityInGroup] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityInGroup] = \OmegaUp\Test\Factories\User::createUser();
         \OmegaUp\Test\Factories\Groups::addUserToGroup(
             $groupData,
             $identityInGroup
         );
-        ['user' => $contestantInGroupNoAc, 'identity' => $identityInGroupNoAc] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $identityInGroupNoAc] = \OmegaUp\Test\Factories\User::createUser();
         \OmegaUp\Test\Factories\Groups::addUserToGroup(
             $groupData,
             $identityInGroupNoAc
@@ -656,7 +703,7 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
     /**
      * apiDetails with only AC and Weights
      */
-    public function testScoreboardDetailsForTypescript() {
+    public function testScoreboardDetailsForTypeScript() {
         $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
         $scoreboardData = \OmegaUp\Test\Factories\Groups::createGroupScoreboard(
             $groupData
@@ -751,5 +798,108 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
             $response['ranking'][0]['contests'][$contestsData[0]['request']['alias']]['points']
         );
         $this->assertSame(700.0, $response['ranking'][0]['total']['points']);
+    }
+
+    public function testGroupApiList() {
+        ['identity' => $owner] = \OmegaUp\Test\Factories\User::createUser();
+        $name = '3a ofmi';
+        $description = 'Contestants for 3a ofmi';
+        $alias = '3a-ofmi';
+        \OmegaUp\Test\Factories\Groups::createGroup(
+            $owner,
+            $name,
+            $description,
+            $alias
+        );
+        $name = '3a OFMI 2023';
+        $description = 'Contestants for 3a OFMI 2023';
+        $alias = '3a-OFMI-2023';
+        \OmegaUp\Test\Factories\Groups::createGroup(
+            $owner,
+            $name,
+            $description,
+            $alias
+        );
+
+        $login = self::login($owner);
+
+        $response = \OmegaUp\Controllers\Group::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'query' => 'ofmi',
+        ]));
+
+        // Both groups should be listed
+        $this->assertEqualsCanonicalizing(
+            [
+                [
+                    'label' => '3a ofmi',
+                    'value' => '3a-ofmi',
+                ],
+                [
+                    'label' => '3a OFMI 2023',
+                    'value' => '3a-OFMI-2023',
+                ],
+            ],
+            $response
+        );
+
+        $response = \OmegaUp\Controllers\Group::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'query' => '3a-',
+        ]));
+
+        // Both groups should be listed
+        $this->assertEqualsCanonicalizing(
+            [
+                [
+                    'label' => '3a ofmi',
+                    'value' => '3a-ofmi',
+                ],
+                [
+                    'label' => '3a OFMI 2023',
+                    'value' => '3a-OFMI-2023',
+                ],
+            ],
+            $response
+        );
+        $response = \OmegaUp\Controllers\Group::apiList(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'query' => '2023',
+        ]));
+
+        // In this case, only one group matches with the query
+        $this->assertEqualsCanonicalizing(
+            [
+                [
+                    'label' => '3a OFMI 2023',
+                    'value' => '3a-OFMI-2023',
+                ],
+            ],
+            $response
+        );
+    }
+
+    /**
+     * Attempts to create a group with a name composed only of whitespace should fail.
+     */
+    public function testCreateGroupWithWhitespaceName() {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $login = self::login($identity);
+
+        try {
+            // Attempt to create a group with a name consisting only of spaces
+            \OmegaUp\Controllers\Group::apiCreate(new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'name' => '   ',
+                'alias' => \OmegaUp\Test\Utils::createRandomString(),
+                'description' => 'Validation test for whitespace names'
+            ]));
+
+            $this->fail(
+                'Group creation should have failed for whitespace-only names'
+            );
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterEmpty', $e->getMessage());
+        }
     }
 }

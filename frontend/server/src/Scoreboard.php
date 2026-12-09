@@ -9,7 +9,7 @@ namespace OmegaUp;
  * @psalm-type ScoreboardEvent=array{classname: string, country: string, delta: float, is_invited: bool, total: array{points: float, penalty: float}, name: null|string, username: string, problem: array{alias: string, points: float, penalty: float}}
  * @psalm-type CaseResult=array{contest_score: float, max_score: float, meta: RunMetadata, name: string, out_diff?: string, score: float, verdict: string}
  * @psalm-type ScoreboardRankingProblemDetailsGroup=array{cases: list<array{meta: RunMetadata}>}
- * @psalm-type ScoreboardRankingProblem=array{alias: string, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
+ * @psalm-type ScoreboardRankingProblem=array{alias: string, first_solved?: float, penalty: float, percent: float, pending?: int, place?: int, points: float, run_details?: array{cases?: list<CaseResult>, details: array{groups: list<ScoreboardRankingProblemDetailsGroup>}}, runs: int}
  * @psalm-type ScoreboardRankingEntry=array{classname: string, country: string, is_invited: bool, name: null|string, place?: int, problems: list<ScoreboardRankingProblem>, total: array{penalty: float, points: float}, username: string}
  * @psalm-type Scoreboard=array{finish_time: \OmegaUp\Timestamp|null, problems: list<array{alias: string, order: int}>, ranking: list<ScoreboardRankingEntry>, start_time: \OmegaUp\Timestamp, time: \OmegaUp\Timestamp, title: string}
  */
@@ -44,7 +44,7 @@ class Scoreboard {
         bool $withRunDetails = false,
         bool $sortByName = false,
         ?string $filterUsersBy = null
-    ): array {
+    ) {
         $cache = null;
         // A few scoreboard options are not cacheable.
         if (
@@ -115,16 +115,16 @@ class Scoreboard {
             );
         }
 
-        /** @var array<int, array{order: int, alias: string}> */
+        /** @var array<int, array{order: int, alias: string, maxScore: int}> */
         $problemMapping = [];
 
         $order = 0;
-        /** @var \OmegaUp\DAO\VO\Problems $problem */
         foreach ($rawProblemsetProblems as $problem) {
-            /** @var int $problem->problem_id */
-            $problemMapping[$problem->problem_id] = [
+            /** @var int $problem['problem_id'] */
+            $problemMapping[$problem['problem_id']] = [
                 'order' => $order++,
-                'alias' => strval($problem->alias),
+                'alias' => strval($problem['alias']),
+                'maxScore' => intval($problem['points']),
             ];
         }
 
@@ -141,6 +141,7 @@ class Scoreboard {
             $this->params->admin,
             $this->params->scoreboard_pct,
             $this->params->score_mode,
+            $this->params->show_scoreboard_after,
             $sortByName,
             $withRunDetails,
             $this->params->auth_token
@@ -188,7 +189,7 @@ class Scoreboard {
             $result = $adminEventsCache->get();
         }
 
-        if (!is_null($result)) {
+        if (!is_null($result) && !$this->params->admin) {
             \OmegaUp\Scoreboard::setIsLastRunFromCacheForTesting(true);
             return $result;
         }
@@ -227,12 +228,12 @@ class Scoreboard {
         $problemMapping = [];
 
         $order = 0;
-        /** @var \OmegaUp\DAO\VO\Problems $problem */
         foreach ($rawProblemsetProblems as $problem) {
-            /** @var int $problem->problem_id */
-            $problemMapping[$problem->problem_id] = [
+            /** @var int $problem['problem_id'] */
+            $problemMapping[$problem['problem_id']] = [
                 'order' => $order++,
-                'alias' => strval($problem->alias),
+                'alias' => strval($problem['alias']),
+                'maxScore' => intval($problem['points']),
             ];
         }
 
@@ -243,7 +244,7 @@ class Scoreboard {
             $problemMapping
         );
 
-        $timeout =  is_null($this->params->finish_time) ?
+        $timeout = is_null($this->params->finish_time) ?
             0 :
             max(
                 0,
@@ -301,9 +302,6 @@ class Scoreboard {
                 'problemsetNotFound'
             );
         }
-        $contestRuns = \OmegaUp\DAO\Runs::getProblemsetRuns(
-            $params->problemset_id
-        );
 
         // Get all distinct contestants participating in the contest
         $rawContestIdentities = \OmegaUp\DAO\Runs::getAllRelevantIdentities(
@@ -325,18 +323,31 @@ class Scoreboard {
         $problemMapping = [];
 
         $order = 0;
-        /** @var \OmegaUp\DAO\VO\Problems $problem */
         foreach ($rawProblemsetProblems as $problem) {
-            /** @var int $problem->problem_id */
-            $problemMapping[$problem->problem_id] = [
+            /** @var int $problem['problem_id'] */
+            $problemMapping[$problem['problem_id']] = [
                 'order' => $order++,
-                'alias' => strval($problem->alias),
+                'alias' => strval($problem['alias']),
+                'maxScore' => intval($problem['points']),
             ];
         }
 
         $scoreboardTimeLimit = \OmegaUp\Scoreboard::getScoreboardTimeLimitTimestamp(
             $params
         );
+
+        $contestRunsForEvents = \OmegaUp\DAO\Runs::getProblemsetRuns(
+            $params->problemset_id
+        );
+        if ($params->score_mode === 'max_per_group') {
+            // The way to calculate the score is different in this mode
+            $contestRuns = \OmegaUp\DAO\RunsGroups::getProblemsetRunsGroups(
+                $params->problemset_id,
+                $scoreboardTimeLimit
+            );
+        } else {
+            $contestRuns = $contestRunsForEvents;
+        }
 
         // Cache scoreboard until the contest ends (or forever if it has already ended).
         // Contestant cache
@@ -364,6 +375,7 @@ class Scoreboard {
             $params->admin,
             $params->scoreboard_pct,
             $params->score_mode,
+            $params->show_scoreboard_after,
             sortByName: false,
         );
 
@@ -373,7 +385,7 @@ class Scoreboard {
         );
         $contestantEventCache->set(\OmegaUp\Scoreboard::calculateEvents(
             $params,
-            $contestRuns,
+            $contestRunsForEvents,
             $rawContestIdentities,
             $problemMapping
         ), $timeout);
@@ -401,6 +413,7 @@ class Scoreboard {
             $params->admin,
             $params->scoreboard_pct,
             $params->score_mode,
+            $params->show_scoreboard_after,
             sortByName: false,
         );
         $adminScoreboardCache->set($adminScoreboard, $timeout);
@@ -412,7 +425,7 @@ class Scoreboard {
         );
         $adminEventCache->set(\OmegaUp\Scoreboard::calculateEvents(
             $params,
-            $contestRuns,
+            $contestRunsForEvents,
             $rawContestIdentities,
             $problemMapping
         ), $timeout);
@@ -485,7 +498,7 @@ class Scoreboard {
     }
 
     /**
-     * @param list<array{alias: string, points: float, penalty: float, percent: float, runs: int}> $scores
+     * @param list<array{alias: string, first_solved?: float, points: float, penalty: float, percent: float, runs: int}> $scores
      * @param string $contestPenaltyCalcPolicy
      * @return array{points: float, penalty: float}
      */
@@ -496,7 +509,6 @@ class Scoreboard {
         $totalPoints = 0.0;
         $totalPenalty = 0.0;
         // Get final scores
-        //error_log(print_r($scores, true));
         foreach ($scores as $score) {
             $totalPoints += $score['points'];
             if ($contestPenaltyCalcPolicy == 'sum') {
@@ -513,7 +525,7 @@ class Scoreboard {
     }
 
     /**
-     * @param list<array{contest_score: float, guid?: string, identity_id: int, penalty: float|int, problem_id: int, score: float, submit_delay?: int, submission_count?: int, time?: \OmegaUp\Timestamp, type: string}> $contestRuns
+     * @param list<array{contest_score: float, guid?: string, identity_id: int, penalty: float|int|null, problem_id: int, score: float, submit_delay?: int, submission_count?: int, time?: \OmegaUp\Timestamp, type: string}> $contestRuns
      * @param list<array{identity_id: int, username: string, name: string|null, country_id: null|string, is_invited: bool, classname: string}> $rawContestIdentities
      * @param array<int, array{order: int, alias: string}> $problemMapping
      * @param int $contestPenalty
@@ -539,6 +551,7 @@ class Scoreboard {
         bool $showAllRuns,
         int $scoreboardPct,
         string $scoreMode,
+        bool $showScoreboardAfter,
         bool $sortByName,
         bool $withRunDetails = false,
         ?string $authToken = null
@@ -547,7 +560,7 @@ class Scoreboard {
         $testOnly = [];
         /** @val array<int, bool> */
         $noRuns = [];
-        /** @val array<int, array{problems: list<array{alias: string, points: float, penalty: float, percent: float, runs: int}>, username: string, name: string|null, country: string, is_invited: bool, total: array{points: float, penalty: float}}> */
+        /** @val array<int, array{problems: list<array{alias: string, first_solved?: float, points: float, penalty: float, percent: float, runs: int}>, username: string, name: string|null, country: string, is_invited: bool, total: array{points: float, penalty: float}}> */
         $identitiesInfo = [];
 
         $problems = [];
@@ -557,7 +570,7 @@ class Scoreboard {
 
         // Calculate score for each contestant x problem
         foreach ($rawContestIdentities as $contestant) {
-            /** @var list<array{alias: string, points: float, penalty: float, percent: float, runs: int}> */
+            /** @var list<array{alias: string, first_solved?: float, points: float, penalty: float, percent: float, runs: int}> */
             $identityProblems = [];
 
             $testOnly[$contestant['identity_id']] = true;
@@ -610,7 +623,7 @@ class Scoreboard {
             }
             $noRuns[$identityId] = false;
             if (!$showAllRuns) {
-                if ($isTest || $scoreboardPct === 0) {
+                if ($isTest || ($scoreboardPct === 0 && !$showScoreboardAfter)) {
                     continue;
                 }
                 if (
@@ -624,7 +637,20 @@ class Scoreboard {
                 }
             }
 
-            $totalPenalty = $run['penalty'] + $problem['runs'] * $contestPenalty;
+            if (round($score * 100, 2) >= 100.0 && !empty($run['time'])) {
+                $solvedMinutes = max(
+                    0.0,
+                    ($run['time']->time - $contestStartTime->time) / 60.0
+                );
+                if (
+                    !isset($problem['first_solved'])
+                    || $solvedMinutes < $problem['first_solved']
+                ) {
+                    $problem['first_solved'] = $solvedMinutes;
+                }
+            }
+
+            $totalPenalty = ($run['penalty'] ?? 0) + $problem['runs'] * $contestPenalty;
             $roundedScore = round(floatval($contestScore), 2);
             if (
                 $problem['points'] < $roundedScore ||
@@ -779,9 +805,9 @@ class Scoreboard {
 
     /**
      * @param \OmegaUp\ScoreboardParams $params
-     * @param list<array{score: float, penalty: int, contest_score: float|null, problem_id: int, identity_id: int, type: string|null, time: \OmegaUp\Timestamp, submit_delay: int, guid: string}> $contestRuns
+     * @param list<array{contest_score: float, guid: string, identity_id: int, penalty: int|null, problem_id: int, score: float, score_by_group: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string}> $contestRuns
      * @param list<array{identity_id: int, username: string, classname: string, name: string|null, country_id: null|string, is_invited: bool}> $rawContestIdentities
-     * @param array<int, array{order: int, alias: string}> $problemMapping
+     * @param array<int, array{order: int, alias: string, maxScore: int}> $problemMapping
      * @return list<ScoreboardEvent>
      */
     private static function calculateEvents(
@@ -801,6 +827,7 @@ class Scoreboard {
         $result = [];
         /** @var array<int, array<int, array{points: int, penalty: int}>> */
         $identityProblemsScore = [];
+        $identityProblemsScoreByGroup = [];
         $contestStart = $params->start_time;
         $scoreboardTimeLimit = \OmegaUp\Scoreboard::getScoreboardTimeLimitTimestamp(
             $params
@@ -813,15 +840,32 @@ class Scoreboard {
             }
 
             if (
-                !is_null($scoreboardTimeLimit) &&
-                $run['time']->time >= $scoreboardTimeLimit->time
+                !is_null($scoreboardTimeLimit)
+                && !empty($run['time'])
+                && $run['time']->time >= $scoreboardTimeLimit->time
             ) {
                 continue;
             }
 
             $identityId = $run['identity_id'];
             $problemId = $run['problem_id'];
-            $contestScore = $run['contest_score'];
+            if ($params->score_mode === 'max_per_group') {
+                if (!isset($run['score_by_group'])) {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'parameterInvalid',
+                        'score_by_group'
+                    );
+                }
+                $contestScore = self::getMaxPerGroupScore(
+                    $identityProblemsScoreByGroup,
+                    $run['score_by_group'],
+                    $identityId,
+                    $problemId,
+                    $problemMapping[$problemId]['maxScore']
+                );
+            } else {
+                $contestScore = $run['contest_score'];
+            }
 
             if (!isset($identityProblemsScore[$identityId])) {
                 $identityProblemsScore[$identityId] = [
@@ -839,7 +883,7 @@ class Scoreboard {
 
             $problemData =& $identityProblemsScore[$identityId][$problemId];
 
-            if ($problemData['points'] >= $contestScore and $params->show_all_runs) {
+            if ($problemData['points'] >= $contestScore && $params->show_all_runs) {
                 continue;
             }
 
@@ -903,6 +947,56 @@ class Scoreboard {
             return;
         }
         \OmegaUp\Scoreboard::$isLastRunFromCache = $value;
+    }
+
+    /**
+     * @param list<list<array<string, float>>>
+     * Get the max score when a contest has subtasks updated to the given
+     * $scoreByGroup.
+     */
+    private static function getMaxPerGroupScore(
+        array &$identityProblemsScoreByGroup,
+        ?string $scoreByGroup,
+        int $identityId,
+        int $problemId,
+        int $maxScore
+    ): float {
+        if (is_null($scoreByGroup)) {
+            return 0.0;
+        }
+        $scoreByGroupArray = json_decode($scoreByGroup, associative: true);
+
+        if (!is_array($scoreByGroupArray)) {
+            throw new \RuntimeException(
+                'json_decode failed with: ' . json_last_error() . "for : {$scoreByGroup}"
+            );
+        }
+
+        /** @var list<string> $groupNames */
+        $groupNames = array_keys($scoreByGroupArray);
+
+        if (!isset($identityProblemsScoreByGroup[$identityId])) {
+            $identityProblemsScoreByGroup[$identityId] = [
+                $problemId => $scoreByGroupArray,
+            ];
+        } elseif (
+            !isset(
+                $identityProblemsScoreByGroup[$identityId][$problemId]
+            )
+        ) {
+            $identityProblemsScoreByGroup[$identityId][$problemId] = $scoreByGroupArray;
+        }
+
+        foreach ($groupNames as $groupName) {
+            $identityProblemsScoreByGroup[$identityId][$problemId][$groupName] = max(
+                $scoreByGroupArray[$groupName],
+                $identityProblemsScoreByGroup[$identityId][$problemId][$groupName]
+            );
+        }
+
+        return array_sum(
+            $identityProblemsScoreByGroup[$identityId][$problemId]
+        ) * $maxScore;
     }
 
     /**

@@ -15,12 +15,16 @@ import os
 import shutil
 import subprocess
 import time
+import sys
 
 from typing import Any, BinaryIO, Dict, Mapping, ItemsView, Optional
+
+from dataset_generator.generate_synthetic_dataset import seed_synthetic
 
 import requests
 
 OMEGAUP_ROOT = os.path.abspath(os.path.join(__file__, '..', '..'))
+sys.path.insert(0, os.path.join(OMEGAUP_ROOT, "stuff"))
 OMEGAUP_RUNTIME_ROOT = '/var/lib/omegaup'
 
 
@@ -116,7 +120,7 @@ class Session:
             return None
         try:
             result: Dict[str, Any] = req.json()
-        except:  # noqa: bare-except
+        except Exception:  # pylint: disable=broad-except
             logging.exception('Failed to parse json: %s', req.text)
             raise
         logging.debug('Result: %s', result)
@@ -251,6 +255,27 @@ def _purge_old_submissions() -> None:
                     ['/usr/bin/sudo', '/usr/bin/unlink', path])
 
 
+def _aggregate_quality_feedback(args: argparse.Namespace) -> None:
+    '''Applies the quality seal computed from the reviewers' nominations.
+
+    The API only stores `quality_tag` nominations; `Problems.quality_seal` is
+    written by the `aggregate_feedback` cron. Without this step, collections
+    created by the bootstrap script would show no problems by default.
+    '''
+    logging.info('Aggregating quality feedback...')
+    command = [
+        sys.executable,
+        os.path.join(OMEGAUP_ROOT, 'stuff/cron/aggregate_feedback.py'),
+        '--no-track',
+    ]
+    for name, value in [('--user', args.username),
+                        ('--password', args.password),
+                        ('--mysql-config-file', args.mysql_config_file)]:
+        if value is not None:
+            command.extend([name, value])
+    subprocess.check_call(command)
+
+
 def _main() -> None:
     '''Main entrypoint.'''
 
@@ -275,6 +300,22 @@ def _main() -> None:
         default=[os.path.join(OMEGAUP_ROOT, 'stuff/bootstrap.json')],
         help=('The JSON script with requests to '
               'pre-populate the database'))
+    parser.add_argument("--seed-mode",
+                        choices=["none", "static", "synthetic"],
+                        default=os.getenv("SEED_MODE", "none"),
+                        help="Data seeding mode.")
+    parser.add_argument("--seed-config",
+                        default=os.getenv(
+                            "SEEDER_CONFIG",
+                            "stuff/dataset_generator/settings.yml"),
+                        help="Path to synthetic seeder YAML config.")
+    parser.add_argument("--seed-env",
+                        choices=["development", "testing"],
+                        default=os.getenv("SEEDER_ENV", "testing"),
+                        help="Synthetic seeder environment for counts.")
+    parser.add_argument("--ou-username", default=os.getenv("OMEGAUP_USERNAME"))
+    parser.add_argument("--ou-password", default=os.getenv("OMEGAUP_PASSWORD"))
+    parser.add_argument("--ou-token", default=os.getenv("OMEGAUP_TOKEN"))
     args = parser.parse_args()
     now = time.time()
 
@@ -302,9 +343,24 @@ def _main() -> None:
         subprocess.check_call(db_migrate_args +
                               ['migrate', '--development-environment'])
 
+    if args.seed_mode == "synthetic":
+        seed_synthetic(
+            Session,
+            root=OMEGAUP_ROOT,
+            config_path=args.seed_config,
+            seeder_env=args.seed_env,
+            session_args=args,
+            ou_username=args.ou_username,
+            ou_password=args.ou_password,
+            ou_token=args.ou_token,
+        )
+        return
+
     for path in args.scripts:
         logging.info('Running script %s...', path)
         _run_script(path, args, now)
+
+    _aggregate_quality_feedback(args)
 
 
 if __name__ == '__main__':

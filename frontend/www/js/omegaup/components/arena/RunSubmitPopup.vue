@@ -1,8 +1,11 @@
 <template>
-  <omegaup-overlay-popup @dismiss="$emit('dismiss')">
+  <omegaup-overlay-popup
+    class="run-submit-popup overlay-popup--wide"
+    @dismiss="$emit('dismiss')"
+  >
     <form
       data-run-submit
-      class="d-flex flex-column h-100"
+      class="modal-form d-flex flex-column h-100"
       @submit.prevent="onSubmit"
     >
       <div class="form-group row">
@@ -12,7 +15,7 @@
         <div class="col-sm-4">
           <select
             v-model="selectedLanguage"
-            class="form-control"
+            class="form-control modal-form__control"
             name="language"
           >
             <option
@@ -36,11 +39,12 @@
           T.arenaRunSubmitPaste
         }}</label>
       </div>
-      <div class="h-100">
+      <div class="h-100 run-submit-code-view">
         <omegaup-arena-code-view
           v-model="code"
           :language="selectedLanguage"
           :readonly="false"
+          @change-language="handleChangeLanguage($event)"
         ></omegaup-arena-code-view>
       </div>
       <div class="form-group row mt-3 align-items-center">
@@ -48,7 +52,12 @@
           {{ T.arenaRunSubmitUpload }}
         </label>
         <div class="col-sm-7">
-          <input ref="inputFile" class="w-100" type="file" name="file" />
+          <input
+            ref="inputFile"
+            class="w-100 modal-form__control"
+            type="file"
+            name="file"
+          />
         </div>
       </div>
       <div class="form-group row">
@@ -76,187 +85,283 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Ref, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import * as ui from '../../ui';
 import T from '../../lang';
+import { SafeStorage } from '../../safe_storage';
 import arena_CodeView from './CodeView.vue';
 import omegaup_Countdown from '../Countdown.vue';
 import omegaup_OverlayPopup from '../OverlayPopup.vue';
+import {
+  LanguageInfo,
+  supportedExtensions,
+  supportedLanguages,
+} from '../../grader/util';
+import { sourceTemplates } from '../../grader/GraderTemplates';
+import { getCodeTemplate } from '../../code_templates';
 
-@Component({
+export default defineComponent({
+  name: 'ArenaRunSubmitPopup',
   components: {
     'omegaup-arena-code-view': arena_CodeView,
     'omegaup-countdown': omegaup_Countdown,
     'omegaup-overlay-popup': omegaup_OverlayPopup,
   },
-})
-export default class ArenaRunSubmitPopup extends Vue {
-  @Ref() inputFile!: HTMLInputElement;
-  @Prop() languages!: string[];
-  @Prop({ required: true }) nextSubmissionTimestamp!: Date;
-  @Prop() inputLimit!: number;
-  @Prop({ default: null }) preferredLanguage!: null | string;
+  props: {
+    languages: {
+      type: Array as PropType<string[]>,
+      required: true,
+    },
+    nextSubmissionTimestamp: {
+      type: Date,
+      required: true,
+    },
+    inputLimit: {
+      type: Number,
+      default: 0,
+    },
+    preferredLanguage: {
+      type: String as PropType<null | string>,
+      default: null,
+    },
+  },
+  emits: ['dismiss', 'submit-run'],
+  data() {
+    return {
+      T,
+      omegaup,
+      selectedLanguage: this.preferredLanguage as null | string,
+      code: '',
+      now: Date.now(),
+    };
+  },
+  computed: {
+    canSubmit(): boolean {
+      return this.nextSubmissionTimestamp.getTime() <= this.now;
+    },
+    filename(): string {
+      return `Main${this.extension}`;
+    },
+    allowedLanguages(): omegaup.Languages {
+      let allowedLanguages: omegaup.Languages = {};
+      const allLanguages: { language: string; name: string }[] = Object.values(
+        supportedLanguages,
+      ).map((languageInfo: LanguageInfo) => ({
+        language: languageInfo.language,
+        name: languageInfo.name,
+      }));
+      // dont forget about cat ext
+      allLanguages.push({ language: 'cat', name: T.outputOnly });
 
-  T = T;
-  omegaup = omegaup;
-  selectedLanguage = this.preferredLanguage;
-  code = '';
-  now: number = Date.now();
-
-  get canSubmit(): boolean {
-    return this.nextSubmissionTimestamp.getTime() <= this.now;
-  }
-
-  get filename(): string {
-    return `Main${this.extension}`;
-  }
-
-  get allowedLanguages(): omegaup.Languages {
-    let allowedLanguages: omegaup.Languages = {};
-    const allLanguages = [
-      { language: '', name: '' },
-      { language: 'kp', name: 'Karel (Pascal)' },
-      { language: 'kj', name: 'Karel (Java)' },
-      { language: 'c', name: 'C11 (gcc 10.3)' },
-      { language: 'c11-gcc', name: 'C11 (gcc 10.3)' },
-      { language: 'c11-clang', name: 'C11 (clang 10.0)' },
-      { language: 'cpp', name: 'C++03 (g++ 10.3)' },
-      { language: 'cpp11', name: 'C++11 (g++ 10.3)' },
-      { language: 'cpp11-gcc', name: 'C++11 (g++ 10.3)' },
-      { language: 'cpp11-clang', name: 'C++11 (clang++ 10.0)' },
-      { language: 'cpp17-gcc', name: 'C++17 (g++ 10.3)' },
-      { language: 'cpp17-clang', name: 'C++17 (clang++ 10.0)' },
-      { language: 'cpp20-gcc', name: 'C++20 (g++ 10.3)' },
-      { language: 'cpp20-clang', name: 'C++20 (clang++ 10.0)' },
-      { language: 'java', name: 'Java (openjdk 16.0)' },
-      { language: 'kt', name: 'Kotlin (1.6.10)' },
-      { language: 'py', name: 'Python (2.7)' },
-      { language: 'py2', name: 'Python (2.7)' },
-      { language: 'py3', name: 'Python (3.9)' },
-      { language: 'rb', name: 'Ruby (2.7)' },
-      { language: 'cs', name: 'C# (10, dotnet 6.0)' },
-      { language: 'pas', name: 'Pascal (fpc 3.0)' },
-      { language: 'cat', name: T.outputOnly },
-      { language: 'hs', name: 'Haskell (ghc 8.8)' },
-      { language: 'lua', name: 'Lua (5.3)' },
-      { language: 'go', name: 'Go (1.18.beta2)' },
-      { language: 'rs', name: 'Rust (1.56.1)' },
-      { language: 'js', name: 'JavaScript (Node.js 16)' },
-    ];
-
-    allLanguages
-      .filter(
-        (item) =>
-          this.languages.includes(item.language) || item.language === '',
-      )
-      .forEach((optionItem) => {
-        allowedLanguages[optionItem.language] = optionItem.name;
-      });
-    return allowedLanguages;
-  }
-
-  get extension(): string {
-    if (!this.selectedLanguage || this.selectedLanguage === 'cat') {
-      return '';
+      allLanguages
+        .filter(
+          (item) =>
+            this.languages.includes(item.language) || item.language === '',
+        )
+        .forEach((optionItem) => {
+          allowedLanguages[optionItem.language] = optionItem.name;
+        });
+      return allowedLanguages;
+    },
+    extension(): string {
+      if (!this.selectedLanguage || this.selectedLanguage === 'cat') {
+        return '';
+      }
+      if (this.selectedLanguage.startsWith('cpp')) {
+        return '.cpp';
+      }
+      if (this.selectedLanguage.startsWith('c11-')) {
+        return '.c';
+      }
+      if (this.selectedLanguage.startsWith('py')) {
+        return '.py';
+      }
+      return `.${this.selectedLanguage}`;
+    },
+  },
+  watch: {
+    selectedLanguage: {
+      immediate: true,
+      handler(
+        newLanguage: null | string,
+        oldLanguage: null | string | undefined,
+      ): void {
+        if (!newLanguage || newLanguage === oldLanguage) return;
+        this.loadBoilerplateForLanguage(newLanguage);
+        if (oldLanguage !== undefined) {
+          SafeStorage.setItem('arena:selectedLanguage', newLanguage);
+        }
+      },
+    },
+    preferredLanguage(): void {
+      this.revalidateLanguage();
+    },
+    languages(): void {
+      this.revalidateLanguage();
+    },
+  },
+  mounted(): void {
+    const savedLanguage = SafeStorage.getItem('arena:selectedLanguage');
+    if (savedLanguage && savedLanguage in this.allowedLanguages) {
+      this.selectedLanguage = savedLanguage;
     }
-    if (this.selectedLanguage.startsWith('cpp')) {
-      return '.cpp';
-    }
-    if (this.selectedLanguage.startsWith('c11-')) {
-      return '.c';
-    }
-    if (this.selectedLanguage.startsWith('py')) {
-      return '.py';
-    }
-    return `.${this.selectedLanguage}`;
-  }
-
-  @Watch('preferredLanguage')
-  onPreferredLanguageChanged(newValue: string): void {
-    this.selectedLanguage = newValue;
-  }
-
-  onSubmit(): void {
-    if (!this.canSubmit) {
-      alert(
-        ui.formatString(T.arenaRunSubmitWaitBetweenUploads, {
-          submissionGap: Math.ceil(
-            (this.nextSubmissionTimestamp.getTime() - Date.now()) / 1000,
-          ),
-        }),
-      );
-      return;
-    }
-
-    if (!this.selectedLanguage) {
-      alert(T.arenaRunSubmitMissingLanguage);
-      return;
-    }
-    const file = this.inputFile.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-
-      reader.onload = (e) => {
-        const result = e.target?.result ?? null;
-        if (result === null) return;
-        this.$emit('submit-run', result as string, this.selectedLanguage);
-      };
-
-      const validExtensions = [
-        'cpp',
-        'c',
-        'cs',
-        'java',
-        'txt',
-        'hs',
-        'kp',
-        'kj',
-        'p',
-        'pas',
-        'py',
-        'rb',
-        'lua',
-      ];
-
+  },
+  methods: {
+    getLanguageExtension(language: string): string {
+      if (!language || language === 'cat') {
+        return '';
+      }
+      const languageInfo = supportedLanguages[language];
+      if (languageInfo) {
+        return languageInfo.extension;
+      }
+      // Fallback logic
+      if (language.startsWith('cpp')) {
+        return 'cpp';
+      }
+      if (language.startsWith('c11-')) {
+        return 'c';
+      }
+      if (language.startsWith('py')) {
+        return 'py';
+      }
+      return language;
+    },
+    loadBoilerplateForLanguage(language: string): void {
+      if (!language || language === 'cat') {
+        this.code = '';
+        return;
+      }
+      const extension = this.getLanguageExtension(language);
+      if (!extension) {
+        this.code = '';
+        return;
+      }
+      const customTemplate = getCodeTemplate(extension);
+      if (customTemplate !== null) {
+        this.code = customTemplate;
+        return;
+      }
+      this.code = sourceTemplates[extension] ?? '';
+    },
+    handleChangeLanguage(language: string): void {
+      this.selectedLanguage = language;
+    },
+    revalidateLanguage(): void {
       if (
-        this.selectedLanguage !== 'cat' ||
-        file.type.indexOf('text/') === 0 ||
-        validExtensions.includes(this.extension)
+        this.selectedLanguage &&
+        this.selectedLanguage in this.allowedLanguages
       ) {
-        if (this.inputLimit && file.size >= this.inputLimit) {
-          alert(
-            ui.formatString(T.arenaRunSubmitFilesize, {
-              limit: `${this.inputLimit / 1024} KiB`,
-            }),
+        return;
+      }
+      if (
+        this.preferredLanguage &&
+        this.preferredLanguage in this.allowedLanguages
+      ) {
+        this.selectedLanguage = this.preferredLanguage;
+        return;
+      }
+      this.selectedLanguage = Object.keys(this.allowedLanguages)[0] || null;
+    },
+    onSubmit(): void {
+      if (!this.canSubmit) {
+        ui.warning(
+          ui.formatString(T.arenaRunSubmitWaitBetweenUploads, {
+            submissionGap: Math.ceil(
+              (this.nextSubmissionTimestamp.getTime() - Date.now()) / 1000,
+            ),
+          }),
+        );
+        return;
+      }
+
+      if (!this.selectedLanguage) {
+        ui.error(T.arenaRunSubmitMissingLanguage);
+        return;
+      }
+      const inputFile = this.$refs.inputFile as HTMLInputElement;
+      const file = inputFile?.files?.[0];
+      if (file) {
+        const reader = new FileReader();
+
+        reader.onload = (e) => {
+          const result = e.target?.result ?? null;
+          if (result === null) return;
+          this.$emit('submit-run', result as string, this.selectedLanguage);
+        };
+
+        // add txt, p extensions
+        const validExtensions = [...supportedExtensions, 'p', 'txt'];
+        if (
+          this.selectedLanguage !== 'cat' ||
+          file.type.indexOf('text/') === 0 ||
+          validExtensions.includes(this.extension)
+        ) {
+          if (this.inputLimit && file.size >= this.inputLimit) {
+            ui.error(
+              ui.formatString(T.arenaRunSubmitFilesize, {
+                limit: `${this.inputLimit / 1024} KiB`,
+              }),
+            );
+            return;
+          }
+          reader.readAsText(file, 'UTF-8');
+          return;
+        }
+        // 512kiB _must_ be enough for anybody.
+        if (file.size >= 512 * 1024) {
+          ui.error(
+            ui.formatString(T.arenaRunSubmitFilesize, { limit: '512kiB' }),
           );
           return;
         }
-        reader.readAsText(file, 'UTF-8');
+        reader.readAsDataURL(file);
+
         return;
       }
-      // 512kiB _must_ be enough for anybody.
-      if (file.size >= 512 * 1024) {
-        alert(ui.formatString(T.arenaRunSubmitFilesize, { limit: '512kiB' }));
+
+      if (!this.code) {
+        ui.error(T.arenaRunSubmitEmptyCode);
         return;
       }
-      reader.readAsDataURL(file);
 
-      return;
-    }
+      this.$emit('submit-run', this.code, this.selectedLanguage);
+    },
+    clearForm(): void {
+      this.code = '';
+      const inputFile = this.$refs.inputFile as HTMLInputElement;
+      if (inputFile) {
+        inputFile.type = 'text';
+        inputFile.type = 'file';
+      }
+    },
+  },
+});
+</script>
 
-    if (!this.code) {
-      alert(T.arenaRunSubmitEmptyCode);
-      return;
-    }
-
-    this.$emit('submit-run', this.code, this.selectedLanguage);
+<style lang="scss">
+@media (max-height: 706px), (max-width: 475px) {
+  .run-submit-popup form[data-run-submit] {
+    height: calc(90vh - 54px) !important;
+    max-height: none;
+    min-height: 0;
+    overflow: visible !important;
   }
 
-  clearForm(): void {
-    this.code = '';
-    this.inputFile.type = 'text';
-    this.inputFile.type = 'file';
+  .run-submit-popup form[data-run-submit] > * {
+    flex-shrink: 0;
+  }
+
+  .run-submit-popup form[data-run-submit] > .run-submit-code-view {
+    height: auto !important;
+    flex: 1 1 0;
+    min-height: 100px;
+    flex-shrink: 1;
+  }
+
+  .run-submit-popup .run-submit-code-view .CodeMirror-scroll {
+    height: 100% !important;
   }
 }
-</script>
+</style>

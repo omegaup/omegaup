@@ -67,13 +67,16 @@ class Authorization {
     // Mentor.
     const MENTOR_ROLE = 5;
 
+    // Support.
+    const SUPPORT_ROLE = 6;
+
     // Identity creator.
     const IDENTITY_CREATOR_ROLE = 7;
 
     // Certificate generator.
     const CERTIFICATE_GENERATOR_ROLE = 8;
 
-    // Teaching assitant.
+    // Teaching assistant.
     const TEACHING_ASSISTANT_ROLE = 9;
 
     // System-level ACL.
@@ -97,7 +100,7 @@ class Authorization {
     // Group for certificate generators.
     const CERTIFICATE_GENERATOR_GROUP_ALIAS = 'omegaup:certificate-generator';
 
-    // Group for teaching assitants.
+    // Group for teaching assistants.
     const TEACHING_ASSISTANT_GROUP_ALIAS = 'omegaup:teaching-assistant';
 
     public static function canViewSubmission(
@@ -139,10 +142,14 @@ class Authorization {
                     $course = \OmegaUp\DAO\Courses::getByProblemsetId(
                         $problemset
                     );
-                    return (!is_null($course) && self::isTeachingAssistant(
-                        $identity,
-                        $course
-                    ));
+                    if (
+                        !is_null($course) && self::isTeachingAssistant(
+                            $identity,
+                            $course
+                        )
+                    ) {
+                        return true;
+                    }
                 }
             }
         }
@@ -158,9 +165,12 @@ class Authorization {
             return false;
         }
 
-        // TODO Temporary until isAdmin function is fixed
-        $identity_id = $identity->identity_id;
-        if ($clarification->author_id === $identity_id) {
+        // Author and receiver (invited user) can always view their clarifications.
+        $identityId = $identity->identity_id;
+        if (
+            $clarification->author_id === $identityId ||
+            $clarification->receiver_id === $identityId
+        ) {
             return true;
         }
 
@@ -217,9 +227,9 @@ class Authorization {
                 )));
     }
 
-    public static function isUnderThirteenUser(\OmegaUp\DAO\VO\Users $user): bool {
+    public static function isUnderThirteenUser(?\OmegaUp\DAO\VO\Users $user): bool {
         // This is mostly for users who hasn't give us their birth day
-        if (is_null($user->birth_date)) {
+        if (is_null($user) || is_null($user->birth_date)) {
             return false;
         }
         // User's age is U13? $user->birth_date - current date then return true, otherwise return false
@@ -481,14 +491,24 @@ class Authorization {
         );
     }
 
-    public static function isGroupTeachingAssistantMember(
-        \OmegaUp\DAO\VO\Identities $identity,
-        \OmegaUp\DAO\VO\Groups $group = null
+    /**
+     * @param \OmegaUp\DAO\VO\Identities $identity
+     * @param list<\OmegaUp\DAO\VO\Groups> $groups
+     */
+    public static function isMemberOfAnyGroup(
+        $identity,
+        $groups = []
     ): bool {
-        if (is_null($group) || is_null($identity->user_id)) {
+        if (self::isSystemAdmin($identity)) {
+            return true;
+        }
+        if (empty($groups) || is_null($identity->user_id)) {
             return false;
         }
-        return self::isGroupMember($identity, $group);
+        return \OmegaUp\DAO\GroupsIdentities::existsByGroupId(
+            $identity,
+            $groups
+        );
     }
 
     public static function isGroupIdentityCreator(\OmegaUp\DAO\VO\Identities $identity): bool {
@@ -522,10 +542,28 @@ class Authorization {
                 return false;
             }
         }
+        if (is_null(self::$_supportGroup->acl_id)) {
+            return false;
+        }
         return self::isGroupMember(
             $identity,
             self::$_supportGroup
+        ) || self::hasRole(
+            $identity,
+            self::$_supportGroup->acl_id,
+            self::SUPPORT_ROLE
         );
+    }
+
+    public static function getOperationsAccessLevel(
+        \OmegaUp\DAO\VO\Identities $identity
+    ): \OmegaUp\OperationsAccessLevel {
+        switch (true) {
+            case self::isSystemAdmin($identity):
+                return \OmegaUp\OperationsAccessLevel::Admin;
+            default:
+                return \OmegaUp\OperationsAccessLevel::Support;
+        }
     }
 
     public static function isGroupAdmin(
@@ -579,11 +617,10 @@ class Authorization {
         if (self::isSystemAdmin($identity)) {
             return true;
         }
-        $groupUsers = \OmegaUp\DAO\GroupsIdentities::getByPK(
+        return \OmegaUp\DAO\GroupsIdentities::existsByPK(
             $group->group_id,
             $identity->identity_id
         );
-        return !empty($groupUsers);
     }
 
     public static function isCourseCurator(\OmegaUp\DAO\VO\Identities $identity): bool {
@@ -609,6 +646,89 @@ class Authorization {
         self::$_groupIdentityCreator = null;
         self::$_certificateGeneratorGroup = null;
         self::$_teachingAssistantGroup = null;
+    }
+
+    /**
+     * Checks if user can access contests: If the contest is private then the
+     * user must be added to the contest (an entry ProblemsetIdentities must
+     * exists) OR the user should be a Contest Admin.
+     *
+     * @throws \OmegaUp\Exceptions\NotFoundException
+     */
+    public static function canAccessContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (is_null($contest->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
+        }
+
+        $canAccess = true;
+
+        if ($contest->admission_mode === 'private') {
+            $canAccess = self::canAccessPrivateContest($contest, $identity);
+        } elseif ($contest->admission_mode === 'registration') {
+            $canAccess = self::canAccessRegistrationContest(
+                $contest,
+                $identity
+            );
+        }
+
+        return $canAccess;
+    }
+
+    /**
+     * Check if identity can access a private contest
+     */
+    private static function canAccessPrivateContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (is_null($contest->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
+        }
+        $problemsetId = intval($contest->problemset_id);
+
+        if (
+            \OmegaUp\DAO\ProblemsetIdentities::existsByPK(
+                $identity->identity_id,
+                $problemsetId
+            )
+        ) {
+            return true;
+        }
+
+        if (
+            \OmegaUp\Authorization::canSubmitToProblemset(
+                $identity,
+                \OmegaUp\DAO\Problemsets::getByPK(
+                    $problemsetId
+                )
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if identity can access a registration-mode contest
+     */
+    private static function canAccessRegistrationContest(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): bool {
+        if (\OmegaUp\Authorization::isContestAdmin($identity, $contest)) {
+            return true;
+        }
+
+        $req = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
+            $identity->identity_id,
+            $contest->problemset_id
+        );
+
+        return !is_null($req) && $req->accepted;
     }
 
     public static function canSubmitToProblemset(

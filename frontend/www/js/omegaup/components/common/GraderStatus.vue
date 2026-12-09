@@ -3,7 +3,7 @@
     <hr class="dropdown-separator" />
     <li class="grader grader-submissions">
       <a class="grader-submissions-link" href="/arena/admin/">{{
-        T.wordsLatestSubmissions
+        T.latestSubmissionsTitle
       }}</a>
     </li>
     <li class="grader grader-status">{{ graderStatusMessage }}</li>
@@ -24,7 +24,7 @@
       <!-- eslint-disable vue/no-v-html -->
       <pre
         v-if="graderInfo !== null"
-        style="width: 50em"
+        style="width: 250px"
         v-html="ui.prettyPrintJSON(graderInfo.queue)"
       ></pre>
       <!-- eslint-enable -->

@@ -52,7 +52,7 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
         );
         $identities = [];
         foreach ($rs as $row) {
-            if (strpos($row['username'], ':') === false) {
+            if (!str_contains($row['username'], ':')) {
                 $identities[] = [
                     'username' => $row['username'],
                     'name' => $row['name'],
@@ -168,5 +168,28 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
             $identities[] = $row['username'];
         }
         return $identities;
+    }
+
+    /**
+     * @param \OmegaUp\DAO\VO\Identities $identity
+     * @param list<\OmegaUp\DAO\VO\Groups> $groups
+     */
+    public static function existsByGroupId($identity, $groups): bool {
+        $placeholders = array_fill(0, count($groups), '?');
+        $placeholders = join(',', $placeholders);
+        $sql = "SELECT
+                    COUNT(*)
+                FROM
+                    `Groups_Identities`
+                WHERE
+                    (
+                        `group_id` IN ({$placeholders}) AND
+                        `identity_id` = ?
+                    );";
+        $params = array_map(fn ($group) => $group->group_id, $groups);
+        $params[] = $identity->identity_id;
+        /** @var int */
+        $count = \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params);
+        return $count > 0;
     }
 }

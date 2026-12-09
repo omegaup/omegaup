@@ -3,40 +3,37 @@
     <div class="form-group">
       <label>{{ T.userEditChangePasswordOldPassword }}</label>
       <div>
-        <input
+        <omegaup-password-input
           v-model="oldPassword"
           data-old-password
-          type="password"
-          size="30"
-          required
-          class="form-control"
+          :size="30"
+          :required="true"
+          autocomplete="current-password"
         />
       </div>
     </div>
     <div class="form-group">
       <label>{{ T.userEditChangePasswordNewPassword }}</label>
       <div>
-        <input
+        <omegaup-password-input
           v-model="newPassword"
           data-new-password
-          type="password"
-          size="30"
-          required
-          class="form-control"
+          :size="30"
+          :required="true"
+          autocomplete="new-password"
         />
       </div>
     </div>
     <div class="form-group">
       <label>{{ T.userEditChangePasswordRepeatNewPassword }}</label>
       <div>
-        <input
+        <omegaup-password-input
           v-model="newPassword2"
           data-new-password2
-          type="password"
-          size="30"
-          required
-          class="form-control"
-          :class="invalidPasswordClass"
+          :size="30"
+          :required="true"
+          :input-class="invalidPasswordClass"
+          autocomplete="new-password"
         />
         <div v-if="passwordMismatch" class="invalid-message">
           {{ T.passwordMismatch }}
@@ -45,6 +42,7 @@
     </div>
     <div>
       <button
+        data-save-changed-password
         type="submit"
         class="btn btn-primary mr-2"
         :disabled="submitDisabled"
@@ -57,43 +55,57 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import T from '../../lang';
+import omegaup_PasswordInput from '../common/PasswordInput.vue';
 
-@Component
-export default class UserPasswordEdit extends Vue {
-  T = T;
-  oldPassword = '';
-  newPassword = '';
-  newPassword2 = '';
-
-  get passwordMismatch(): boolean {
-    return this.newPassword != this.newPassword2;
-  }
-
-  get invalidPasswordClass(): string {
-    return this.passwordMismatch ? 'invalid-input' : '';
-  }
-
-  get submitDisabled(): boolean {
-    return (
-      this.passwordMismatch ||
-      this.newPassword.length === 0 ||
-      this.newPassword2.length === 0 ||
-      this.oldPassword.length === 0
-    );
-  }
-
-  onUpdatePassword(): void {
-    if (this.passwordMismatch) {
-      return;
-    }
-    this.$emit('update-password', {
-      oldPassword: this.oldPassword,
-      newPassword: this.newPassword,
-    });
-  }
-}
+export default defineComponent({
+  name: 'UserPasswordEdit',
+  components: {
+    'omegaup-password-input': omegaup_PasswordInput,
+  },
+  emits: ['update-password'],
+  data(): {
+    T: typeof T;
+    oldPassword: string;
+    newPassword: string;
+    newPassword2: string;
+  } {
+    return {
+      T,
+      oldPassword: '',
+      newPassword: '',
+      newPassword2: '',
+    };
+  },
+  computed: {
+    passwordMismatch(): boolean {
+      return this.newPassword !== this.newPassword2;
+    },
+    invalidPasswordClass(): string {
+      return this.passwordMismatch ? 'invalid-input' : '';
+    },
+    submitDisabled(): boolean {
+      return (
+        this.passwordMismatch ||
+        this.newPassword.length === 0 ||
+        this.newPassword2.length === 0 ||
+        this.oldPassword.length === 0
+      );
+    },
+  },
+  methods: {
+    onUpdatePassword(): void {
+      if (this.passwordMismatch) {
+        return;
+      }
+      this.$emit('update-password', {
+        oldPassword: this.oldPassword,
+        newPassword: this.newPassword,
+      });
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

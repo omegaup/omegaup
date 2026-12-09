@@ -44,7 +44,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame('ok', $response['status']);
         $this->assertCount(
             1,
-            \OmegaUp\DAO\Courses::findByName(
+            \OmegaUp\DAO\Courses::findByExactName(
                 $r['name']
             )
         );
@@ -65,7 +65,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         ]);
         \OmegaUp\Controllers\Course::apiCreate($r);
 
-        $courses = \OmegaUp\DAO\Courses::findByName(
+        $courses = \OmegaUp\DAO\Courses::findByExactName(
             $r['name']
         );
         $this->assertCount(1, $courses);
@@ -81,7 +81,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         ]);
         \OmegaUp\Controllers\Course::apiUpdate($r);
 
-        $courses = \OmegaUp\DAO\Courses::findByName(
+        $courses = \OmegaUp\DAO\Courses::findByExactName(
             $r['name']
         );
         $this->assertSame($r['objective'], $courses[0]->objective);
@@ -104,7 +104,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
             'unlimited_duration' => true,
         ]));
 
-        $courses = \OmegaUp\DAO\Courses::findByName(
+        $courses = \OmegaUp\DAO\Courses::findByExactName(
             $name
         );
 
@@ -143,7 +143,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame(
             1,
             count(
-                \OmegaUp\DAO\Courses::findByName(
+                \OmegaUp\DAO\Courses::findByExactName(
                     $r['name']
                 )
             )
@@ -186,7 +186,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         ]);
         \OmegaUp\Controllers\Course::apiCreate($r);
 
-        $courses = \OmegaUp\DAO\Courses::findByName(
+        $courses = \OmegaUp\DAO\Courses::findByExactName(
             $r['name']
         );
         $this->assertCount(1, $courses);
@@ -205,7 +205,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         ]);
         \OmegaUp\Controllers\Course::apiUpdate($r);
 
-        $courses = \OmegaUp\DAO\Courses::findByName(
+        $courses = \OmegaUp\DAO\Courses::findByExactName(
             $r['name']
         );
         $this->assertSame(
@@ -283,7 +283,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertTrue(
             !array_diff(
                 $course['languages'],
-                array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES)
+                array_keys(\OmegaUp\Controllers\Run::SUPPORTED_LANGUAGES())
             )
         );
 
@@ -762,7 +762,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame(
             1,
             count(
-                \OmegaUp\DAO\Courses::findByName(
+                \OmegaUp\DAO\Courses::findByExactName(
                     $r['name']
                 )
             )
@@ -990,7 +990,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
-     * Course can't be updated to Public by non-curator user
+     * Course can't be updated to Public and recommended by non-curator user
      */
     public function testUpdatePublicCourseFailForNonCurator() {
         ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
@@ -1016,7 +1016,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $course = \OmegaUp\DAO\Courses::getByAlias($alias);
 
-        // Should not update to public the admission mode
+        // Should not update to public the admission mode and recommended
         try {
             \OmegaUp\Controllers\Course::apiUpdate(new \OmegaUp\Request([
                 'auth_token' => $login->auth_token,
@@ -1024,6 +1024,7 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
                 'name' => $course->name,
                 'description' => $course->description,
                 'alias' => $course->alias,
+                'recommended' => true,
                 'admission_mode' => \OmegaUp\Controllers\Course::ADMISSION_MODE_PUBLIC,
             ]));
             $this->fail(
@@ -1048,5 +1049,84 @@ class CourseCreateTest extends \OmegaUp\Test\ControllerTestCase {
             $course->admission_mode,
             \OmegaUp\Controllers\Course::ADMISSION_MODE_REGISTRATION
         );
+    }
+
+    public function testUpdateCourseClosesTransaction(): void {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourse();
+        $adminLogin = self::login($courseData['admin']);
+        $updatedName = \OmegaUp\Test\Utils::createRandomString();
+        $updatedDescription = \OmegaUp\Test\Utils::createRandomString();
+
+        \OmegaUp\Controllers\Course::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $adminLogin->auth_token,
+            'course_alias' => $courseData['course_alias'],
+            'alias' => $courseData['course_alias'],
+            'name' => $updatedName,
+            'description' => $updatedDescription,
+        ]));
+
+        $course = \OmegaUp\DAO\Courses::getByAlias($courseData['course_alias']);
+        $this->assertNotNull($course);
+        $this->assertSame($updatedName, $course->name);
+        $this->assertSame($updatedDescription, $course->description);
+
+        // ControllerTestCase::setUp() opens 1 outer test transaction.
+        // Course::apiUpdate() must have closed its own transaction via transEnd(),
+        // so rolling back once closes the outer test transaction without
+        // committing test data, and a second call fails.
+        \OmegaUp\DAO\DAO::transRollback();
+        try {
+            \OmegaUp\DAO\DAO::transEnd();
+            $this->fail(
+                'Expected DatabaseOperationException because all transactions should be closed'
+            );
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertStringContainsString(
+                'outside of a transaction',
+                $e->getMessage()
+            );
+        } finally {
+            // Re-open the outer test transaction so tearDown() cleans up cleanly.
+            \OmegaUp\DAO\DAO::transBegin();
+        }
+    }
+
+    public function testUpdateCourseRollsBackTransactionOnFailure(): void {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourse();
+        $adminLogin = self::login($courseData['admin']);
+        $originalCourse = \OmegaUp\DAO\Courses::getByAlias(
+            $courseData['course_alias']
+        );
+        $this->assertNotNull($originalCourse);
+
+        try {
+            \OmegaUp\Controllers\Course::apiUpdate(new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'course_alias' => $courseData['course_alias'],
+                'alias' => $courseData['course_alias'],
+                'name' => str_repeat('a', 101),
+                'description' => $originalCourse->description,
+            ]));
+            $this->fail('Expected DatabaseOperationException was not thrown');
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertNotEmpty($e->getMessage());
+        }
+
+        // Verify the failed transaction was closed cleanly, leaving only the
+        // outer test transaction active.
+        \OmegaUp\DAO\DAO::transRollback();
+        try {
+            \OmegaUp\DAO\DAO::transEnd();
+            $this->fail(
+                'Expected DatabaseOperationException because all transactions should be closed'
+            );
+        } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {
+            $this->assertStringContainsString(
+                'outside of a transaction',
+                $e->getMessage()
+            );
+        } finally {
+            \OmegaUp\DAO\DAO::transBegin();
+        }
     }
 }
