@@ -11,7 +11,6 @@ from typing import Dict, List, Optional
 import pytest
 import pika
 import pytest_mock
-import contest_callback
 
 import database.contest
 import producer_contest
@@ -31,7 +30,7 @@ import lib.db   # pylint: disable=wrong-import-position
 @dataclasses.dataclass
 class MessageSavingCallback:
     '''class to save message'''
-    message: Optional[contest_callback.ContestCertificate] = None
+    message: Optional[database.contest.ContestCertificate] = None
 
     def __call__(self,
                  channel: pika.adapters.blocking_connection.BlockingChannel,
@@ -39,7 +38,7 @@ class MessageSavingCallback:
                  _properties: pika.spec.BasicProperties,
                  body: bytes) -> None:
         '''Callback function to test'''
-        self.message = contest_callback.ContestCertificate(**json.loads(
+        self.message = database.contest.ContestCertificate(**json.loads(
             body.decode()))
         channel.stop_consuming()
 

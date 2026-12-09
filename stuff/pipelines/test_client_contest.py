@@ -142,7 +142,7 @@ def _build_contest_message(
             place=f'{position.place}')._asdict()
         for position in scoreboard.ranking
     ]
-    message = contest_callback.ContestCertificate(
+    message = database.contest.ContestCertificate(
         contest_id=row['contest_id'],
         certificate_cutoff=(
             row['certificate_cutoff']
