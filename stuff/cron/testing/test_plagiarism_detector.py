@@ -603,3 +603,22 @@ def test_filter_and_format_result_empty_results() -> None:
         cron.plagiarism_detector.INSERT_INTO_PLAGIARISMS, []
     )
     mock_dbconn.conn.commit.assert_called_once()
+
+
+def test_s3_submission_downloader() -> None:
+    '''The S3 downloader gets the bucket from the resource API.'''
+    # The client API has no Bucket(), so the downloader must not use it. Make
+    # any call to it fail at once instead of reaching AWS credential lookup.
+    with mock.patch('boto3.resource') as resource, mock.patch(
+            'boto3.client',
+            side_effect=AssertionError(
+                'S3 downloader must use the resource API')):
+        download = cron.plagiarism_detector.S3SubmissionDownloader(
+            'test-bucket')
+        download('0123456789abcdef', '/tmp/submission.cpp')
+
+    resource.assert_called_once_with('s3')
+    bucket = resource.return_value.Bucket
+    bucket.assert_called_once_with('test-bucket')
+    bucket.return_value.download_file.assert_called_once_with(
+        '0123456789abcdef', '/tmp/submission.cpp')
