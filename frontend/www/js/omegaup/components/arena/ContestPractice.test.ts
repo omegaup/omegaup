@@ -5,6 +5,7 @@ import type { types } from '../../api_types';
 import * as time from '../../time';
 
 import arena_ContestPractice from './ContestPractice.vue';
+import arena_PracticeTimer from './PracticeTimer.vue';
 
 describe('ContestPractice.vue', () => {
   const date = new Date();
@@ -128,7 +129,43 @@ describe('ContestPractice.vue', () => {
     await wrapper.find('a[data-problem=problemOmegaUp]').trigger('click');
 
     expect(wrapper.emitted('navigate-to-problem')).toBeDefined();
-    expect(wrapper.find('[data-practice-timer]').exists()).toBe(true);
+    expect(
+      wrapper
+        .find('[data-navbar-problem].active [data-practice-timer]')
+        .exists(),
+    ).toBe(true);
+    expect(wrapper.find('.problem.main [data-practice-timer]').exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.findComponent(arena_PracticeTimer).props('problemAlias'),
+    ).toBe('problemOmegaUp');
+
+    await wrapper.find('a[data-problem=otherProblemOmegaUp]').trigger('click');
+    expect(
+      wrapper.findComponent(arena_PracticeTimer).props('problemAlias'),
+    ).toBe('otherProblemOmegaUp');
+    expect(
+      wrapper
+        .find('[data-navbar-problem].active [data-practice-timer]')
+        .exists(),
+    ).toBe(true);
+
+    await wrapper.find('.summary a').trigger('click');
+    expect(wrapper.find('[data-practice-timer]').exists()).toBe(false);
+
+    await wrapper.find('a[data-problem=problemOmegaUp]').trigger('click');
+    expect(wrapper.findComponent(arena_PracticeTimer).props('isActive')).toBe(
+      true,
+    );
+    await wrapper.find('.nav-tabs a[href="#ranking"]').trigger('click');
+    expect(wrapper.findComponent(arena_PracticeTimer).props('isActive')).toBe(
+      false,
+    );
+    await wrapper.find('.nav-tabs a[href="#problems"]').trigger('click');
+    expect(wrapper.findComponent(arena_PracticeTimer).props('isActive')).toBe(
+      true,
+    );
 
     wrapper.destroy();
   });

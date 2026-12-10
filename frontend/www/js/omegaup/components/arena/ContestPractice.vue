@@ -17,10 +17,20 @@
               :digits-after-decimal-point="digitsAfterDecimalPoint"
               @disable-active-problem="activeProblem = null"
               @navigate-to-problem="onNavigateToProblem"
-            ></omegaup-arena-navbar-problems>
+            >
+              <template #active-problem="{ problem }">
+                <omegaup-arena-practice-timer
+                  :key="problem.alias"
+                  :contest-alias="contest.alias"
+                  :problem-alias="problem.alias"
+                  :is-active="currentActiveTab === 'problems'"
+                ></omegaup-arena-practice-timer>
+              </template>
+            </omegaup-arena-navbar-problems>
           </div>
           <omegaup-arena-summary
             v-if="activeProblem === null"
+            class="practice-summary"
             :title="ui.contestTitle(contest)"
             :description="contest.description"
             :start-time="contest.start_time"
@@ -31,12 +41,6 @@
             :show-ranking="false"
           ></omegaup-arena-summary>
           <div v-else class="problem main">
-            <omegaup-arena-practice-timer
-              :key="activeProblemAlias"
-              :contest-alias="contest.alias"
-              :problem-alias="activeProblemAlias"
-              :is-active="currentActiveTab === 'problems'"
-            ></omegaup-arena-practice-timer>
             <omegaup-problem-details
               :user="{ loggedIn: true, admin: false, reviewer: false }"
               :next-submission-timestamp="currentNextSubmissionTimestamp"
@@ -269,8 +273,9 @@ export default class ArenaContestPractice extends Vue {
 
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
-.navleft {
-  overflow: hidden;
+[data-contest-practice] .navleft {
+  display: flow-root;
+  overflow: visible;
 }
 
 .navleft .navbar {
@@ -292,13 +297,21 @@ export default class ArenaContestPractice extends Vue {
     .navbar {
       width: 21em;
       float: left;
+      position: sticky;
+      top: 1rem;
+      z-index: 1;
     }
+
     .main {
       margin-left: 20em;
     }
+
+    .practice-summary {
+      margin-top: 0;
+    }
   }
   .problem {
-    margin-top: -1.5em;
+    margin-top: 0;
     margin-right: -1em;
   }
 }

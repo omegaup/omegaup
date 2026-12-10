@@ -150,6 +150,11 @@ export default class Arena extends Vue {
   overflow-y: auto;
 }
 
+[data-arena-wrapper].practice {
+  display: flow-root;
+  overflow: visible;
+}
+
 .socket-status-error {
   color: var(--arena-socket-status-error-color);
 }
