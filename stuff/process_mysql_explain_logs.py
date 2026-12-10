@@ -87,7 +87,7 @@ def normalize_query(query: str) -> str:
     - consecutive whitespace with a single space
     '''
     query = re.sub(
-        r"'(?:[^'\\]|''|\\.)*'|" r'"(?:[^"\\]|""|\\.)*"',
+        r''''(?:[^'\\]|''|\\.)*'|"(?:[^"\\]|""|\\.)*"''',
         '?',
         query,
         flags=re.DOTALL,
