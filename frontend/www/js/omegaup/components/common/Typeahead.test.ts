@@ -1,11 +1,11 @@
 import { mount } from '@vue/test-utils';
 import common_Typeahead from './Typeahead.vue';
 import Multiselect from 'vue-multiselect';
-import Vue from 'vue';
+import Vue, { ComponentOptions } from 'vue';
 
 describe('Typeahead.vue', () => {
   it('Should not call update-existing-options with a short query', async () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -18,7 +18,7 @@ describe('Typeahead.vue', () => {
 
   it('Should call update-existing-options with a longer query', async () => {
     jest.useFakeTimers();
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
         debounceDelay: 300,
@@ -38,7 +38,7 @@ describe('Typeahead.vue', () => {
   });
 
   it('Should call update:value with a non-empty tag', () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -52,7 +52,7 @@ describe('Typeahead.vue', () => {
   });
 
   it('shows the selected value while the menu is open', async () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -69,7 +69,7 @@ describe('Typeahead.vue', () => {
   });
 
   it('hides previous results when the search is cleared', async () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [{ key: 'division-ab', value: 'División a/b' }],
         activationThreshold: 2,
@@ -87,7 +87,7 @@ describe('Typeahead.vue', () => {
   });
 
   it('Should call update:value with an empty tag', async () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [{ key: 'key', value: 'value' }],
       },
