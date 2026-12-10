@@ -426,6 +426,51 @@ describe('ranking', () => {
       ]);
     });
 
+    it('Should keep users with the same name in separate chart series', () => {
+      const event = (
+        username: string,
+        delta: number,
+        points: number,
+      ): types.ScoreboardEvent => ({
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta,
+        is_invited: true,
+        name: 'Juan Pérez',
+        problem: { alias: 'problem_alias', penalty: 0, points },
+        total: { penalty: 0, points },
+        username,
+      });
+      const startTimestamp = 0;
+      const finishTimestamp = 60 * 60 * 1000;
+      const { series } = onRankingEvents({
+        events: [event('juan1', 10, 100), event('juan2', 20, 50)],
+        currentRanking: { juan1: 0, juan2: 1 },
+        startTimestamp,
+        finishTimestamp,
+      });
+      expect(series).toEqual([
+        expect.objectContaining({
+          name: 'Juan Pérez',
+          rank: 0,
+          data: [
+            [startTimestamp, 0],
+            [10 * 60 * 1000, 100],
+            [finishTimestamp, 100],
+          ],
+        }),
+        expect.objectContaining({
+          name: 'Juan Pérez',
+          rank: 1,
+          data: [
+            [startTimestamp, 0],
+            [20 * 60 * 1000, 50],
+            [finishTimestamp, 50],
+          ],
+        }),
+      ]);
+    });
+
     it('Should get ranking chart options object', () => {
       const startTimestamp = Date.now() - 10000;
       const finishTimestamp = Date.now() + 10000;
