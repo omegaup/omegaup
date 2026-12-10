@@ -3,7 +3,8 @@ ALTER TABLE `Groups_Identities`
   MODIFY COLUMN `identity_id` int NOT NULL COMMENT 'Id de la identidad miembro del grupo',
   MODIFY COLUMN `share_user_information` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta de la identidad miembro sobre si está de acuerdo en divulgar su información.',
   MODIFY COLUMN `accept_teacher` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta de la identidad miembro sobre si acepta al organizador como su maestro.',
-  MODIFY COLUMN `is_invited` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si la identidad ingresó al grupo por invitación o mediante registro abierto';
+  MODIFY COLUMN `is_invited` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si la identidad ingresó al grupo por invitación o mediante registro abierto',
+  ALGORITHM=INSTANT;
 
 CREATE TABLE `Identities_Origins` (
   `identity_id` int NOT NULL COMMENT 'Id de la identidad cuyo origen se registra',
