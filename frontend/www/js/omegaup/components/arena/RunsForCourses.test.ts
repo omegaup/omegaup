@@ -646,16 +646,19 @@ describe('RunsForCourses.vue', () => {
   });
 
   it('Should configure actions dropdown to avoid clipping inside table-responsive', () => {
-    const wrapper = shallowMount(arena_RunsForCourses, {
-      propsData: {
-        contestAlias: 'admin',
-        problemAlias: 'alias',
-        runs: [runs[0]],
-        showDetails: true,
-        showDisqualify: true,
-        showRejudge: true,
+    const wrapper = shallowMount(
+      arena_RunsForCourses as ComponentOptions<Vue>,
+      {
+        propsData: {
+          contestAlias: 'admin',
+          problemAlias: 'alias',
+          runs: [runs[0]],
+          showDetails: true,
+          showDisqualify: true,
+          showRejudge: true,
+        },
       },
-    });
+    );
 
     const toggleButton = wrapper.find('[data-runs-actions-button]');
     expect(toggleButton.attributes('data-boundary')).toBe('window');

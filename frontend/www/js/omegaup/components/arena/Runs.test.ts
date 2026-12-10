@@ -500,7 +500,7 @@ describe('Runs.vue', () => {
   });
 
   it('Should configure actions dropdown to avoid clipping inside table-responsive', () => {
-    const wrapper = shallowMount(arena_Runs, {
+    const wrapper = shallowMount(arena_Runs as ComponentOptions<Vue>, {
       propsData: {
         contestAlias: 'admin',
         problemAlias: 'alias',
