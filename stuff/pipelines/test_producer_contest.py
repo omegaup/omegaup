@@ -7,7 +7,7 @@ import dataclasses
 import os
 import sys
 
-from typing import Dict, List, Optional
+from typing import Optional
 import pytest
 import pika
 import pytest_mock
@@ -144,12 +144,6 @@ def test_contest_producer(mocker: pytest_mock.MockerFixture,
                                          callback=callback)
 
         if callback.message is not None:
-            ranking: List[Dict[str, str]] = []
-            for ranking_data in callback.message.ranking:
-                ranking.append(ranking_data)
-
-            callback.message.ranking = ranking
-
             result = callback.message
             assert expected['certificate_cutoff'] == result.certificate_cutoff
             assert expected['alias'] == result.alias

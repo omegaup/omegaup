@@ -6,7 +6,7 @@ import dataclasses
 import json
 import logging
 
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 import mysql.connector
 import mysql.connector.cursor
 from mysql.connector import errors
