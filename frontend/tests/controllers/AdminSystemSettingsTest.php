@@ -7,7 +7,8 @@ class AdminSystemSettingsTest extends \OmegaUp\Test\ControllerTestCase {
     public function setUp(): void {
         parent::setUp();
         \OmegaUp\DAO\SystemSettings::invalidateCache(
-            'ephemeral_grader_enabled'
+            'ephemeral_grader_enabled',
+            'certificate_signer_history'
         );
     }
 
@@ -27,6 +28,20 @@ class AdminSystemSettingsTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
+    public function testGetSystemSettingsRejectsSupportTeamMembers() {
+        [
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createSupportUser();
+        $login = \OmegaUp\Test\ControllerTestCase::login($identity);
+
+        $this->expectException(
+            \OmegaUp\Exceptions\ForbiddenAccessException::class
+        );
+        \OmegaUp\Controllers\Admin::apiGetSystemSettings(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+    }
+
     public function testGetSystemSettingsReturnsDefault() {
         [
             'identity' => $identity,
@@ -39,6 +54,10 @@ class AdminSystemSettingsTest extends \OmegaUp\Test\ControllerTestCase {
 
         $this->assertSame('ok', $response['status']);
         $this->assertTrue($response['settings']['ephemeralGraderEnabled']);
+        $this->assertSame(
+            [],
+            $response['settings']['certificateSignerHistory']
+        );
     }
 
     public function testUpdateSystemSettingsRequiresAdmin() {
@@ -93,5 +112,55 @@ class AdminSystemSettingsTest extends \OmegaUp\Test\ControllerTestCase {
             'auth_token' => $login->auth_token,
         ]));
         $this->assertSame('ok', $response['status']);
+    }
+
+    public function testGetSystemSettingsReturnsSignerHistory() {
+        \OmegaUp\DAO\SystemSettings::setStringSetting(
+            'certificate_signer_history',
+            json_encode([
+                'version' => 1,
+                'entries' => [[
+                    'effectiveFrom' => 100,
+                    'name' => 'Example Signer',
+                    'recordedAt' => 200,
+                    'recordedBy' => 300,
+                ]],
+            ])
+        );
+        [
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createAdminUser();
+        $login = \OmegaUp\Test\ControllerTestCase::login($identity);
+
+        $response = \OmegaUp\Controllers\Admin::apiGetSystemSettings(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+
+        $this->assertSame([[
+            'effectiveFrom' => 100,
+            'name' => 'Example Signer',
+            'recordedAt' => 200,
+            'recordedBy' => 300,
+        ]], $response['settings']['certificateSignerHistory']);
+    }
+
+    public function testGetSystemSettingsIgnoresInvalidSignerHistory() {
+        \OmegaUp\DAO\SystemSettings::setStringSetting(
+            'certificate_signer_history',
+            '{"version":1,"entries":[{"name":"Missing timestamps"}]}'
+        );
+        [
+            'identity' => $identity,
+        ] = \OmegaUp\Test\Factories\User::createAdminUser();
+        $login = \OmegaUp\Test\ControllerTestCase::login($identity);
+
+        $response = \OmegaUp\Controllers\Admin::apiGetSystemSettings(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+        ]));
+
+        $this->assertSame(
+            [],
+            $response['settings']['certificateSignerHistory']
+        );
     }
 }

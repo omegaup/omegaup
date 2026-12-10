@@ -440,9 +440,9 @@ Gets the current system settings. Only available to system admins.
 
 ### Returns
 
-| Name       | Type                                   |
-| ---------- | -------------------------------------- |
-| `settings` | `{ ephemeralGraderEnabled: boolean; }` |
+| Name       | Type                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `settings` | `{ certificateSignerHistory: types.CertificateSignerHistoryEntry[]; ephemeralGraderEnabled: boolean; }` |
 
 ## `/api/admin/platformReportStats/`
 
