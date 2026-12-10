@@ -435,3 +435,92 @@ def test_missing_username_raises_unrecoverable(
             body=_valid_body(),
         )
     assert _marked_status(dbconn) == ('fatal_error', 1)
+
+
+def test_identity_without_user_gets_certificate_but_no_notification(
+        mocker: pytest_mock.MockerFixture
+) -> None:
+    '''An identity without a user does not make the whole contest fail.'''
+    mocker.patch(
+        'database.contest.get_users_ids',
+        return_value=[None, 7],
+    )
+    mocker.patch(
+        'database.contest.get_contest_title',
+        return_value='Contest',
+    )
+    dbconn = mocker.MagicMock()
+    cur = dbconn.cursor.return_value.__enter__.return_value
+    callback = contest_callback.ContestsCallback(dbconn=dbconn)
+    callback(
+        channel=None,  # type: ignore
+        _method=None,
+        _properties=None,
+        body=json.dumps({
+            'certificate_cutoff': 3,
+            'alias': 'x',
+            'scoreboard_url': 'abc',
+            'contest_id': 1,
+            'ranking': [
+                {'username': 'group:unlinked', 'place': '1'},
+                {'username': 'user_1', 'place': '2'},
+            ],
+        }).encode('utf-8'),
+    )
+
+    certificates_call, notifications_call = cur.executemany.call_args_list
+    certificates = certificates_call.args[1]
+    assert [cert[4] for cert in certificates] == ['group:unlinked', 'user_1']
+    notifications = notifications_call.args[1]
+    assert [user_id for user_id, _ in notifications] == [7]
+    assert json.loads(notifications[0][1])['body']['url'] == (
+        '/certificates/mine/#' + certificates[1][2])
+    status_update = cur.execute.call_args_list[-1]
+    assert "`certificates_status` = 'generated'" in status_update.args[0]
+    assert status_update.args[1] == (1,)
+
+
+def test_regenerated_codes_keep_notifications_in_sync(
+        mocker: pytest_mock.MockerFixture
+) -> None:
+    '''After a code collision, each notification links its new certificate.'''
+    mocker.patch(
+        'database.contest.get_users_ids',
+        return_value=[None, 7],
+    )
+    mocker.patch(
+        'database.contest.get_contest_title',
+        return_value='Contest',
+    )
+    dbconn = mocker.MagicMock()
+    cur = dbconn.cursor.return_value.__enter__.return_value
+    cur.executemany.side_effect = [
+        errors.IntegrityError(  # type: ignore[attr-defined]
+            msg="Duplicate entry for key 'Certificates.verification_code'",
+            errno=1062),
+        None,
+        None,
+    ]
+    callback = contest_callback.ContestsCallback(dbconn=dbconn)
+    callback(
+        channel=None,  # type: ignore
+        _method=None,
+        _properties=None,
+        body=json.dumps({
+            'certificate_cutoff': 3,
+            'alias': 'x',
+            'scoreboard_url': 'abc',
+            'contest_id': 1,
+            'ranking': [
+                {'username': 'group:unlinked', 'place': '1'},
+                {'username': 'user_1', 'place': '2'},
+            ],
+        }).encode('utf-8'),
+    )
+
+    _, certificates_call, notifications_call = cur.executemany.call_args_list
+    certificates = certificates_call.args[1]
+    notifications = notifications_call.args[1]
+    assert [user_id for user_id, _ in notifications] == [7]
+    assert json.loads(notifications[0][1])['body']['url'] == (
+        '/certificates/mine/#' + certificates[1][2])
