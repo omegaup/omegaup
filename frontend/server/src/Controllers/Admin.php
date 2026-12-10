@@ -396,10 +396,10 @@ class Admin extends \OmegaUp\Controllers\Controller {
                 return [];
             }
             $entries[] = [
-                'effectiveFrom' => $entry['effectiveFrom'],
-                'name' => $entry['name'],
-                'recordedAt' => $entry['recordedAt'],
-                'recordedBy' => $entry['recordedBy'],
+                'effectiveFrom' => intval($entry['effectiveFrom']),
+                'name' => strval($entry['name']),
+                'recordedAt' => intval($entry['recordedAt']),
+                'recordedBy' => intval($entry['recordedBy']),
             ];
         }
         return $entries;
