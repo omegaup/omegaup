@@ -202,10 +202,24 @@ def get_school_of_the_month_candidates(
                 ON u.user_id = i.user_id
                 AND u.main_email_id IS NOT NULL
             LEFT JOIN (
-                SELECT DISTINCT school_id
-                FROM School_Of_The_Month
-                WHERE (selected_by IS NOT NULL OR ranking = 1)
-                    AND time >= DATE_SUB(%s, INTERVAL 1 YEAR)
+                -- A month's winner is the school the mentor selected, or the
+                -- ranking-1 school only when nobody was selected that month,
+                -- as in get_last_12_schools_of_the_month.
+                SELECT DISTINCT sotm.school_id
+                FROM School_Of_The_Month AS sotm
+                WHERE (
+                        sotm.selected_by IS NOT NULL
+                        OR (
+                            sotm.ranking = 1
+                            AND NOT EXISTS (
+                                SELECT 1
+                                FROM School_Of_The_Month AS selected
+                                WHERE selected.time = sotm.time
+                                    AND selected.selected_by IS NOT NULL
+                            )
+                        )
+                    )
+                    AND sotm.time >= DATE_SUB(%s, INTERVAL 1 YEAR)
             ) AS recent_winners
                 ON recent_winners.school_id = su.school_id
             LEFT JOIN Problems_Forfeited AS pf

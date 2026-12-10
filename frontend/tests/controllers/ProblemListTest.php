@@ -2024,6 +2024,77 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame(1, $apiListResponse['total']);
     }
 
+    public function testProblemListForUnder13User() {
+        // Create three problems, but just the first two will have a quality seal
+        $n = 3;
+        $expectedProblemAliases = [];
+        $tags = [
+            ['problemTagBitManipulation', 'problemTagRecursion'],
+            ['problemTagMatrices', 'problemTagNumberTheory'],
+        ];
+
+        $reviewerLogin = self::login(
+            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
+        );
+
+        foreach (range(0, $n - 1) as $i) {
+            $problemNumber = $n - $i;
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'alias' => "testproblem{$problemNumber}",
+                    'title' => "Test problem {$problemNumber}",
+                ])
+            );
+
+            if ($i < count($tags)) {
+                $problemAlias = $problemData['request']['problem_alias'];
+
+                \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+                    'auth_token' => $reviewerLogin->auth_token,
+                    'problem_alias' => $problemAlias,
+                    'nomination' => 'quality_tag',
+                    'contents' => json_encode([
+                        'quality_seal' => true,
+                        'tag' => 'problemLevelBasicIntroductionToProgramming',
+                        'tags' => $tags[$i],
+                    ]),
+                ]));
+
+                $expectedProblemAliases[] = $problemAlias;
+            }
+        }
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser(
+            new \OmegaUp\Test\Factories\UserParams([
+                'birthDate' => strtotime('-10 year', \OmegaUp\Time::get()),
+            ])
+        );
+        $login = self::login($identity);
+
+        $response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'only_quality_seal' => false, // Should be ignored for U13 users
+            ])
+        )['templateProperties']['payload'];
+
+        $this->assertCount(
+            count(
+                $expectedProblemAliases
+            ),
+            $response['problems']
+        );
+
+        foreach ($expectedProblemAliases as $problemAlias) {
+            $this->assertArrayContainsWithPredicate(
+                $response['problems'],
+                fn ($problem) => $problem['alias'] === $problemAlias
+            );
+        }
+    }
+
     /**
      * A PHPUnit data provider for the test with search type values.
      *

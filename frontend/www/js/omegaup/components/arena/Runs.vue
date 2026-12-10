@@ -353,12 +353,15 @@
                     class="btn btn-secondary dropdown-toggle"
                     type="button"
                     data-toggle="dropdown"
+                    data-boundary="window"
                     aria-haspopup="true"
                     aria-expanded="false"
                   >
                     {{ T.arenaRunsActions }}
                   </button>
-                  <div class="dropdown-menu">
+                  <div
+                    class="dropdown-menu dropdown-menu-right runs-actions-menu"
+                  >
                     <button
                       v-if="showDetails"
                       data-runs-show-details-button
@@ -1144,5 +1147,17 @@ tr.run-loading td {
       --arena-submissions-list-skeletonloader-initial-background-color
     );
   }
+}
+
+.dropdown-menu.dropdown-menu-right.runs-actions-menu {
+  top: 0;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.runs-actions-menu .dropdown-item {
+  white-space: normal;
 }
 </style>

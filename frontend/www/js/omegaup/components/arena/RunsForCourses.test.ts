@@ -644,4 +644,23 @@ describe('RunsForCourses.vue', () => {
       NumericOutputStatus.Interrupted,
     );
   });
+
+  it('Should configure actions dropdown to avoid clipping inside table-responsive', () => {
+    const wrapper = shallowMount(arena_RunsForCourses, {
+      propsData: {
+        contestAlias: 'admin',
+        problemAlias: 'alias',
+        runs: [runs[0]],
+        showDetails: true,
+        showDisqualify: true,
+        showRejudge: true,
+      },
+    });
+
+    const toggleButton = wrapper.find('[data-runs-actions-button]');
+    expect(toggleButton.attributes('data-boundary')).toBe('window');
+    const dropdownMenu = wrapper.find('.dropdown-menu');
+    expect(dropdownMenu.classes()).toContain('dropdown-menu-right');
+    expect(dropdownMenu.classes()).toContain('runs-actions-menu');
+  });
 });

@@ -49,6 +49,7 @@ GET_ALL_SCORES_AND_SUGGESTIONS = """SELECT qn.`contents`, ur.`score`
                                           SELECT MAX(qualitynomination_id)
                                           FROM `QualityNominations`
                                           WHERE
+                                            `nomination` = 'suggestion' AND
                                             `user_id` = qn.`user_id` AND
                                             `problem_id` = qn.`problem_id`
                                       );"""
@@ -64,6 +65,7 @@ GET_PROBLEM_SCORES_AND_SUGGESTIONS = """SELECT qn.`contents`, ur.`score`
                                           SELECT MAX(qualitynomination_id)
                                           FROM `QualityNominations`
                                           WHERE
+                                            `nomination` = 'suggestion' AND
                                             `user_id` = qn.`user_id` AND
                                             `problem_id` = qn.`problem_id`
                                         );"""
@@ -593,7 +595,7 @@ def update_problem_of_the_week(dbconn: lib.db.Connection,
     # in the DB.
     friday_before_last = last_friday - datetime.timedelta(weeks=1)
     with dbconn.cursor() as cur:
-        cur.execute("""SELECT qn.`problem_id`, qn.`contents`
+        cur.execute("""SELECT qn.`problem_id`, qn.`user_id`, qn.`contents`
                        FROM `QualityNominations` AS qn
                        INNER JOIN `Problems`
                          AS p ON p.`problem_id` = qn.`problem_id`
@@ -604,24 +606,36 @@ def update_problem_of_the_week(dbconn: lib.db.Connection,
                          AND qn.`time` < %s
                          AND pw.`problem_of_the_week_id` IS NULL
                          AND p.`difficulty` >= %s
-                         AND p.`difficulty` < %s;""",
+                         AND p.`difficulty` < %s
+                       ORDER BY qn.`qualitynomination_id`;""",
                     (friday_before_last.strftime("%Y-%m-%d %H:%M:%S"),
                      last_friday.strftime("%Y-%m-%d %H:%M:%S"),
                      0.0 if difficulty == 'easy' else 2.0,
                      2.0 if difficulty == 'easy' else 4.0))
 
-        quality_map: Dict[int, int] = collections.defaultdict(int)
-        for (problem_id, contents_str) in cur.fetchall():
+        # A user can send more than one suggestion for the same problem (for
+        # example one before solving it and one after), so only their latest
+        # suggestion in the week counts. Rows come ordered by id, so a later
+        # row replaces an earlier one.
+        latest_quality: Dict[Tuple[int, int], Optional[int]] = {}
+        for (problem_id, user_id, contents_str) in cur.fetchall():
             try:
                 contents = json.loads(contents_str)
             except json.JSONDecodeError:  # pylint: disable=no-member
                 logging.exception('Failed to parse contents')
                 continue
 
-            if 'quality' not in contents or contents['quality'] is None:
-                continue
+            quality = contents.get('quality')
+            # Suggestions sent before solving the problem carry no weight,
+            # as in aggregate_feedback() (BEFORE_AC_WEIGHTING_FACTORS).
+            if contents.get('before_ac', False):
+                quality = None
+            latest_quality[(problem_id, user_id)] = quality
 
-            quality_map[problem_id] += contents['quality']
+        quality_map: Dict[int, int] = collections.defaultdict(int)
+        for (problem_id, _), quality in latest_quality.items():
+            if quality is not None:
+                quality_map[problem_id] += quality
 
         if not quality_map:
             logging.warning('No problem of the week found')

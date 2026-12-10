@@ -498,4 +498,23 @@ describe('Runs.vue', () => {
     expect(statusCell.find('span').text()).toBe('new');
     expect(statusCell.find('svg.fa-spinner').exists()).toBe(true);
   });
+
+  it('Should configure actions dropdown to avoid clipping inside table-responsive', () => {
+    const wrapper = shallowMount(arena_Runs, {
+      propsData: {
+        contestAlias: 'admin',
+        problemAlias: 'alias',
+        runs: [runs[0]],
+        showDetails: true,
+        showDisqualify: true,
+        showRejudge: true,
+      },
+    });
+
+    const toggleButton = wrapper.find('[data-runs-actions-button]');
+    expect(toggleButton.attributes('data-boundary')).toBe('window');
+    const dropdownMenu = wrapper.find('.dropdown-menu');
+    expect(dropdownMenu.classes()).toContain('dropdown-menu-right');
+    expect(dropdownMenu.classes()).toContain('runs-actions-menu');
+  });
 });
