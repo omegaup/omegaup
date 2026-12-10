@@ -83,12 +83,16 @@ def normalize_query(query: str) -> str:
 
     Replaces:
     - numbers with '?'
-    - single-quoted and double-quoted strings with '?'
+    - single-quoted and double-quoted strings, including escapes, with '?'
     - consecutive whitespace with a single space
     '''
+    query = re.sub(
+        r"'(?:[^'\\]|''|\\.)*'|" r'"(?:[^"\\]|""|\\.)*"',
+        '?',
+        query,
+        flags=re.DOTALL,
+    )
     query = re.sub(r'\b\d+\b', '?', query)
-    query = re.sub(r"'[^']*'", '?', query)
-    query = re.sub(r'"[^"]*"', '?', query)
     query = re.sub(r'\s+', ' ', query)
     return query.strip()
 
