@@ -209,9 +209,41 @@ export const MarkAllAsReadInteraction: Story = {
     data() {
       return {
         notifications: [...sampleNotifications],
+        isOpen: false,
       };
     },
     methods: {
+      syncDropdownDomState(): void {
+        const root = this.$el as HTMLElement | undefined;
+        if (!root) return;
+        const dropdown = root.querySelector('.nav-item.dropdown');
+        const toggle = root.querySelector('a.notification-toggle');
+        const menu = root.querySelector('.dropdown-menu');
+        if (dropdown) {
+          dropdown.classList.toggle('show', this.isOpen);
+        }
+        if (menu) {
+          menu.classList.toggle('show', this.isOpen);
+        }
+        if (toggle) {
+          toggle.setAttribute('aria-expanded', String(this.isOpen));
+        }
+      },
+      handleDomClick(event: MouseEvent): void {
+        const target = event.target as HTMLElement | null;
+        const toggle = target?.closest('a[data-toggle="dropdown"]');
+        if (toggle) {
+          event.preventDefault();
+          this.isOpen = !this.isOpen;
+          this.syncDropdownDomState();
+          return;
+        }
+        const anchor = target?.closest('a');
+        if (anchor) {
+          // Prevent Storybook from navigating away when clicking '#' or notification links.
+          event.preventDefault();
+        }
+      },
       handleRead(
         notificationsToRead: types.Notification[],
         url: string | null,
@@ -229,24 +261,35 @@ export const MarkAllAsReadInteraction: Story = {
       },
       reset(): void {
         this.notifications = [...sampleNotifications];
+        this.isOpen = true;
+        this.$nextTick(() => {
+          this.syncDropdownDomState();
+        });
       },
     },
     template: `
-      <div class="p-3">
-        <ul class="navbar-nav d-inline-block">
-          <notification-list
-            :notifications="notifications"
-            @read="handleRead"
-          />
-        </ul>
-        <button
-          v-if="notifications.length === 0"
-          type="button"
-          class="btn btn-sm btn-outline-primary ml-3"
-          @click="reset"
-        >
-          Reset Notifications
-        </button>
+      <div class="p-3" @click="handleDomClick">
+        <nav class="navbar navbar-expand navbar-light bg-light rounded justify-content-between">
+          <span class="navbar-text text-muted small">
+            Click the bell icon to open notifications
+          </span>
+          <ul class="navbar-nav">
+            <notification-list
+              :notifications="notifications"
+              @read="handleRead"
+            />
+          </ul>
+        </nav>
+        <div class="mt-3">
+          <button
+            v-if="notifications.length === 0"
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            @click="reset"
+          >
+            Reset Notifications
+          </button>
+        </div>
       </div>
     `,
   }),
