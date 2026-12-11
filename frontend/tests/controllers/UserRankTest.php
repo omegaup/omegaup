@@ -952,4 +952,57 @@ class UserRankTest extends \OmegaUp\Test\ControllerTestCase {
             'Site-admin should not appear in author ranking'
         );
     }
+
+    public function testUserRankKeysetCursorMatchesOffsetPage() {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        foreach (range(0, 4) as $i) {
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser(
+                new \OmegaUp\Test\Factories\UserParams(
+                    ['username' => "keyset_rank_user_{$i}"]
+                )
+            );
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+        }
+        \OmegaUp\Test\Utils::runUpdateRanks();
+
+        $pageSize = 2;
+        $firstPage = \OmegaUp\DAO\UserRank::getFilteredRank(
+            page: 1,
+            colsPerPage: $pageSize,
+            order: 'ranking',
+            orderType: 'ASC'
+        );
+        $this->assertCount($pageSize, $firstPage['rank']);
+        $last = $firstPage['rank'][$pageSize - 1];
+        $rankingCursor = intval($last['ranking']);
+        $rankingUserIdCursor = intval($last['user_id']);
+
+        $offsetSecondPage = \OmegaUp\DAO\UserRank::getFilteredRank(
+            page: 2,
+            colsPerPage: $pageSize,
+            order: 'ranking',
+            orderType: 'ASC'
+        );
+        $keysetSecondPage = \OmegaUp\DAO\UserRank::getFilteredRank(
+            page: 1,
+            colsPerPage: $pageSize,
+            order: 'ranking',
+            orderType: 'ASC',
+            rankingCursor: $rankingCursor,
+            rankingUserIdCursor: $rankingUserIdCursor
+        );
+
+        $this->assertSame(
+            array_column($offsetSecondPage['rank'], 'user_id'),
+            array_column($keysetSecondPage['rank'], 'user_id')
+        );
+        $this->assertSame(
+            $offsetSecondPage['total'],
+            $keysetSecondPage['total']
+        );
+    }
 }

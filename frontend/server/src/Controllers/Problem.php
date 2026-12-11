@@ -4104,7 +4104,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
     /**
      * List of public and user's private problems
      *
-     * @return array{results: list<ProblemListItem>, total: int}
+     * @return array{results: list<ProblemListItem>, total: int, hasMore: bool}
      *
      * @omegaup-request-param null|string $difficulty
      * @omegaup-request-param null|string $difficulty_range
@@ -4125,6 +4125,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
      * @omegaup-request-param bool|null $some_tags
      * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
+     * @omegaup-request-param int|null $problem_id_cursor
      */
     public static function apiList(\OmegaUp\Request $r) {
         // Authenticate request
@@ -4143,6 +4144,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         $rowcount = $r->ensureOptionalInt(
             'rowcount'
         ) ?? \OmegaUp\Controllers\Problem::PAGE_SIZE;
+        $problemIdCursor = $r->ensureOptionalInt('problem_id_cursor');
 
         $keyword = substr($r->ensureOptionalString('query') ?? '', 0, 256);
 
@@ -4188,7 +4190,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $difficulty,
             $authors,
             $solvedStatus,
-            $excludedTags
+            $excludedTags,
+            $problemIdCursor
         );
     }
 
@@ -4198,7 +4201,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param array{0: int, 1: int}|null $difficultyRange
      * @param list<string> $programmingLanguages
      * @param list<string> $excludedTags
-     * @return array{results: list<ProblemListItem>, total: int}
+     * @return array{results: list<ProblemListItem>, total: int, hasMore: bool}
      */
     private static function getListImpl(
         int $page,
@@ -4221,7 +4224,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $difficulty,
         array $authors,
         string $solvedStatus,
-        array $excludedTags = []
+        array $excludedTags = [],
+        ?int $problemIdCursor = null
     ) {
         $authorIdentityId = null;
         $authorUserId = null;
@@ -4254,10 +4258,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $offset = ($page - 1) * $rowcount;
         }
 
-        [
-            'problems' => $problems,
-            'count' => $count,
-        ] = \OmegaUp\DAO\Problems::byIdentityType(
+        $fetchList = function () use (
             $identityType,
             $language,
             $orderBy,
@@ -4278,12 +4279,83 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $authors,
             $matchAnyLanguage,
             $solvedStatus,
-            $excludedTags
+            $excludedTags,
+            $problemIdCursor
+        ): array {
+            [
+                'problems' => $problems,
+                'count' => $count,
+                'hasMore' => $hasMore,
+            ] = \OmegaUp\DAO\Problems::byIdentityType(
+                $identityType,
+                $language,
+                $orderBy,
+                $sortOrder,
+                $offset,
+                $rowcount,
+                $keyword,
+                $authorIdentityId,
+                $authorUserId,
+                $tags,
+                $minVisibility,
+                $requireAllTags,
+                $programmingLanguages,
+                $difficultyRange,
+                $onlyQualitySeal,
+                $level,
+                $difficulty,
+                $authors,
+                $matchAnyLanguage,
+                $solvedStatus,
+                $excludedTags,
+                $problemIdCursor
+            );
+            return [
+                'total' => $count,
+                'results' => $problems,
+                'hasMore' => $hasMore,
+            ];
+        };
+
+        // Cache anonymous / public collection listings. Skip when the result
+        // depends on per-user solved status or private ACLs.
+        $canCache = (
+            $identityType === IDENTITY_ANONYMOUS &&
+            ($solvedStatus === 'all' || $solvedStatus === '') &&
+            empty($authors)
         );
-        return [
-            'total' => $count,
-            'results' => $problems,
-        ];
+        if ($canCache) {
+            $difficultyKey = is_null($difficultyRange)
+                ? 'none'
+                : implode('-', $difficultyRange);
+            $cacheKey = implode(':', [
+                $language,
+                $orderBy,
+                $sortOrder,
+                strval($offset),
+                strval($rowcount),
+                $keyword,
+                implode(',', $tags),
+                implode(',', $excludedTags),
+                strval($minVisibility),
+                $requireAllTags ? '1' : '0',
+                implode(',', $programmingLanguages),
+                $matchAnyLanguage ? '1' : '0',
+                $difficultyKey,
+                $onlyQualitySeal ? '1' : '0',
+                $level ?? '',
+                $difficulty,
+                strval($problemIdCursor),
+            ]);
+            return \OmegaUp\Cache::getFromCacheOrSet(
+                \OmegaUp\Cache::PROBLEMS_LIST,
+                "collection-{$cacheKey}",
+                $fetchList,
+                APC_USER_CACHE_PROBLEM_LIST_TIMEOUT
+            );
+        }
+
+        return $fetchList();
     }
 
     /**
@@ -6618,6 +6690,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param bool|null $some_tags
      * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
      * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
+     * @omegaup-request-param int|null $problem_id_cursor
      */
     public static function getCollectionsDetailsByLevelForTypeScript(\OmegaUp\Request $r): array {
         // Authenticate request
@@ -6636,6 +6709,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         $pageSize = $r->ensureOptionalInt(
             'rowcount'
         ) ?? \OmegaUp\Controllers\Problem::PAGE_SIZE;
+        $problemIdCursor = $r->ensureOptionalInt('problem_id_cursor');
         $difficulty = $r->ensureOptionalString('difficulty') ?? 'all';
         $quality = $r->ensureOptionalEnum(
             'quality',
@@ -6683,7 +6757,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             difficulty: $difficulty,
             authors: $authors,
             solvedStatus: 'all',
-            excludedTags: $excludedTags
+            excludedTags: $excludedTags,
+            problemIdCursor: $problemIdCursor
         );
 
         $frequentTags = \OmegaUp\Controllers\Tag::getFrequentQualityTagsByLevel(
@@ -6775,7 +6850,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $difficulty,
         array $authors,
         string $solvedStatus,
-        array $excludedTags = []
+        array $excludedTags = [],
+        ?int $problemIdCursor = null
     ) {
         $response = self::getListImpl(
             $page ?: 1,
@@ -6798,7 +6874,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $difficulty,
             $authors,
             $solvedStatus,
-            $excludedTags
+            $excludedTags,
+            $problemIdCursor
         );
 
         $params = [
@@ -6877,6 +6954,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param 'all'|'attempted'|'solved'|'unsolved'|null $solved_status
      * @omegaup-request-param bool|null $some_tags
      * @omegaup-request-param ''|'asc'|'desc'|null $sort_order
+     * @omegaup-request-param int|null $problem_id_cursor
      */
     public static function getCollectionsDetailsByAuthorForTypeScript(\OmegaUp\Request $r): array {
         // Authenticate request
@@ -6893,6 +6971,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         $pageSize = $r->ensureOptionalInt(
             'rowcount'
         ) ?? \OmegaUp\Controllers\Problem::PAGE_SIZE;
+        $problemIdCursor = $r->ensureOptionalInt('problem_id_cursor');
         $difficulty = $r->ensureOptionalString('difficulty') ?? 'all';
         $quality = $r->ensureOptionalEnum(
             'quality',
@@ -6938,7 +7017,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             level: null,
             difficulty: $difficulty,
             authors: $authors,
-            solvedStatus: 'all'
+            solvedStatus: 'all',
+            problemIdCursor: $problemIdCursor
         );
 
         $authorsRanking = \OmegaUp\Controllers\User::getAuthorsRankWithQualityProblems(

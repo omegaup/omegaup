@@ -6182,6 +6182,7 @@ export namespace messages {
   export type ProblemDetailsResponse = types.ProblemDetails;
   export type ProblemListRequest = { [key: string]: any };
   export type ProblemListResponse = {
+    hasMore: boolean;
     results: types.ProblemListItem[];
     total: number;
   };

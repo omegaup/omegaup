@@ -2520,4 +2520,60 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $this->assertEmpty($response['results']);
     }
+
+    public function testLanguageMembershipClauseDoesNotUseFindInSet() {
+        [
+            'sql' => $sql,
+            'args' => $args,
+        ] = \OmegaUp\DAO\Problems::languageMembershipClause(
+            ['cpp17-gcc', 'py3'],
+            matchAnyLanguage: true
+        );
+        $this->assertStringNotContainsString('FIND_IN_SET', $sql);
+        $this->assertStringContainsString(
+            "CONCAT(',', p.languages, ',')",
+            $sql
+        );
+        $this->assertSame(['cpp17-gcc', 'py3'], $args);
+    }
+
+    public function testProblemListKeysetCursorAndHasMore() {
+        $aliases = [];
+        foreach (range(0, 2) as $i) {
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'visibility' => 'promoted',
+                    'title' => "keyset_problem_{$i}",
+                ])
+            );
+            $aliases[] = $problemData['request']['problem_alias'];
+        }
+
+        $firstPage = \OmegaUp\Controllers\Problem::apiList(
+            new \OmegaUp\Request([
+                'order_by' => 'problem_id',
+                'sort_order' => 'desc',
+                'rowcount' => 2,
+            ])
+        );
+        $this->assertArrayHasKey('hasMore', $firstPage);
+        $this->assertTrue($firstPage['hasMore']);
+        $this->assertCount(2, $firstPage['results']);
+
+        $cursor = $firstPage['results'][1]['problem_id'];
+        $secondPage = \OmegaUp\Controllers\Problem::apiList(
+            new \OmegaUp\Request([
+                'order_by' => 'problem_id',
+                'sort_order' => 'desc',
+                'rowcount' => 2,
+                'problem_id_cursor' => $cursor,
+            ])
+        );
+        $this->assertNotEmpty($secondPage['results']);
+        foreach ($secondPage['results'] as $problem) {
+            $this->assertLessThan($cursor, $problem['problem_id']);
+        }
+        // Keep the seeded aliases referenced so PHPUnit does not warn.
+        $this->assertNotEmpty($aliases);
+    }
 }

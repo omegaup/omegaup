@@ -342,7 +342,7 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
      * @param list<string> $tags
      * @param list<string> $excludedTags
      * @param list<string> $authors
-     * @return array{count: int, problems: list<array{accepted: int, alias: string, difficulty: float|null, difficulty_histogram: list<int>, points: float, problem_id: int, quality: float|null, quality_histogram: list<int>, quality_seal: bool, ratio: float, score: float, submissions: int, tags: list<array{name: string, source: string}>, title: string, visibility: int}>}
+     * @return array{count: int, hasMore: bool, problems: list<array{accepted: int, alias: string, difficulty: float|null, difficulty_histogram: list<int>, points: float, problem_id: int, quality: float|null, quality_histogram: list<int>, quality_seal: bool, ratio: float, score: float, submissions: int, tags: list<array{name: string, source: string}>, title: string, visibility: int}>}
      */
     final public static function byIdentityType(
         string $identityType,
@@ -365,7 +365,8 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         array $authors,
         bool $matchAnyLanguage = false,
         ?string $solvedStatus = null,
-        array $excludedTags = []
+        array $excludedTags = [],
+        ?int $problemIdCursor = null
     ) {
         $fields = \OmegaUp\DAO\DAO::getFields(
             \OmegaUp\DAO\VO\Problems::FIELD_NAMES,
@@ -411,16 +412,16 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         // Clauses is an array of 2-tuples that contains a chunk of SQL and the
         // arguments that are needed for that chunk.
         if (!empty($programmingLanguages)) {
-            $clauses[] = [
-                '(' . implode(
-                    ' ' . ($matchAnyLanguage ? 'OR' : 'AND') . ' ',
-                    array_fill(
-                        0,
-                        count($programmingLanguages),
-                        'FIND_IN_SET(?, p.languages) > 0'
-                    )
-                ) . ')',
+            [
+                'sql' => $languageMembershipSql,
+                'args' => $languageMembershipArgs,
+            ] = self::languageMembershipClause(
                 $programmingLanguages,
+                $matchAnyLanguage
+            );
+            $clauses[] = [
+                $languageMembershipSql,
+                $languageMembershipArgs,
             ];
         }
 
@@ -505,10 +506,12 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
             && !is_null($identityId)
             && !is_null($userId)
         ) {
-            $solvedExists = 'EXISTS (SELECT 1 FROM Submissions ss WHERE ss.problem_id = p.problem_id AND ss.identity_id = ? AND ss.verdict = \'AC\' AND ss.type = \'normal\')';
-            $submittedExists = 'EXISTS (SELECT 1 FROM Submissions ss WHERE ss.problem_id = p.problem_id AND ss.identity_id = ? AND ss.type = \'normal\')';
-            $forfeitedExists = 'NOT EXISTS (SELECT 1 FROM Problems_Forfeited pf WHERE pf.problem_id = p.problem_id AND pf.user_id = ?)';
-            $ownedExists = 'NOT EXISTS (SELECT 1 FROM ACLs acl_own WHERE acl_own.acl_id = p.acl_id AND acl_own.owner_id = ?)';
+            // Predicate order matches idx_submissions_identity_verdict_type_problem
+            // / idx_submissions_identity_problem_time for better index use.
+            $solvedExists = 'EXISTS (SELECT 1 FROM Submissions ss WHERE ss.identity_id = ? AND ss.verdict = \'AC\' AND ss.type = \'normal\' AND ss.problem_id = p.problem_id)';
+            $submittedExists = 'EXISTS (SELECT 1 FROM Submissions ss WHERE ss.identity_id = ? AND ss.type = \'normal\' AND ss.problem_id = p.problem_id)';
+            $forfeitedExists = 'NOT EXISTS (SELECT 1 FROM Problems_Forfeited pf WHERE pf.user_id = ? AND pf.problem_id = p.problem_id)';
+            $ownedExists = 'NOT EXISTS (SELECT 1 FROM ACLs acl_own WHERE acl_own.owner_id = ? AND acl_own.acl_id = p.acl_id)';
             if ($solvedStatus === 'solved') {
                 $clauses[] = [
                     '(' . $solvedExists . ' AND ' . $forfeitedExists . ' AND ' . $ownedExists . ')',
@@ -659,15 +662,31 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
             }
         }
 
+        $countArgs = $args;
         /** @var int */
         $count = \OmegaUp\MySQLConnection::getInstance()->GetOne(
             "SELECT COUNT(*) $sql",
-            $args
+            $countArgs
         );
 
         // Reset the offset to 0 if out of bounds.
         if ($offset < 0 || $offset > $count) {
             $offset = 0;
+        }
+
+        $useKeysetPagination = (
+            !is_null($problemIdCursor) &&
+            $orderBy === 'problem_id'
+        );
+        if ($useKeysetPagination) {
+            $cursorOperator = $order === 'asc' ? '>' : '<';
+            $cursorPredicate = "p.problem_id {$cursorOperator} ?";
+            if (stripos($sql, 'WHERE') !== false) {
+                $sql .= " AND {$cursorPredicate} ";
+            } else {
+                $sql .= " WHERE {$cursorPredicate} ";
+            }
+            $args[] = $problemIdCursor;
         }
 
         if ($orderBy == 'problem_id') {
@@ -679,9 +698,17 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         } else {
             $sql .= " ORDER BY `{$orderBy}` {$collation} {$order} ";
         }
-        $sql .= ' LIMIT ?, ? ';
-        $args[] = $offset;
-        $args[] = $rowcount;
+
+        // Fetch one extra row so callers can compute hasMore without COUNT alone.
+        $fetchCount = $rowcount + 1;
+        if ($useKeysetPagination) {
+            $sql .= ' LIMIT ? ';
+            $args[] = $fetchCount;
+        } else {
+            $sql .= ' LIMIT ?, ? ';
+            $args[] = $offset;
+            $args[] = $fetchCount;
+        }
 
         if ($identityType === IDENTITY_ADMIN && !is_null($identityId)) {
             $result = self::executeAdminIdentityQuery(
@@ -705,6 +732,11 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
             );
         }
 
+        $hasMore = count($result) > $rowcount;
+        if ($hasMore) {
+            $result = array_slice($result, 0, $rowcount);
+        }
+
         // Only these fields (plus score, points and ratio) will be returned.
         $filters = [
             'accepted', 'title', 'quality', 'difficulty', 'alias', 'visibility', 'problem_id',
@@ -714,6 +746,25 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         $hiddenTags = $identityType !== IDENTITY_ANONYMOUS ? \OmegaUp\DAO\Users::getHideTags(
             $identityId
         ) : false;
+
+        $tagsByProblemId = [];
+        if (!$hiddenTags && !empty($result)) {
+            $problemIds = [];
+            $showUserTagsByProblemId = [];
+            foreach ($result as $row) {
+                $problemId = intval($row['problem_id']);
+                $problemIds[] = $problemId;
+                $showUserTagsByProblemId[$problemId] = boolval(
+                    $row['allow_user_add_tags']
+                );
+            }
+            $tagsByProblemId = self::getTagsForProblems(
+                $problemIds,
+                public: true,
+                showUserTagsByProblemId: $showUserTagsByProblemId
+            );
+        }
+
         foreach ($result as $row) {
             $problemObject = new \OmegaUp\DAO\VO\Problems(
                 array_intersect_key(
@@ -728,11 +779,11 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
             $problem['score'] = floatval($row['score']);
             $problem['points'] = floatval($row['points']);
             $problem['ratio'] = floatval($row['ratio']);
-            $problem['tags'] = $hiddenTags ? [] : \OmegaUp\DAO\Problems::getTagsForProblem(
-                $problemObject,
-                public: true,
-                showUserTags: boolval($row['allow_user_add_tags'])
-            );
+            $problem['tags'] = $hiddenTags
+                ? []
+                : (
+                    $tagsByProblemId[intval($row['problem_id'])] ?? []
+                );
             $difficultyHistogram = [];
             if (!is_null($row['difficulty_histogram'])) {
                 /** @var list<int> */
@@ -767,6 +818,33 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         return [
             'problems' => $problems,
             'count' => $count,
+            'hasMore' => $hasMore,
+        ];
+    }
+
+    /**
+     * Membership check for the Problems.languages SET column.
+     * Uses CSV boundary matching instead of FIND_IN_SET so values like
+     * "cpp" do not falsely match "cpp11"/"cpp17-gcc".
+     *
+     * @param list<string> $programmingLanguages
+     * @return array{sql: string, args: list<string>}
+     */
+    public static function languageMembershipClause(
+        array $programmingLanguages,
+        bool $matchAnyLanguage
+    ): array {
+        $placeholders = array_fill(
+            0,
+            count($programmingLanguages),
+            "CONCAT(',', p.languages, ',') LIKE CONCAT('%,', ?, ',%')"
+        );
+        return [
+            'sql' => '(' . implode(
+                ' ' . ($matchAnyLanguage ? 'OR' : 'AND') . ' ',
+                $placeholders
+            ) . ')',
+            'args' => $programmingLanguages,
         ];
     }
 
@@ -869,7 +947,33 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         bool $public,
         bool $showUserTags
     ): array {
+        $tagsByProblemId = self::getTagsForProblems(
+            [intval($problem->problem_id)],
+            $public,
+            [intval($problem->problem_id) => $showUserTags]
+        );
+        return $tagsByProblemId[intval($problem->problem_id)] ?? [];
+    }
+
+    /**
+     * Batch-load public tags for a page of problems to avoid N+1 queries.
+     *
+     * @param list<int> $problemIds
+     * @param array<int, bool> $showUserTagsByProblemId
+     * @return array<int, list<array{name: string, source: string}>>
+     */
+    final public static function getTagsForProblems(
+        array $problemIds,
+        bool $public,
+        array $showUserTagsByProblemId
+    ): array {
+        if (empty($problemIds)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($problemIds), '?'));
         $sql = 'SELECT
+            pt.problem_id,
             t.name,
             pt.source
         FROM
@@ -877,20 +981,33 @@ class Problems extends \OmegaUp\DAO\Base\Problems {
         INNER JOIN
             Tags t ON t.tag_id = pt.tag_id
         WHERE
-            pt.problem_id = ?';
+            pt.problem_id IN (' . $placeholders . ')';
+        $args = $problemIds;
         if ($public) {
             $sql .= ' AND t.public = 1';
         }
-        if (!$showUserTags) {
-            $sql .= ' AND pt.source <> \'voted\'';
-        }
         $sql .= ';';
 
-        /** @var list<array{name: string, source: string}> */
-        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
-            $sql,
-            [$problem->problem_id]
-        );
+        /** @var list<array{name: string, problem_id: int, source: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $args);
+
+        /** @var array<int, list<array{name: string, source: string}>> */
+        $tagsByProblemId = [];
+        foreach ($problemIds as $problemId) {
+            $tagsByProblemId[$problemId] = [];
+        }
+        foreach ($rows as $row) {
+            $problemId = intval($row['problem_id']);
+            $showUserTags = $showUserTagsByProblemId[$problemId] ?? true;
+            if (!$showUserTags && $row['source'] === 'voted') {
+                continue;
+            }
+            $tagsByProblemId[$problemId][] = [
+                'name' => $row['name'],
+                'source' => $row['source'],
+            ];
+        }
+        return $tagsByProblemId;
     }
 
     final public static function getPracticeDeadline(int $problemId): ?\OmegaUp\Timestamp {
