@@ -50,7 +50,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type Scoreboard=array{finish_time: \OmegaUp\Timestamp|null, problems: list<array{alias: string, order: int}>, ranking: list<ScoreboardRankingEntry>, start_time: \OmegaUp\Timestamp, time: \OmegaUp\Timestamp, title: string}
  * @psalm-type ContestScoreboardPayload=array{contest: ContestDetails, contestAdmin: bool, problems: list<NavbarProblemsetProblem>, scoreboard: Scoreboard, scoreboardEvents: list<ScoreboardEvent>, scoreboardToken:null|string}
  * @psalm-type ContestDetailsPayload=array{adminPayload?: array{allRuns: list<Run>, totalRuns: int, users: list<ContestUser>}, clarifications: list<Clarification>, contest: ContestPublicDetails, original?: array{contest: \OmegaUp\DAO\VO\Contests, scoreboard?: Scoreboard, scoreboardEvents?: list<ScoreboardEvent>}, problems: list<NavbarProblemsetProblem>, scoreboard: Scoreboard, scoreboardEvents: list<ScoreboardEvent>, shouldShowFirstAssociatedIdentityRunWarning: bool, submissionDeadline: \OmegaUp\Timestamp|null}
- * @psalm-type ContestPracticeDetailsPayload=array{adminPayload?: array{allRuns: list<Run>, users: list<ContestUser>}, clarifications: list<Clarification>, contest: ContestPublicDetails, contestAdmin: bool, original?: array{contest: \OmegaUp\DAO\VO\Contests, scoreboard?: Scoreboard, scoreboardEvents?: list<ScoreboardEvent>}, problems: list<NavbarProblemsetProblem>, shouldShowFirstAssociatedIdentityRunWarning: bool, submissionDeadline: \OmegaUp\Timestamp|null}
+ * @psalm-type ContestPracticeDetailsPayload=array{adminPayload?: array{allRuns: list<Run>, users: list<ContestUser>}, clarifications: list<Clarification>, contest: ContestPublicDetails, contestAdmin: bool, original?: array{contest: \OmegaUp\DAO\VO\Contests, scoreboard?: Scoreboard, scoreboardEvents?: list<ScoreboardEvent>}, practiceScores: array<string, float>, problems: list<NavbarProblemsetProblem>, shouldShowFirstAssociatedIdentityRunWarning: bool, submissionDeadline: \OmegaUp\Timestamp|null}
  * @psalm-type Event=array{courseAlias?: string, courseName?: string, name: string, problem?: string}
  * @psalm-type ActivityEvent=array{classname: string, event: Event, ip: int|null, time: \OmegaUp\Timestamp, username: string}
  * @psalm-type ActivityFeedPayload=array{alias: string, events: list<ActivityEvent>, type: string, page: int, length: int, pagerItems: list<PageItem>}
@@ -814,18 +814,19 @@ class Contest extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        [
-            'runs' => $runs,
-        ] = \OmegaUp\DAO\Runs::getAllRuns(
-            $problemset->problemset_id,
-            null,
-            null,
-            null,
-            null,
-            $identity->identity_id,
-            null,
-            null,
-        );
+        $runs = [];
+        if (!$isPracticeMode) {
+            ['runs' => $runs] = \OmegaUp\DAO\Runs::getAllRuns(
+                $problemset->problemset_id,
+                null,
+                null,
+                null,
+                null,
+                $identity->identity_id,
+                null,
+                null,
+            );
+        }
 
         /** @var list<NavbarProblemsetProblem> */
         $problems = [];
@@ -1214,23 +1215,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
             fn(string $alias) => \OmegaUp\Validators::alias($alias)
         );
         [
-            'contestWithDirector' => $contestWithDirector,
-        ] = self::validateContestWithDirector($contestAlias);
-
-        if ($contestWithDirector['finish_time']->time > \OmegaUp\Time::get()) {
-            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
-                'originalContestHasNotEnded'
-            );
-        }
-
-        [
             'contest' => $contest,
+            'contestWithDirector' => $contestWithDirector,
             'contest_admin' => $contestAdmin,
             'problemset' => $problemset,
-        ] = self::validateDetails($contestAlias, $r->identity);
-        if (is_null($contest->problemset_id)) {
-            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
-        }
+        ] = self::validatePracticeDetails($contestAlias, $r->identity);
         $commonDetails = self::getCommonDetails(
             $contest,
             $problemset,
@@ -1261,6 +1250,10 @@ class Contest extends \OmegaUp\Controllers\Controller {
                             $r->identity
                         ),
                         'contestAdmin' => $contestAdmin,
+                        'practiceScores' => self::getPracticeScores(
+                            $contest,
+                            $r->identity
+                        ),
                     ],
                     $commonDetails,
                 ),
@@ -1271,6 +1264,66 @@ class Contest extends \OmegaUp\Controllers\Controller {
             ],
             'entrypoint' => 'arena_contest_practice',
         ];
+    }
+
+    /**
+     * @return array{practiceScores: array<string, float>}
+     * @omegaup-request-param string $contest_alias
+     */
+    public static function apiPracticeScores(\OmegaUp\Request $r): array {
+        $r->ensureIdentity();
+        $contestAlias = $r->ensureString(
+            'contest_alias',
+            fn(string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+        ['contest' => $contest] = self::validatePracticeDetails(
+            $contestAlias,
+            $r->identity
+        );
+        return ['practiceScores' => self::getPracticeScores(
+            $contest,
+            $r->identity
+        )];
+    }
+
+    /**
+     * @return array{contest: \OmegaUp\DAO\VO\Contests, contestWithDirector: ContestPublicDetails, contest_admin: bool, contest_alias: string, problemset: \OmegaUp\DAO\VO\Problemsets}
+     */
+    private static function validatePracticeDetails(
+        string $contestAlias,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): array {
+        ['contestWithDirector' => $contestWithDirector] =
+            self::validateContestWithDirector($contestAlias);
+        if ($contestWithDirector['finish_time']->time > \OmegaUp\Time::get()) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'originalContestHasNotEnded'
+            );
+        }
+        $details = self::validateDetails($contestAlias, $identity);
+        $details['contestWithDirector'] = $contestWithDirector;
+        return $details;
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    private static function getPracticeScores(
+        \OmegaUp\DAO\VO\Contests $contest,
+        \OmegaUp\DAO\VO\Identities $identity
+    ): array {
+        if (is_null($contest->problemset_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('contestNotFound');
+        }
+        if (is_null($identity->identity_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('userNotExist');
+        }
+        return \OmegaUp\DAO\Runs::getContestPracticeScores(
+            $contest->problemset_id,
+            $identity->identity_id,
+            $contest->finish_time,
+            $contest->score_mode
+        );
     }
 
     /**
@@ -5259,8 +5312,8 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 'transform' => fn(string $value): bool => boolval(
                     filter_var($value, FILTER_VALIDATE_BOOLEAN)
                 ),
-            ],
-            'languages' => [
+                ],
+                'languages' => [
                 'transform' =>
                     /** @param list<string>|string $value */
                     function ($value): ?string {
@@ -5269,9 +5322,9 @@ class Contest extends \OmegaUp\Controllers\Controller {
                         }
                         return join(',', $value);
                     }
-            ],
-            'admission_mode',
-            'check_plagiarism',
+                ],
+                'admission_mode',
+                'check_plagiarism',
         ];
         self::updateValueProperties($r, $contest, $valueProperties);
 

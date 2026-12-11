@@ -691,6 +691,10 @@ export const Contest = {
   open: apiCall<messages.ContestOpenRequest, messages.ContestOpenResponse>(
     '/api/contest/open/',
   ),
+  practiceScores: apiCall<
+    messages.ContestPracticeScoresRequest,
+    messages.ContestPracticeScoresResponse
+  >('/api/contest/practiceScores/'),
   problemChangeLogs: apiCall<
     messages.ContestProblemChangeLogsRequest,
     messages._ContestProblemChangeLogsServerResponse,

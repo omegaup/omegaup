@@ -31,9 +31,21 @@
         </div>
         <div
           v-if="problem.acceptsSubmissions"
-          class="col-xs-7 solved text-right w-50 pr-3"
+          class="col-xs-7 solved text-right text-nowrap w-50 pr-3"
         >
           <span class="mr-1">{{ getMaxScoreForProblem(problem) }}</span>
+          <span
+            v-if="isPracticeMode && problem.hasMyRuns"
+            v-b-tooltip.hover.focus
+            :title="T.arenaContestPracticeScoreTooltip"
+            :aria-label="T.arenaContestPracticeScoreTooltip"
+            tabindex="0"
+            role="img"
+            class="mr-1"
+            data-practice-score-indicator
+          >
+            <font-awesome-icon icon="info-circle" aria-hidden="true" />
+          </span>
           <font-awesome-icon
             v-if="
               problem.myBestScore == problem.maxScore ||
@@ -77,7 +89,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-import { BBreadcrumb, BBreadcrumbItem } from 'bootstrap-vue';
+import { BBreadcrumb, BBreadcrumbItem, VBTooltip } from 'bootstrap-vue';
 
 export default defineComponent({
   name: 'ArenaNavbarProblems',
@@ -86,6 +98,7 @@ export default defineComponent({
     'b-breadcrumb': BBreadcrumb,
     'b-breadcrumb-item': BBreadcrumbItem,
   },
+  directives: { 'b-tooltip': VBTooltip },
   props: {
     problems: {
       type: Array as PropType<types.NavbarProblemsetProblem[]>,
@@ -104,6 +117,10 @@ export default defineComponent({
       default: null,
     },
     inAssignment: {
+      type: Boolean,
+      default: false,
+    },
+    isPracticeMode: {
       type: Boolean,
       default: false,
     },

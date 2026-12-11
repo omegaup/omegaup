@@ -881,6 +881,58 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
+     * Returns normalized scores for standalone submissions made after a contest.
+     *
+     * @return array<string, float>
+     */
+    final public static function getContestPracticeScores(
+        int $problemsetId,
+        int $identityId,
+        \OmegaUp\Timestamp $finishTime,
+        string $scoreMode
+    ): array {
+        $sql = '
+            WITH PracticeRuns AS (
+                SELECT p.alias, r.run_id, r.version, r.score
+                FROM Problemset_Problems pp
+                JOIN Problems p ON p.problem_id = pp.problem_id
+                JOIN Submissions s ON s.problem_id = pp.problem_id
+                JOIN Runs r ON r.run_id = s.current_run_id
+                WHERE pp.problemset_id = ? AND s.identity_id = ?
+                    AND s.problemset_id IS NULL AND s.time >= ?
+                    AND s.type = "normal" AND r.status = "ready"
+            )';
+        $params = [$problemsetId, $identityId, DAO::toMySQLTimestamp(
+            $finishTime
+        )];
+        if ($scoreMode === 'max_per_group') {
+            // Groups from different versions may have different weights.
+            $sql .= ',
+                BestGroups AS (
+                    SELECT pr.alias, pr.version, rg.group_name, MAX(rg.score) AS score
+                    FROM PracticeRuns pr
+                    JOIN Runs_Groups rg ON rg.run_id = pr.run_id
+                    GROUP BY pr.alias, pr.version, rg.group_name
+                ),
+                Scores AS (
+                    SELECT alias, score FROM PracticeRuns
+                    UNION ALL
+                    SELECT alias, SUM(score) FROM BestGroups GROUP BY alias, version
+                )
+                SELECT alias, LEAST(1, MAX(score)) AS score FROM Scores GROUP BY alias';
+        } else {
+            $sql .= '
+                SELECT alias, MAX(IF(? AND score <> 1, 0, score)) AS score
+                FROM PracticeRuns GROUP BY alias';
+            $params[] = $scoreMode === 'all_or_nothing' ? 1 : 0;
+        }
+
+        /** @var list<array{alias: string, score: float}> $rows */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
+        return array_column($rows, 'score', 'alias');
+    }
+
+    /**
      * @return list<array{alias: string, contest_score: float|null, guid: string, language: string, username: string, verdict: string}>
      */
     final public static function getByProblemset(int $problemsetId): array {
