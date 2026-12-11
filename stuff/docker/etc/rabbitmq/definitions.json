@@ -1,0 +1,45 @@
+{
+  "exchanges": [
+    {
+      "name": "certificates-dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "contest-dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "certificates-dlx",
+      "vhost": "/",
+      "destination": "contest-dlq",
+      "destination_type": "queue",
+      "routing_key": "ContestDeadLetter",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "contest-dead-letter",
+      "pattern": "^contest$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "dead-letter-exchange": "certificates-dlx",
+        "dead-letter-routing-key": "ContestDeadLetter"
+      }
+    }
+  ]
+}
