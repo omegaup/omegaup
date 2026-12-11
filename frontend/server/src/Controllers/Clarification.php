@@ -289,9 +289,8 @@ class Clarification extends \OmegaUp\Controllers\Controller {
         );
 
         // Check that clarification exists
-        $clarification = \OmegaUp\DAO\Clarifications::GetByPK(
-            $r->ensureInt('clarification_id')
-        );
+        $clarificationId = $r->ensureInt('clarification_id');
+        $clarification = \OmegaUp\DAO\Clarifications::getByPK($clarificationId);
         if (is_null($clarification)) {
             throw new \OmegaUp\Exceptions\NotFoundException(
                 'clarificationNotFound'
@@ -305,19 +304,6 @@ class Clarification extends \OmegaUp\Controllers\Controller {
             )
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException();
-        }
-
-        // Update clarification
-        if (!is_null($public)) {
-            $clarification->public = $public;
-        }
-
-        if (!is_null($message)) {
-            $clarification->message = $message;
-        }
-
-        if (!is_null($answer)) {
-            $clarification->answer = $answer;
         }
 
         $author = \OmegaUp\DAO\Identities::getByPK(
@@ -364,9 +350,25 @@ class Clarification extends \OmegaUp\Controllers\Controller {
             }
         }
 
-        // Save the clarification
-        $clarification->time = new \OmegaUp\Timestamp(\OmegaUp\Time::get());
-        \OmegaUp\DAO\Clarifications::update($clarification);
+        $updatedRows = \OmegaUp\DAO\Clarifications::updateResponse(
+            $clarificationId,
+            $answer,
+            $message,
+            $public,
+            new \OmegaUp\Timestamp(\OmegaUp\Time::get())
+        );
+        $clarification = \OmegaUp\DAO\Clarifications::getByPK($clarificationId);
+        if (is_null($clarification)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'clarificationNotFound'
+            );
+        }
+        if ($updatedRows === 0 && $public === false && $clarification->public) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'clarificationCannotMakePrivate',
+                'public'
+            );
+        }
 
         // Send notification to author
         if (!is_null($author->user_id) && !is_null($answer)) {

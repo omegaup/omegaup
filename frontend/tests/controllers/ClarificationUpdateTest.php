@@ -56,6 +56,61 @@ class ClarificationUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame($newAnswer, $clarification->answer);
     }
 
+    public function testPublishAnsweredClarification(): void {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
+        ['identity' => $contestant] = \OmegaUp\Test\Factories\User::createUser();
+        $this->detourBroadcasterCalls($this->exactly(3));
+        $clarificationData = \OmegaUp\Test\Factories\Clarification::createClarification(
+            $problemData,
+            $contestData,
+            $contestant,
+            'Are the pairs of beepers always identical?'
+        );
+        $answer = 'Not necessarily.';
+        \OmegaUp\Test\Factories\Clarification::answer(
+            $clarificationData,
+            $contestData,
+            $answer
+        );
+        $clarificationId = $clarificationData['response']['clarification_id'];
+        $login = self::login($contestData['director']);
+
+        \OmegaUp\Controllers\Clarification::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'clarification_id' => $clarificationId,
+            'public' => true,
+        ]));
+
+        try {
+            \OmegaUp\Controllers\Clarification::apiUpdate(new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'clarification_id' => $clarificationId,
+                'public' => false,
+                'answer' => 'Yes',
+            ]));
+            $this->fail('A public clarification cannot become private');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame(
+                'clarificationCannotMakePrivate',
+                $e->getMessage()
+            );
+        }
+
+        $clarification = \OmegaUp\DAO\Clarifications::getByPK($clarificationId);
+        $this->assertNotNull($clarification);
+        $this->assertTrue($clarification->public);
+        $this->assertSame($answer, $clarification->answer);
+        $this->assertSame(
+            $clarificationData['request']['message'],
+            $clarification->message
+        );
+    }
+
     public function testUpdateForCourseClarification() {
         $admin = \OmegaUp\Test\Factories\User::createUser();
 

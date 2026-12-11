@@ -20,6 +20,7 @@ import {
 import { PopupDisplayed } from '../components/problem/Details.vue';
 import { navigateToProblem, NavigationType, ScoreMode } from './navigation';
 import {
+  ClarificationUpdate,
   CourseClarificationType,
   refreshCourseClarifications,
   trackClarifications,
@@ -304,7 +305,7 @@ OmegaUp.on('ready', async () => {
               })
               .catch(ui.apiError);
           },
-          'clarification-response': (clarification: types.Clarification) => {
+          'clarification-response': (clarification: ClarificationUpdate) => {
             api.Clarification.update(clarification)
               .then(() => {
                 refreshCourseClarifications({
