@@ -858,6 +858,7 @@ CREATE TABLE `Problems` (
   KEY `idx_quality_seal` (`quality_seal`),
   KEY `idx_problems_title` (`title`),
   KEY `idx_problems_quality_acl` (`quality`,`acl_id`),
+  KEY `idx_problems_quality_visibility_id` (`quality_seal`,`visibility`,`problem_id`),
   FULLTEXT KEY `ft_alias_title_ngram` (`alias`,`title`) /*!50100 WITH PARSER `ngram` */ ,
   CONSTRAINT `fk_pa_acl_id` FOREIGN KEY (`acl_id`) REFERENCES `ACLs` (`acl_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Se crea un registro por cada prob externo.';
@@ -1431,10 +1432,11 @@ CREATE TABLE `User_Rank` (
   UNIQUE KEY `username` (`username`),
   KEY `rank` (`ranking`),
   KEY `fk_ur_state_id` (`country_id`,`state_id`),
-  KEY `fk_ur_school_id` (`school_id`),
   KEY `idx_user_rank_score_userid` (`score`,`user_id`),
   KEY `idx_user_rank_author_score_ranking` (`author_score`,`author_ranking`),
   KEY `idx_user_rank_order` (`author_ranking`,`user_id`),
+  KEY `idx_user_rank_country_ranking` (`country_id`,`ranking`),
+  KEY `idx_user_rank_school_ranking` (`school_id`,`ranking`),
   CONSTRAINT `fk_ur_country_id` FOREIGN KEY (`country_id`) REFERENCES `Countries` (`country_id`),
   CONSTRAINT `fk_ur_school_id` FOREIGN KEY (`school_id`) REFERENCES `Schools` (`school_id`),
   CONSTRAINT `fk_ur_state_id` FOREIGN KEY (`country_id`, `state_id`) REFERENCES `States` (`country_id`, `state_id`)
