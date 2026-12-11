@@ -13,7 +13,11 @@ import {
   onRankingEvents,
   onVirtualRankingChanged,
 } from './ranking';
-import { updateRun } from './submissions';
+import {
+  refreshWaitingRunsOnce,
+  resumePollingWaitingRuns,
+  updateRun,
+} from './submissions';
 import { types } from '../api_types';
 import rankingStore from './rankingStore';
 import socketStore from './socketStore';
@@ -311,6 +315,7 @@ export class EventsSocket {
     // The socket is down: keep the scoreboard moving until it comes back
     // (`onopen` clears these intervals) or we stop trying altogether.
     this.setupPolls();
+    resumePollingWaitingRuns();
     if (this.shouldRetry && this.retries > 0) {
       this.retries--;
       this.socketStatus = SocketStatus.Waiting;
@@ -335,6 +340,7 @@ export class EventsSocket {
           this.shouldRetry = true;
           this.socketStatus = SocketStatus.Connected;
           socketStore.commit('updateSocketStatus', this.socketStatus);
+          refreshWaitingRunsOnce();
           // Clear fallback polling intervals now that the socket has reconnected
           if (this.clarificationInterval) {
             clearInterval(this.clarificationInterval);
@@ -384,6 +390,7 @@ export class EventsSocket {
         console.error(e);
         setTimeout(() => {
           this.setupPolls();
+    resumePollingWaitingRuns();
         }, Math.random() * (this.intervalInMilliseconds / 2));
       });
   }
