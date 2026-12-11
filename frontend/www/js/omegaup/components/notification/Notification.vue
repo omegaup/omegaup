@@ -6,10 +6,18 @@
         {{ date }}
       </div>
       <button
+        type="button"
         class="close"
+        :aria-label="T.wordsClose"
+        :title="T.wordsClose"
         @click.prevent="$emit('remove', notification, null)"
       >
-        ❌
+        <font-awesome-icon
+          v-if="useFontAwesomeIcons"
+          icon="times"
+          aria-hidden="true"
+        />
+        <template v-else>❌</template>
       </button>
     </div>
     <div
@@ -66,8 +74,9 @@ import {
   faEnvelope,
   faExclamationTriangle,
   faInfoCircle,
+  faTimes,
 } from '@fortawesome/free-solid-svg-icons';
-library.add(faBan, faEnvelope, faExclamationTriangle, faInfoCircle);
+library.add(faBan, faEnvelope, faExclamationTriangle, faInfoCircle, faTimes);
 
 export default defineComponent({
   name: 'Notification',
@@ -84,6 +93,11 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
+  },
+  data() {
+    return {
+      T,
+    };
   },
   computed: {
     fontAwesomeIcon(): string | null {
