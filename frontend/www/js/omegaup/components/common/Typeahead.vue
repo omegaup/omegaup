@@ -14,6 +14,7 @@
     :internal-search="false"
     :close-on-select="true"
     :clear-on-select="true"
+    :preserve-search="preserveSearch"
     :options-limit="maxResults"
     :placeholder="placeholder"
     :disabled="isDisabled"
@@ -93,6 +94,7 @@ export default class Typeahead extends Vue {
   @Prop({ default: T.typeaheadSearchPlaceholder }) placeholder!: string;
   @Prop({ default: 300 }) debounceDelay!: number;
   @Prop({ default: false }) isInvalid!: boolean;
+  @Prop({ default: false }) preserveSearch!: boolean;
 
   T = T;
   optionLabel = optionLabel;

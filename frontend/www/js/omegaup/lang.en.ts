@@ -1593,6 +1593,8 @@ const translations: { [key: string]: string; } = {
   problemLevelUpdated: "Problem level added.",
   problemListEmptyDescription: "Create your first problem to start using it in your courses, contests, or sharing it with others.",
   problemListEmptyTitle: "You do not have any problems yet",
+  problemListNoResultsDescription: "Try a different search term or adjust your filters.",
+  problemListNoResultsTitle: "No problems found",
   problemListShowAdminProblems: "Also show problems I manage",
   problemListShowAdminProblemsAndDeleted: "Also show problems I manage and deleted problems",
   problemNew: "Create problem",

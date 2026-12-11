@@ -1593,6 +1593,8 @@ const translations: { [key: string]: string; } = {
   problemLevelUpdated: "(Pr0b13m 13v31 add3d.)",
   problemListEmptyDescription: "(Cr3a73 y0ur fir57 pr0b13m 70 57ar7 u5ing i7 in y0ur c0ur535, c0n73575, 0r 5haring i7 wi7h 07h3r5.)",
   problemListEmptyTitle: "(Y0u d0 n07 hav3 any pr0b13m5 y37)",
+  problemListNoResultsDescription: "(Try a diff3r3n7 53arch 73rm 0r adju57 y0ur fi173r5.)",
+  problemListNoResultsTitle: "(N0 pr0b13m5 f0und)",
   problemListShowAdminProblems: "(A150 5h0w pr0b13m5 I manag3)",
   problemListShowAdminProblemsAndDeleted: "(A150 5h0w pr0b13m5 I manag3 and d31373d pr0b13m5)",
   problemNew: "(Cr3a73 pr0b13m)",
