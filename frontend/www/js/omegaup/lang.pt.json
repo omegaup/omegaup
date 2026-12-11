@@ -1592,6 +1592,8 @@
 	"problemLevelUpdated": "O n\u00edvel do problema foi atualizado.",
 	"problemListEmptyDescription": "Crie seu primeiro problema para come\u00e7ar a us\u00e1-lo em seus cursos, concursos ou compartilh\u00e1-lo com outros.",
 	"problemListEmptyTitle": "Voc\u00ea ainda n\u00e3o tem nenhum problema",
+	"problemListNoResultsDescription": "Tente outro termo de pesquisa ou ajuste os filtros.",
+	"problemListNoResultsTitle": "Nenhum problema encontrado",
 	"problemListShowAdminProblems": "Tamb\u00e9m mostrar problemas que eu gerencio",
 	"problemListShowAdminProblemsAndDeleted": "Tamb\u00e9m mostrar problemas que eu gerencio e problemas eliminados",
 	"problemNew": "Criar problema",
