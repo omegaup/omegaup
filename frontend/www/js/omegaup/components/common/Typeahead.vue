@@ -59,7 +59,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import Multiselect from 'vue-multiselect';
 import 'vue-multiselect/dist/vue-multiselect.min.css';
 import T from '../../lang';
@@ -75,96 +75,133 @@ function hasContent(item: null | types.ListItem): item is types.ListItem {
   return String(item.key) !== '' || item.value !== '';
 }
 
-@Component({
+export default defineComponent({
+  name: 'Typeahead',
   components: {
     Multiselect,
   },
-})
-export default class Typeahead extends Vue {
-  @Prop({ default: () => [] }) existingOptions!: types.ListItem[];
-  @Prop({ default: () => [] }) options!: types.ListItem[];
-  @Prop({ default: 3 }) activationThreshold!: number;
-  @Prop({ default: 5 }) maxResults!: number;
-  @Prop({ default: null }) value!: null | types.ListItem;
-  @Prop({ default: true }) onlyExistingTags!: boolean;
-  @Prop({ default: false }) readonly!: boolean;
-  @Prop({ default: false }) disabled!: boolean;
-  @Prop({ default: true }) typeaheadHideDiscard!: boolean;
-  @Prop({ default: T.typeaheadSearchPlaceholder }) placeholder!: string;
-  @Prop({ default: 300 }) debounceDelay!: number;
-  @Prop({ default: false }) isInvalid!: boolean;
-
-  T = T;
-  optionLabel = optionLabel;
-  labelParts = typeaheadLabelParts;
-  selectedOption: null | types.ListItem = hasContent(this.value)
-    ? this.value
-    : null;
-  searchQuery = '';
-  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-  get isDisabled(): boolean {
-    return this.readonly || this.disabled;
-  }
-
-  // Callers that allow new tags (the problem keyword search) keep the typed
-  // text on Enter. Everyone else can only pick a server result.
-  get allowNewTags(): boolean {
-    return !this.onlyExistingTags;
-  }
-
-  // A short or empty query must not keep the previous server results on screen.
-  get visibleOptions(): types.ListItem[] {
-    if (this.searchQuery.length < this.activationThreshold) return [];
-    return this.existingOptions;
-  }
-
-  updateExistingOptions(query: string): void {
-    this.searchQuery = query;
-    if (query.length < this.activationThreshold) {
-      if (this.debounceTimer) {
-        clearTimeout(this.debounceTimer);
-        this.debounceTimer = null;
-      }
-      return;
-    }
-
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-    }
-
-    this.debounceTimer = setTimeout(() => {
-      this.$emit('update-existing-options', query);
-    }, this.debounceDelay);
-  }
-
-  onInput(option: null | types.ListItem): void {
-    this.selectedOption = option;
-    this.$emit('update:value', option);
-  }
-
-  onTag(query: string): void {
-    const item: types.ListItem = { key: query, value: query };
-    this.selectedOption = item;
-    this.$emit('update:value', item);
-  }
-
-  clearSelection(): void {
-    this.selectedOption = null;
-    this.$emit('update:value', null);
-  }
-
+  props: {
+    existingOptions: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    options: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    activationThreshold: {
+      type: Number,
+      default: 3,
+    },
+    maxResults: {
+      type: Number,
+      default: 5,
+    },
+    value: {
+      type: Object as PropType<types.ListItem | null>,
+      default: null,
+    },
+    onlyExistingTags: {
+      type: Boolean,
+      default: true,
+    },
+    readonly: {
+      type: Boolean,
+      default: false,
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
+    typeaheadHideDiscard: {
+      type: Boolean,
+      default: true,
+    },
+    placeholder: {
+      type: String,
+      default: T.typeaheadSearchPlaceholder,
+    },
+    debounceDelay: {
+      type: Number,
+      default: 300,
+    },
+    isInvalid: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  emits: ['update-existing-options', 'update:value'],
+  data() {
+    return {
+      T,
+      optionLabel,
+      labelParts: typeaheadLabelParts,
+      selectedOption: (hasContent(this.value)
+        ? this.value
+        : null) as null | types.ListItem,
+      searchQuery: '',
+      debounceTimer: null as ReturnType<typeof setTimeout> | null,
+    };
+  },
+  computed: {
+    isDisabled(): boolean {
+      return this.readonly || this.disabled;
+    },
+    // Callers that allow new tags (the problem keyword search) keep the typed
+    // text on Enter. Everyone else can only pick a server result.
+    allowNewTags(): boolean {
+      return !this.onlyExistingTags;
+    },
+    // A short or empty query must not keep the previous server results on screen.
+    visibleOptions(): types.ListItem[] {
+      if (this.searchQuery.length < this.activationThreshold) return [];
+      return this.existingOptions;
+    },
+  },
+  watch: {
+    value(newValue: null | types.ListItem): void {
+      this.selectedOption = hasContent(newValue) ? newValue : null;
+    },
+  },
   beforeDestroy(): void {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
-  }
+  },
+  methods: {
+    updateExistingOptions(query: string): void {
+      this.searchQuery = query;
+      if (query.length < this.activationThreshold) {
+        if (this.debounceTimer) {
+          clearTimeout(this.debounceTimer);
+          this.debounceTimer = null;
+        }
+        return;
+      }
 
-  @Watch('value')
-  onValueChanged(newValue: null | types.ListItem): void {
-    this.selectedOption = hasContent(newValue) ? newValue : null;
-  }
-}
+      if (this.debounceTimer) {
+        clearTimeout(this.debounceTimer);
+      }
+
+      this.debounceTimer = setTimeout(() => {
+        this.$emit('update-existing-options', query);
+      }, this.debounceDelay);
+    },
+    onInput(option: null | types.ListItem): void {
+      this.selectedOption = option;
+      this.$emit('update:value', option);
+    },
+    onTag(query: string): void {
+      const item: types.ListItem = { key: query, value: query };
+      this.selectedOption = item;
+      this.$emit('update:value', item);
+    },
+    clearSelection(): void {
+      this.selectedOption = null;
+      this.$emit('update:value', null);
+    },
+  },
+});
 </script>
 
 <style lang="scss">
