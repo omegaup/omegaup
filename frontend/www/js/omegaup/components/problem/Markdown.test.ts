@@ -1,4 +1,6 @@
 import { mount } from '@vue/test-utils';
+import * as ui from '../../ui';
+import T from '../../lang';
 import ProblemMarkdown from './ProblemMarkdown.vue';
 
 describe('problem/ProblemMarkdown.vue', () => {
@@ -44,5 +46,91 @@ describe('problem/ProblemMarkdown.vue', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find('.output-only-download').exists()).toBe(false);
+  });
+});
+
+describe('problem statement clipboard buttons', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('copies each literal input and output independently, including after a re-render', async () => {
+    const copy = jest.spyOn(ui, 'copyToClipboard').mockResolvedValue(true);
+    const values = ['\n  a\tb  \n \n<&>  ', '0', 'x\n\n', '  '];
+    const markdown = [
+      '||input',
+      values[0],
+      '||output',
+      values[1],
+      '||description',
+      'First',
+      '||input',
+      values[2],
+      '||output',
+      values[3],
+      '||end',
+    ].join('\n');
+    const wrapper = mount(ProblemMarkdown, { propsData: { markdown } });
+    const buttons = wrapper.findAll('button.clipboard');
+    expect(buttons.length).toBe(4);
+    for (const [i, value] of values.entries()) {
+      const button = buttons.at(i);
+      expect(button.attributes('type')).toBe('button');
+      expect(button.attributes('aria-label')).toBe(T.wordsCopyToClipboard);
+      expect(button.attributes('title')).toBe(T.wordsCopyToClipboard);
+      await button.trigger('click');
+      expect(copy).toHaveBeenLastCalledWith(value);
+    }
+    await wrapper.setProps({
+      markdown: '||input\n||output\nnew\n||end\n\n' + '~~~\n  code\n~~~',
+    });
+    const updated = wrapper.findAll('button.clipboard');
+    expect(updated.length).toBe(2);
+    await updated.at(0).trigger('click');
+    expect(copy).toHaveBeenLastCalledWith('new');
+    await updated.at(1).trigger('click');
+    expect(copy).toHaveBeenLastCalledWith('  code\n');
+    wrapper.destroy();
+  });
+
+  it('preserves whitespace from example files and skips an empty output', async () => {
+    const copy = jest.spyOn(ui, 'copyToClipboard').mockResolvedValue(true);
+    const value = '\tfirst  \n\nlast  \n';
+    const wrapper = mount(ProblemMarkdown, {
+      propsData: {
+        markdown: '||examplefile\none\n||end',
+        problemSettings: { cases: { one: { in: value, out: '' } } },
+      },
+    });
+    const buttons = wrapper.findAll('button.clipboard');
+    expect(buttons.length).toBe(1);
+    await buttons.at(0).trigger('click');
+    expect(copy).toHaveBeenCalledWith(value);
+    wrapper.destroy();
+  });
+
+  it('shows temporary localized feedback only on a successful button', async () => {
+    jest.useFakeTimers();
+    const copy = jest
+      .spyOn(ui, 'copyToClipboard')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const wrapper = mount(ProblemMarkdown, {
+      propsData: { markdown: '||input\n1\n||output\n2\n||end' },
+    });
+    const buttons = wrapper.findAll('button.clipboard');
+    await buttons.at(0).trigger('click');
+    expect(buttons.at(0).text()).toBe('');
+    await buttons.at(1).trigger('click');
+    expect(copy.mock.calls).toEqual([['1'], ['2']]);
+    await Promise.resolve();
+    expect(buttons.at(1).get('[role="status"]').text()).toBe(
+      T.wordsCopiedToClipboard,
+    );
+    expect(buttons.at(0).text()).toBe('');
+    jest.advanceTimersByTime(1500);
+    expect(buttons.at(1).text()).toBe('');
+    wrapper.destroy();
   });
 });
