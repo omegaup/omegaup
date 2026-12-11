@@ -239,25 +239,49 @@ export function updateRun({ run }: { run: types.Run }): void {
 // (the submission, socket messages, admin actions) it receives.
 const runsWithPendingStatusPoll = new Set<string>();
 
+const STATUS_POLL_INTERVAL_MS = 5000;
+// A failed status request is retried after 10, 20, 40 and 80 seconds. After
+// that, polling for the run stops until another update for it arrives.
+export const MAX_STATUS_POLL_RETRIES = 4;
+
 export function updateRunFallback({ run }: { run: types.Run }): void {
   if (runsWithPendingStatusPoll.has(run.guid)) {
     return;
   }
   runsWithPendingStatusPoll.add(run.guid);
+  scheduleStatusPoll({ run, failedAttempts: 0 });
+}
+
+function scheduleStatusPoll({
+  run,
+  failedAttempts,
+}: {
+  run: types.Run;
+  failedAttempts: number;
+}): void {
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
-      .then((response) => {
-        // Free the slot before updateRun(), which schedules the next poll if
-        // the run is still pending.
-        runsWithPendingStatusPoll.delete(run.guid);
-        updateRun({ run: response });
-      })
-      .catch((error) => {
-        runsWithPendingStatusPoll.delete(run.guid);
-        ui.ignoreError(error);
-      });
-  }, 5000);
+      .then(
+        (response) => {
+          // Free the slot before updateRun(), which schedules the next poll
+          // if the run is still pending.
+          runsWithPendingStatusPoll.delete(run.guid);
+          updateRun({ run: response });
+        },
+        (error) => {
+          if (failedAttempts < MAX_STATUS_POLL_RETRIES) {
+            // Keep the slot, so that updates arriving during the backoff
+            // don't start a second chain for this run.
+            scheduleStatusPoll({ run, failedAttempts: failedAttempts + 1 });
+            return;
+          }
+          runsWithPendingStatusPoll.delete(run.guid);
+          ui.ignoreError(error);
+        },
+      )
+      .catch(ui.ignoreError);
+  }, STATUS_POLL_INTERVAL_MS * 2 ** failedAttempts);
 }
 
 export function trackRun({ run }: { run: types.Run }): void {
