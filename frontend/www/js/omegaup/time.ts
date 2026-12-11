@@ -20,7 +20,10 @@ Sugar.extend({
 
 let remoteDeltaTime: number = 0;
 
-export function formatFutureDateRelative(futureDate: Date): string {
+export function formatFutureDateRelative(
+  futureDate: Date,
+  addSuffix: boolean = true,
+): string {
   let currentLocale;
   switch (T.locale) {
     case 'pt':
@@ -34,7 +37,7 @@ export function formatFutureDateRelative(futureDate: Date): string {
       break;
   }
   return formatDistanceToNow(futureDate, {
-    addSuffix: true,
+    addSuffix,
     locale: currentLocale,
   });
 }
@@ -46,7 +49,11 @@ export function formatDelta(delta: number): string {
   }
   const months = delta / (30 * 24 * 60 * 60 * 1000);
   if (months >= 1.0) {
-    return sign + formatFutureDateRelative(new Date(delta + Date.now()));
+    // `formatDelta()` is rendered inside strings that already supply their
+    // own preposition (e.g. "This contest will begin in %(time)"), so the
+    // relative date must not add its own "in"/"en" suffix here, or the
+    // result reads "will begin in in 2 months".
+    return sign + formatFutureDateRelative(new Date(delta + Date.now()), false);
   }
 
   const days = Math.floor(delta / (24 * 60 * 60 * 1000));
