@@ -7,7 +7,7 @@ export interface SocketState {
   socketStatus: SocketStatus;
 }
 
-enum SocketStatus {
+export enum SocketStatus {
   Waiting = '↻',
   Failed = '✗',
   Connected = '•',

@@ -4,6 +4,7 @@ import * as ui from '../ui';
 import * as time from '../time';
 import { types } from '../api_types';
 import { myRunsStore, runsStore } from './runsStore';
+import socketStore, { SocketStatus } from './socketStore';
 import { OmegaUp } from '../omegaup';
 import JSZip from 'jszip';
 import T from '../lang';
@@ -225,22 +226,69 @@ function displayRunDetails({
   };
 }
 
+// Runs waiting for socket updates instead of polling `/api/run/status/`.
+const runsWaitingOnSocket = new Map<string, types.Run>();
+
 export function updateRun({ run }: { run: types.Run }): void {
   trackRun({ run });
 
-  if (run.status != 'ready') {
-    updateRunFallback({ run });
+  if (run.status === 'ready') {
+    runsWaitingOnSocket.delete(run.guid);
     return;
   }
+
+  if (socketStore.state.socketStatus === SocketStatus.Connected) {
+    runsWaitingOnSocket.set(run.guid, run);
+    return;
+  }
+
+  runsWaitingOnSocket.delete(run.guid);
+  scheduleRunStatusPoll({ run, isAdmin: false });
 }
 
 export function updateRunFallback({ run }: { run: types.Run }): void {
+  scheduleRunStatusPoll({ run, isAdmin: true });
+}
+
+function scheduleRunStatusPoll({
+  run,
+  isAdmin,
+}: {
+  run: types.Run;
+  isAdmin: boolean;
+}): void {
   setTimeout(() => {
+    api.Run.status({ run_alias: run.guid, username: run.username })
+      .then(time.remoteTimeAdapter)
+      .then((response) => {
+        if (isAdmin) {
+          trackRun({ run: response });
+          if (response.status !== 'ready') {
+            scheduleRunStatusPoll({ run: response, isAdmin: true });
+          }
+          return;
+        }
+        updateRun({ run: response });
+      })
+      .catch(ui.ignoreError);
+  }, 5000);
+}
+
+export function resumePollingWaitingRuns(): void {
+  const waitingRuns = Array.from(runsWaitingOnSocket.values());
+  runsWaitingOnSocket.clear();
+  for (const run of waitingRuns) {
+    scheduleRunStatusPoll({ run, isAdmin: false });
+  }
+}
+
+export function refreshWaitingRunsOnce(): void {
+  for (const run of runsWaitingOnSocket.values()) {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
       .then((response) => updateRun({ run: response }))
       .catch(ui.ignoreError);
-  }, 5000);
+  }
 }
 
 export function trackRun({ run }: { run: types.Run }): void {
