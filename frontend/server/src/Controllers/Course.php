@@ -1504,6 +1504,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             $assignmentAlias
         );
 
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
+
         self::sendNotificationToStudent(
             $course,
             $assignmentAlias,
@@ -1604,6 +1608,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             throw $e;
         }
 
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
+
         return [
             'status' => 'ok',
         ];
@@ -1666,6 +1674,10 @@ class Course extends \OmegaUp\Controllers\Controller {
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
         }
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+        );
 
         return [
             'status' => 'ok',
@@ -1796,6 +1808,10 @@ class Course extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\Courses::updateAssignmentMaxPoints(
             $course,
             $assignmentAlias
+        );
+
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
         );
 
         return [
@@ -2227,6 +2243,12 @@ class Course extends \OmegaUp\Controllers\Controller {
         } catch (\Exception $e) {
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;
+        }
+
+        if ($request->accepted) {
+            \OmegaUp\Cache::invalidateAllKeys(
+                \OmegaUp\Cache::SCHOOL_STUDENTS_PROGRESS
+            );
         }
 
         return ['status' => 'ok'];
