@@ -2520,4 +2520,17 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $this->assertEmpty($response['results']);
     }
+
+    /**
+     * Test that omitting the language parameter defaults the payload language
+     * to 'all' so the Filter by language dropdown displays "All" instead of blank.
+     */
+    public function testProblemListDefaultLanguageIsAll(): void {
+        $payload = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request([])
+        )['templateProperties']['payload'];
+
+        $this->assertSame('all', $payload['language']);
+        $this->assertContains('all', $payload['languages']);
+    }
 }
