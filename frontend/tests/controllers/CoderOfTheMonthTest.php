@@ -1284,6 +1284,8 @@ class CoderOfTheMonthTest extends \OmegaUp\Test\ControllerTestCase {
                     ]
                 )
             );
+            // The female category looks at the user's main identity.
+            self::updateIdentity($users[$index], $gender);
 
             $login = self::login($users[$index]);
             \OmegaUp\Controllers\User::apiAssociateIdentity(
@@ -1303,6 +1305,109 @@ class CoderOfTheMonthTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame(
             $response['coderinfo']['username'],
             $identities[3]->name
+        );
+    }
+
+    /**
+     * Creates a user whose main identity has the gender `$mainGender`, and
+     * associates to them a group identity with the gender
+     * `$groupIdentityGender`.
+     *
+     * @return array{user: \OmegaUp\DAO\VO\Identities, groupIdentity: \OmegaUp\DAO\VO\Identities}
+     */
+    private function createUserWithGroupIdentity(
+        string $mainGender,
+        string $groupIdentityGender
+    ): array {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        $group = \OmegaUp\Test\Factories\Groups::createGroup(
+            $creatorIdentity,
+            name: null,
+            description: null,
+            alias: null,
+            login: $creatorLogin
+        );
+
+        $identityName = substr(\OmegaUp\Test\Utils::createRandomString(), - 10);
+        $identityPassword = \OmegaUp\Test\Utils::createRandomString();
+        \OmegaUp\Controllers\Identity::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'username' => "{$group['group']->alias}:{$identityName}",
+            'name' => $identityName,
+            'password' => $identityPassword,
+            'country_id' => 'MX',
+            'state_id' => 'QUE',
+            'gender' => $groupIdentityGender,
+            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'group_alias' => $group['group']->alias,
+        ]));
+        $groupIdentity = \OmegaUp\DAO\Identities::findByUsername(
+            "{$group['group']->alias}:{$identityName}"
+        );
+        $groupIdentity->password = $identityPassword;
+
+        ['identity' => $user] = \OmegaUp\Test\Factories\User::createUser();
+        self::updateIdentity($user, $mainGender);
+        $login = self::login($user);
+        \OmegaUp\Controllers\User::apiAssociateIdentity(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $groupIdentity->username,
+                'password' => $identityPassword,
+            ])
+        );
+
+        return ['user' => $user, 'groupIdentity' => $groupIdentity];
+    }
+
+    /**
+     * The female category looks at the gender of the user's main identity,
+     * not at the gender of the identity that solved the problems.
+     */
+    public function testFemaleCategoryUsesTheMainIdentityGender() {
+        // A female user who solves with a group identity marked as male.
+        [
+            'user' => $femaleUser,
+            'groupIdentity' => $femaleUserGroupIdentity,
+        ] = $this->createUserWithGroupIdentity('female', 'male');
+        // A male user who solves more problems with a group identity marked
+        // as female.
+        [
+            'user' => $maleUser,
+            'groupIdentity' => $maleUserGroupIdentity,
+        ] = $this->createUserWithGroupIdentity('male', 'female');
+
+        $runCreationDate = self::setFirstDayOfTheLastMonth();
+        $this->createRuns(
+            $femaleUserGroupIdentity,
+            $runCreationDate,
+            numRuns: 2
+        );
+        $this->createRuns(
+            $maleUserGroupIdentity,
+            $runCreationDate,
+            numRuns: 3
+        );
+
+        \OmegaUp\Test\Utils::runUpdateRanks($runCreationDate);
+
+        $response = \OmegaUp\Controllers\User::apiCoderOfTheMonth(
+            new \OmegaUp\Request(['category' => 'female'])
+        );
+        $this->assertSame(
+            $femaleUser->username,
+            $response['coderinfo']['username']
+        );
+
+        $response = \OmegaUp\Controllers\User::apiCoderOfTheMonth(
+            new \OmegaUp\Request(['category' => 'all'])
+        );
+        $this->assertSame(
+            $maleUser->username,
+            $response['coderinfo']['username']
         );
     }
 
