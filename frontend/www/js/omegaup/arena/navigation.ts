@@ -34,6 +34,7 @@ type NavigationForContest = BaseNavigation & {
   type: NavigationType.ForContest;
   contestAlias: string;
   contestMode: ScoreMode;
+  isPracticeMode?: boolean;
 };
 
 type NavigationForSingleProblemOrCourse = BaseNavigation & {
@@ -99,12 +100,17 @@ export async function navigateToProblem(
       problemInfo.title = currentProblem?.text ?? '';
       target.problemInfo = problemInfo;
       problem.alias = problemInfo.alias;
-      problem.bestScore = getScoreForProblem({
-        contestMode,
-        problemAlias: problemInfo.alias,
-        previousScore: 0.0,
-        maxScore: problem.maxScore,
-      });
+      if (
+        request.type !== NavigationType.ForContest ||
+        !request.isPracticeMode
+      ) {
+        problem.bestScore = getScoreForProblem({
+          contestMode,
+          problemAlias: problemInfo.alias,
+          previousScore: 0.0,
+          maxScore: problem.maxScore,
+        });
+      }
       problemsStore.commit('addProblem', problemInfo);
       target.problem = problem;
       if (target.popupDisplayed === PopupDisplayed.RunSubmit) {

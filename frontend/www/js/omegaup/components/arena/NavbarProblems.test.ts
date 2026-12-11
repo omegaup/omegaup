@@ -7,6 +7,45 @@ import { omegaup } from '../../omegaup';
 import arena_NavbarProblems from './NavbarProblems.vue';
 
 describe('NavbarProblems.vue', () => {
+  it('Identifies graded practice scores without labeling contest scores', async () => {
+    const wrapper = shallowMount(
+      arena_NavbarProblems as ComponentOptions<Vue>,
+      {
+        propsData: {
+          problems: [
+            {
+              alias: 'scored',
+              text: 'Scored problem',
+              acceptsSubmissions: true,
+              bestScore: 40,
+              maxScore: 40,
+              hasRuns: true,
+              hasMyRuns: true,
+            },
+            {
+              alias: 'unattempted',
+              text: 'Unattempted problem',
+              acceptsSubmissions: true,
+              bestScore: 0,
+              maxScore: 100,
+              hasRuns: false,
+              hasMyRuns: false,
+            },
+          ],
+        },
+      },
+    );
+    const selector = '[data-practice-score-indicator]';
+    expect(wrapper.find(selector).exists()).toBe(false);
+
+    await wrapper.setProps({ isPracticeMode: true });
+
+    expect(wrapper.findAll(selector)).toHaveLength(1);
+    expect(wrapper.find(selector).attributes('aria-label')).toBe(
+      T.arenaContestPracticeScoreTooltip,
+    );
+  });
+
   it('Should handle breadcrumbs in course', () => {
     const wrapper = shallowMount(
       arena_NavbarProblems as ComponentOptions<Vue>,

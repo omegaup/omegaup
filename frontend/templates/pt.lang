@@ -69,6 +69,7 @@ arenaContestNotOpened = "Você precisa abrir o conjunto de problemas no modo nã
 arenaContestOrganizer = "Organizador"
 arenaContestPracticeOriginalRunsText = "Para ver as soluções do concurso original, clique [aqui](/arena/%(contestAlias)/#runs)"
 arenaContestPracticeOriginalScoreboardText = "Para ver o painel de avaliação, clique [aqui](/arena/%(contestAlias)/#ranking)"
+arenaContestPracticeScoreTooltip = "As pontuações de prática não contam para a pontuação oficial da competição."
 arenaContestProblemAdded = "O problema **%(problemAlias)** foi **adicionado**."
 arenaContestProblemChangeLog = "Registro de alteracoes de problemas"
 arenaContestProblemModified = "O problema **%(problemAlias)** foi **atualizado**."

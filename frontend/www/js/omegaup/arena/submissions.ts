@@ -18,6 +18,7 @@ interface RunSubmit {
   submitDelay: number;
   language: string;
   problemAlias: string;
+  onReady?: () => void;
 }
 
 interface SubmissionResponse {
@@ -38,6 +39,7 @@ export function submitRun({
   language,
   problemAlias,
   submitDelay,
+  onReady,
 }: RunSubmit): void {
   ui.reportEvent('submission', 'submit');
   const run: types.Run = {
@@ -60,7 +62,7 @@ export function submitRun({
     score: 0,
     language,
   };
-  updateRun({ run });
+  updateRun({ run, onReady });
 }
 
 export function submitRunFailed({
@@ -225,20 +227,33 @@ function displayRunDetails({
   };
 }
 
-export function updateRun({ run }: { run: types.Run }): void {
+export function updateRun({
+  run,
+  onReady,
+}: {
+  run: types.Run;
+  onReady?: () => void;
+}): void {
   trackRun({ run });
 
   if (run.status != 'ready') {
-    updateRunFallback({ run });
+    updateRunFallback({ run, onReady });
     return;
   }
+  onReady?.();
 }
 
-export function updateRunFallback({ run }: { run: types.Run }): void {
+export function updateRunFallback({
+  run,
+  onReady,
+}: {
+  run: types.Run;
+  onReady?: () => void;
+}): void {
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
-      .then((response) => updateRun({ run: response }))
+      .then((response) => updateRun({ run: response, onReady }))
       .catch(ui.ignoreError);
   }, 5000);
 }

@@ -71,6 +71,7 @@ const translations: { [key: string]: string; } = {
   arenaContestOrganizer: "Organiza",
   arenaContestPracticeOriginalRunsText: "Para ver los env\u00edos del concurso, da clic [aqu\u00ed](/arena/%(contestAlias)/#runs)",
   arenaContestPracticeOriginalScoreboardText: "Para ver el scoreboard original, da clic [aqu\u00ed](/arena/%(contestAlias)/#ranking)",
+  arenaContestPracticeScoreTooltip: "Los puntajes de pr\u00e1ctica no cuentan para el puntaje oficial del concurso.",
   arenaContestProblemAdded: "El problema **%(problemAlias)** fue **agregado**.",
   arenaContestProblemChangeLog: "Registro de cambios de problemas",
   arenaContestProblemModified: "El problema **%(problemAlias)** fue **actualizado**.",
