@@ -230,4 +230,42 @@ describe('Form.vue', () => {
     expect(wrapper.vm.validateForm()).toBe(true);
     wrapper.destroy();
   });
+
+  it('Should convert scoreboard percent to freeze minutes and keep minutes constant on duration change', async () => {
+    const startTime = new Date('2026-01-01T00:00:00Z');
+    // 100-minute contest.
+    const finishTime = new Date(startTime.getTime() + 100 * 60 * 1000);
+    const wrapper = shallowMount(contest_Form, {
+      propsData: {
+        update: true,
+        allLanguages: [{ py3: 'Python 3' }],
+        initialLanguages: ['py3'],
+        initialFinishTime: finishTime,
+        initialStartTime: startTime,
+        initialSubmissionsGap: 1,
+        initialScoreboard: 80,
+        initialAlias: 'contestAlias',
+        initialTitle: 'Contest Title',
+        initialDescription: 'Contest description.',
+      },
+    });
+
+    // initialScoreboard=80 on a 100-minute contest => freeze during last 20 min.
+    expect(wrapper.vm.contestDurationMinutes).toBe(100);
+    expect(wrapper.vm.scoreboardFreezeMinutes).toBe(20);
+    // The submitted percent round-trips back to 80.
+    expect(wrapper.vm.scoreboardPercent).toBe(80);
+
+    // Extend the contest to 200 minutes; freeze minutes must stay at 20.
+    const newFinishTime = new Date(startTime.getTime() + 200 * 60 * 1000);
+    await wrapper.setData({ finishTime: newFinishTime });
+
+    expect(wrapper.vm.contestDurationMinutes).toBe(200);
+    // Freeze minutes stayed constant.
+    expect(wrapper.vm.scoreboardFreezeMinutes).toBe(20);
+    // 20 min of freeze over 200 min => 90% visible.
+    expect(wrapper.vm.scoreboardPercent).toBe(90);
+
+    wrapper.destroy();
+  });
 });
