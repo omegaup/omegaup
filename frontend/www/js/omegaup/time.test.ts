@@ -104,17 +104,49 @@ describe('time', () => {
     });
 
     it('Should handle valid human readable dates', () => {
+      // formatDelta() is rendered inside strings that already supply their
+      // own preposition (e.g. "Este concurso iniciará en %(time)"), so for
+      // deltas of a month or more it must return the relative duration
+      // *without* its own "en"/"in" suffix, or the caller's string ends up
+      // reading "iniciará en en 2 meses" / "will begin in in 2 months".
       const millMapping = [
-        [{ milliseconds: 3000000000, expected: 'en alrededor de 1 mes' }],
-        [{ milliseconds: 5259492000, expected: 'en 2 meses' }],
-        [{ milliseconds: 7889238000, expected: 'en 3 meses' }],
-        [{ milliseconds: 10518984000, expected: 'en 4 meses' }],
-        [{ milliseconds: 63113904000, expected: 'en alrededor de 2 años' }],
-        [{ milliseconds: 94670856000, expected: 'en casi 3 años' }],
+        [{ milliseconds: 3000000000, expected: 'alrededor de 1 mes' }],
+        [{ milliseconds: 5259492000, expected: '2 meses' }],
+        [{ milliseconds: 7889238000, expected: '3 meses' }],
+        [{ milliseconds: 10518984000, expected: '4 meses' }],
+        [{ milliseconds: 63113904000, expected: 'alrededor de 2 años' }],
+        [{ milliseconds: 94670856000, expected: 'casi 3 años' }],
       ];
       for (const [{ milliseconds, expected }] of millMapping) {
         expect(time.formatDelta(milliseconds)).toEqual(expected);
       }
+    });
+  });
+
+  describe('formatFutureDateRelative', () => {
+    const now = new Date(0).getTime();
+    let dateNowSpy: jest.SpyInstance<number, []> | null = null;
+
+    beforeEach(() => {
+      dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+
+    afterEach(() => {
+      if (dateNowSpy) {
+        dateNowSpy.mockRestore();
+      }
+    });
+
+    it('Should add the "en" suffix by default', () => {
+      const futureDate = new Date(now + 5259492000);
+      expect(time.formatFutureDateRelative(futureDate)).toEqual('en 2 meses');
+    });
+
+    it('Should omit the suffix when addSuffix is false', () => {
+      const futureDate = new Date(now + 5259492000);
+      expect(time.formatFutureDateRelative(futureDate, false)).toEqual(
+        '2 meses',
+      );
     });
   });
 
