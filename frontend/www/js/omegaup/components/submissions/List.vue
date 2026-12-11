@@ -77,12 +77,14 @@
                   :linkify="true"
                 >
                 </omegaup-username>
-                <br />
-                <a
-                  class="school-text"
-                  :href="`/schools/profile/${submission.school_id}/`"
-                  >{{ submission.school_name }}</a
-                >
+                <template v-if="submission.school_id && submission.school_name">
+                  <br />
+                  <a
+                    class="school-text"
+                    :href="`/schools/profile/${submission.school_id}/`"
+                    >{{ submission.school_name }}</a
+                  >
+                </template>
               </td>
               <td class="text-center">
                 <a :href="`/arena/problem/${submission.alias}/`">{{
