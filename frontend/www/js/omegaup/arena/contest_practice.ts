@@ -32,6 +32,8 @@ OmegaUp.on('ready', async () => {
   time.setSugarLocale();
   const payload = types.payloadParsers.ContestPracticeDetailsPayload();
   const commonPayload = types.payloadParsers.CommonPayload();
+  let latestAppliedScoreRequest = 0;
+  let nextScoreRequest = 0;
   const activeTab = window.location.hash
     ? window.location.hash.substr(1).split('/')[0]
     : 'problems';
@@ -75,7 +77,7 @@ OmegaUp.on('ready', async () => {
     data: () => ({
       problemInfo: problemDetails,
       problem,
-      problems: payload.problems,
+      practiceScores: payload.practiceScores,
       popupDisplayed,
       showNewClarificationPopup,
       guid,
@@ -87,11 +89,22 @@ OmegaUp.on('ready', async () => {
         payload.shouldShowFirstAssociatedIdentityRunWarning,
     }),
     render: function (createElement) {
+      const scores = new Map(Object.entries(this.practiceScores));
+      const problems = payload.problems.map((problem) => {
+        const score = scores.get(problem.alias);
+        const points = (score ?? 0) * problem.maxScore;
+        return {
+          ...problem,
+          bestScore: points,
+          myBestScore: points,
+          hasMyRuns: score !== undefined,
+        };
+      });
       return createElement('omegaup-arena-contest-practice', {
         props: {
           contest: payload.contest,
           contestAdmin: payload.contestAdmin,
-          problems: this.problems,
+          problems,
           users: payload.adminPayload?.users,
           problemInfo: this.problemInfo,
           problem: this.problem,
@@ -118,9 +131,10 @@ OmegaUp.on('ready', async () => {
               type: NavigationType.ForContest,
               problem,
               target: contestPractice,
-              problems: this.problems,
+              problems,
               contestAlias: payload.contest.alias,
               contestMode: getScoreModeEnum(payload.contest.score_mode),
+              isPracticeMode: true,
             });
           },
           'show-run': (request: SubmissionRequest) => {
@@ -177,6 +191,19 @@ OmegaUp.on('ready', async () => {
                   username: commonPayload.currentUsername,
                   classname: commonPayload.userClassname,
                   problemAlias: problem.alias,
+                  onReady: () => {
+                    const request = ++nextScoreRequest;
+                    api.Contest.practiceScores({
+                      contest_alias: payload.contest.alias,
+                    })
+                      .then(({ practiceScores }) => {
+                        if (request > latestAppliedScoreRequest) {
+                          latestAppliedScoreRequest = request;
+                          this.practiceScores = practiceScores;
+                        }
+                      })
+                      .catch(ui.apiError);
+                  },
                 });
                 target.currentNextSubmissionTimestamp =
                   response.nextSubmissionTimestamp;

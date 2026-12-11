@@ -204,5 +204,27 @@ describe('submissions', () => {
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(2);
     });
+
+    it('Should call onReady once the polled run is ready', async () => {
+      const guid = 'dedup0000000000000000000000000005';
+      statusSpy
+        .mockResolvedValueOnce(makeRun(guid, 'running'))
+        .mockResolvedValue(makeRun(guid, 'ready'));
+      const onReady = jest.fn();
+
+      // A socket update starts the polling chain before the submission
+      // passes its onReady callback, which must not be dropped.
+      updateRun({ run: makeRun(guid, 'waiting') });
+      updateRun({ run: makeRun(guid, 'new'), onReady });
+
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(onReady).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+      expect(onReady).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -70,6 +70,7 @@
 	"arenaContestOrganizer": "Organizador",
 	"arenaContestPracticeOriginalRunsText": "Para ver as solu\u00e7\u00f5es do concurso original, clique [aqui](/arena/%(contestAlias)/#runs)",
 	"arenaContestPracticeOriginalScoreboardText": "Para ver o painel de avalia\u00e7\u00e3o, clique [aqui](/arena/%(contestAlias)/#ranking)",
+	"arenaContestPracticeScoreTooltip": "As pontua\u00e7\u00f5es de pr\u00e1tica n\u00e3o contam para a pontua\u00e7\u00e3o oficial da competi\u00e7\u00e3o.",
 	"arenaContestProblemAdded": "O problema **%(problemAlias)** foi **adicionado**.",
 	"arenaContestProblemChangeLog": "Registro de alteracoes de problemas",
 	"arenaContestProblemModified": "O problema **%(problemAlias)** foi **atualizado**.",

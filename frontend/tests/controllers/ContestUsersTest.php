@@ -490,6 +490,60 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
         );
     }
 
+    public function testPracticeScoresUseOnlyTheCurrentUsersPostContestPracticeRuns(): void {
+        $now = \OmegaUp\Time::get();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => new \OmegaUp\Timestamp($now - 7200),
+                'finishTime' => new \OmegaUp\Timestamp($now - 3600),
+                'admissionMode' => 'public',
+            ])
+        );
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData,
+            points: 40
+        );
+        ['identity' => $contestant] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $otherUser] = \OmegaUp\Test\Factories\User::createUser();
+
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $contestant,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 7200)
+        );
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $otherUser,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 600)
+        );
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $contestant,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 600),
+            points: 0.5,
+            verdict: 'PA'
+        );
+
+        $login = self::login($contestant);
+        $request = [
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+        ];
+        $expected = [$problemData['problem']->alias => 0.5];
+        $payload = \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
+            new \OmegaUp\Request($request)
+        )['templateProperties']['payload'];
+        $this->assertEquals($expected, $payload['practiceScores']);
+        $this->assertEquals(
+            $expected,
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request($request)
+            )['practiceScores']
+        );
+    }
+
     public function testContestPracticeForNonRegisteredUsers() {
         // Get a contest in the past
         $startTime =  new \OmegaUp\Timestamp(\OmegaUp\Time::get() - 120 * 60);
