@@ -2,7 +2,6 @@
 
 '''test contest_callback module.'''
 
-import dataclasses
 import datetime
 import json
 import os
@@ -111,7 +110,7 @@ def test_insert_contest_certificate() -> None:
             host=test_credentials.RABBITMQ_HOST
     ) as channel:
         callback = contest_callback.ContestsCallback(dbconn=dbconn.conn)
-        body = contest_callback.ContestCertificate(
+        body = database.contest.ContestCertificate(
             contest_id=contest_id,
             # setting a default value
             certificate_cutoff=3,
@@ -123,7 +122,7 @@ def test_insert_contest_certificate() -> None:
             channel=channel,
             _method=None,
             _properties=None,
-            body=json.dumps(dataclasses.asdict(body)).encode('utf-8')
+            body=json.dumps(body._asdict()).encode('utf-8')
         )
 
     with dbconn.cursor(buffered=True, dictionary=True) as cur:

@@ -112,6 +112,49 @@ def _run_get_user_problems(
     }
 
 
+def _run_get_user_problems_for_identities(
+    identities: Sequence[Tuple[int, Optional[int]]],
+    submissions: Sequence[Tuple[int, int, str, str, str]],
+    problem_owners: Sequence[Tuple[int, int]] = (),
+    group_admins: Sequence[int] = (),
+) -> Dict[int, List[int]]:
+    '''Run `get_user_problems` where identities map to users explicitly.
+
+    `identities` are `(identity_id, user_id)`. `group_admins` are identities
+    that administer every problem through a group. The result is keyed by
+    user id.
+    '''
+    user_ids = sorted({
+        user_id for _, user_id in identities if user_id is not None})
+    problem_ids = sorted({row[1] for row in submissions})
+    conn = sqlite_cursor.connect(*_USER_PROBLEMS_SCHEMA)
+    conn.executemany('INSERT INTO Identities VALUES (?, ?);', identities)
+    conn.executemany('INSERT INTO Submissions VALUES (?, ?, ?, ?, ?);',
+                     submissions)
+    conn.executemany(
+        'INSERT INTO Problems VALUES (?, ?);',
+        [(problem_id, problem_id) for problem_id in problem_ids])
+    conn.executemany('INSERT INTO ACLs VALUES (?, ?);', problem_owners)
+    conn.executemany(
+        'INSERT INTO Group_Roles VALUES (1, ?, 1);',
+        [(problem_id,) for problem_id in problem_ids if group_admins])
+    conn.executemany('INSERT INTO Groups_Identities VALUES (1, ?);',
+                     [(identity_id,) for identity_id in group_admins])
+
+    user_problems = get_user_problems(
+        cast(mysql.connector.cursor.MySQLCursorDict,
+             sqlite_cursor.SqliteCursor(conn)),
+        user_ids,
+        problem_ids,
+        [_user(user_id) for user_id in user_ids],
+        _CURRENT_MONTH,
+    )
+    return {
+        user_id: sorted(problems['solved'])
+        for user_id, problems in user_problems.items()
+    }
+
+
 class _PatchHelpersMixin(unittest.TestCase):
     '''Patches the database helpers update_ranks delegates to.'''
 
@@ -347,6 +390,82 @@ class GetUserProblemsTest(unittest.TestCase):
         self.assertEqual(empty_problems, {1: {'solved': [], 'score': 0.0}})
 
 
+class GetUserProblemsMultipleIdentitiesTest(unittest.TestCase):
+    '''`get_user_problems` counts all the identities of a user together.'''
+
+    def test_merges_the_problems_of_all_identities(self) -> None:
+        '''Problems solved with an associated identity count for the user.'''
+        solved = _run_get_user_problems_for_identities(
+            [(1, 10), (2, 10), (3, 20)],
+            [
+                (1, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+                (2, 200, 'AC', 'normal', '2026-06-06 10:00:00'),
+                (2, 300, 'AC', 'normal', '2026-06-07 10:00:00'),
+                (3, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+            ],
+        )
+
+        self.assertEqual(solved, {10: [100, 200, 300], 20: [100]})
+
+    def test_counts_a_problem_solved_by_two_identities_once(self) -> None:
+        '''The same problem solved with two identities counts once.'''
+        solved = _run_get_user_problems_for_identities(
+            [(1, 10), (2, 10)],
+            [
+                (1, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+                (2, 100, 'AC', 'normal', '2026-06-20 10:00:00'),
+            ],
+        )
+
+        self.assertEqual(solved, {10: [100]})
+
+    def test_skips_a_problem_first_solved_by_another_identity_before(
+        self,
+    ) -> None:
+        '''A problem the user already solved with another identity before the
+        month does not count when solved again with a new identity.
+        '''
+        solved = _run_get_user_problems_for_identities(
+            [(1, 10), (2, 10)],
+            [
+                (1, 100, 'AC', 'normal', '2026-05-20 10:00:00'),
+                (2, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+            ],
+        )
+
+        self.assertEqual(solved, {10: []})
+
+    def test_ignores_identities_without_a_user(self) -> None:
+        '''Runs of an identity that is not linked to a user count for no one.
+        '''
+        solved = _run_get_user_problems_for_identities(
+            [(1, 10), (2, None)],
+            [
+                (1, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+                (2, 200, 'AC', 'normal', '2026-06-05 10:00:00'),
+            ],
+        )
+
+        self.assertEqual(solved, {10: [100]})
+
+    def test_skips_problems_administered_through_a_group_identity(
+        self,
+    ) -> None:
+        '''A problem administered by a group that holds one of the user's
+        identities is dropped for that user, whichever identity solved it.
+        '''
+        solved = _run_get_user_problems_for_identities(
+            [(1, 10), (2, 10), (3, 20)],
+            [
+                (1, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+                (3, 100, 'AC', 'normal', '2026-06-05 10:00:00'),
+            ],
+            group_admins=[2],
+        )
+
+        self.assertEqual(solved, {10: [], 20: [100]})
+
+
 class ComputePointsForUserTest(_PatchHelpersMixin):
     '''Tests for `update_ranks.compute_points_for_user`.'''
 
@@ -422,7 +541,7 @@ class ComputePointsForUserTest(_PatchHelpersMixin):
 
     def test_last_12_coders_are_passed_to_eligibility(self) -> None:
         '''The last-12 winners are forwarded to the eligibility query.'''
-        last_12 = ['winner-a', 'winner-b']
+        last_12 = [11, 12]
         mocks = self._patch(
             get_last_12_coders_of_the_month=last_12,
             get_cotm_eligible_users=[],
@@ -708,25 +827,29 @@ class UpdateUserRankClassnameTest(unittest.TestCase):
                          ['user-rank-unranked'])
 
 
+# The columns the `get_cotm_eligible_users` query touches.
+_ELIGIBLE_USERS_SCHEMA = (
+    'CREATE TABLE Identities (identity_id INTEGER, user_id INTEGER, '
+    'username TEXT, country_id TEXT, gender TEXT, '
+    'current_identity_school_id INTEGER);',
+    'CREATE TABLE Submissions (submission_id INTEGER PRIMARY KEY, '
+    'identity_id INTEGER, problem_id INTEGER, verdict TEXT, type TEXT, '
+    'time TEXT);',
+    'CREATE TABLE Problems (problem_id INTEGER, visibility INTEGER, '
+    'quality_seal INTEGER, acl_id INTEGER);',
+    'CREATE TABLE Identities_Schools (identity_school_id INTEGER, '
+    'school_id INTEGER);',
+    'CREATE TABLE User_Rank_Cutoffs (score REAL, percentile REAL, '
+    'classname TEXT);',
+    'CREATE TABLE User_Rank (user_id INTEGER, score REAL);',
+    'CREATE TABLE User_Roles (user_id INTEGER, acl_id INTEGER, '
+    'role_id INTEGER);',
+    'CREATE TABLE Users (user_id INTEGER, main_identity_id INTEGER);',
+)
+
+
 class GetCotmEligibleUsersBoundaryTest(unittest.TestCase):
     '''Boundary tests for get_cotm_eligible_users.'''
-
-    _SCHEMA = (
-        'CREATE TABLE Identities (identity_id INTEGER, user_id INTEGER, '
-        'username TEXT, country_id TEXT, gender TEXT, '
-        'current_identity_school_id INTEGER);',
-        'CREATE TABLE Submissions (identity_id INTEGER, problem_id INTEGER, '
-        'verdict TEXT, type TEXT, time TEXT);',
-        'CREATE TABLE Problems (problem_id INTEGER, visibility INTEGER, '
-        'quality_seal INTEGER, acl_id INTEGER);',
-        'CREATE TABLE Identities_Schools (identity_school_id INTEGER, '
-        'school_id INTEGER);',
-        'CREATE TABLE User_Rank_Cutoffs (score REAL, percentile REAL, '
-        'classname TEXT);',
-        'CREATE TABLE User_Rank (user_id INTEGER, score REAL);',
-        'CREATE TABLE User_Roles (user_id INTEGER, acl_id INTEGER, '
-        'role_id INTEGER);',
-    )
 
     def test_excludes_submission_at_exact_start_of_next_month(self) -> None:
         '''A submission at first_day_of_next_month is not eligible.
@@ -736,13 +859,15 @@ class GetCotmEligibleUsersBoundaryTest(unittest.TestCase):
         first instant of the next month. The date-only string here reproduces
         the same inclusive boundary under SQLite.
         '''
-        conn = sqlite_cursor.connect(*self._SCHEMA)
+        conn = sqlite_cursor.connect(*_ELIGIBLE_USERS_SCHEMA)
         conn.execute(
             "INSERT INTO Identities "
             "VALUES (1, 1, 'user1', 'MX', NULL, NULL);"
         )
+        conn.execute('INSERT INTO Users VALUES (1, 1);')
         conn.execute(
             "INSERT INTO Submissions "
+            "(identity_id, problem_id, verdict, type, time) "
             "VALUES (1, 10, 'AC', 'normal', '2026-07-01');"
         )
         conn.execute('INSERT INTO Problems VALUES (10, 1, 1, 99);')
@@ -760,6 +885,96 @@ class GetCotmEligibleUsersBoundaryTest(unittest.TestCase):
             'A user whose only submission is at first_day_of_next_month '
             'should not be eligible for the current month.',
         )
+
+
+class GetCotmEligibleUsersMultipleIdentitiesTest(unittest.TestCase):
+    '''`get_cotm_eligible_users` returns one row per user.'''
+
+    def _eligible(
+        self,
+        submitting_identities: Sequence[int],
+        last_12_coders: List[int],
+        category: str = 'all',
+    ) -> List[Tuple[int, int, str]]:
+        '''Run the query and return `(user_id, identity_id, username)`.
+
+        User 10 has the main identity 1 (`alice`, female) and the associated
+        identity 2 (`school-2026:alice`, no gender), user 20 has the main
+        identity 3 (`bob`, male) and the associated identity 5
+        (`school-2026:bob`, female), and identity 4 (`unlinked`) belongs to no
+        user. Each identity in
+        `submitting_identities` has an accepted run in June, in that order.
+        '''
+        conn = sqlite_cursor.connect(*_ELIGIBLE_USERS_SCHEMA)
+        conn.executemany(
+            'INSERT INTO Identities VALUES (?, ?, ?, ?, ?, NULL);',
+            [
+                (1, 10, 'alice', 'MX', 'female'),
+                (2, 10, 'school-2026:alice', None, None),
+                (3, 20, 'bob', 'MX', 'male'),
+                (4, None, 'unlinked', 'MX', 'female'),
+                (5, 20, 'school-2026:bob', None, 'female'),
+            ])
+        conn.executemany('INSERT INTO Users VALUES (?, ?);',
+                         [(10, 1), (20, 3)])
+        conn.execute('INSERT INTO Problems VALUES (100, 1, 1, 99);')
+        conn.executemany(
+            "INSERT INTO Submissions "
+            "(identity_id, problem_id, verdict, type, time) "
+            "VALUES (?, 100, 'AC', 'normal', '2026-06-10 10:00:00');",
+            [(identity_id,) for identity_id in submitting_identities])
+
+        result = get_cotm_eligible_users(
+            cast(mysql.connector.cursor.MySQLCursorDict,
+                 sqlite_cursor.SqliteCursor(conn)),
+            _CURRENT_MONTH, _NEXT_MONTH, category, last_12_coders)
+        return [(u.user_id, u.identity_id, u.username) for u in result]
+
+    def test_lists_a_user_with_two_identities_once(self) -> None:
+        '''A user who solved with two identities appears once, as the main
+        identity.
+        '''
+        self.assertEqual(
+            self._eligible([1, 2, 3], []),
+            [(10, 1, 'alice'), (20, 3, 'bob')])
+
+    def test_lists_a_user_who_solved_only_with_an_associated_identity(
+        self,
+    ) -> None:
+        '''A user is eligible through an associated identity alone, and is
+        still reported with their main identity.
+        '''
+        self.assertEqual(self._eligible([2], []), [(10, 1, 'alice')])
+
+    def test_excludes_a_recent_winner_by_user_id(self) -> None:
+        '''A recent winner stays excluded when they solved only with an
+        associated identity.
+        '''
+        self.assertEqual(self._eligible([2, 3], [10]), [(20, 3, 'bob')])
+
+    def test_excludes_identities_without_a_user(self) -> None:
+        '''An identity that is not linked to a user is never a candidate.'''
+        self.assertEqual(self._eligible([4], []), [])
+
+    def test_lists_users_in_the_order_of_their_first_accepted_run(
+        self,
+    ) -> None:
+        '''The order, which breaks score ties, follows the first accepted run
+        of each user, whichever identity made it.
+        '''
+        self.assertEqual(
+            self._eligible([3, 2, 1], []),
+            [(20, 3, 'bob'), (10, 1, 'alice')])
+
+    def test_female_category_uses_the_main_identity_gender(self) -> None:
+        '''The category looks at the gender of the user's main identity,
+        whichever identity solved the problems.
+        '''
+        self.assertEqual(
+            self._eligible([2, 3], [], 'female'), [(10, 1, 'alice')])
+        self.assertEqual(self._eligible([5], [], 'female'), [])
+        self.assertEqual(
+            self._eligible([1, 5], [], 'female'), [(10, 1, 'alice')])
 
 
 if __name__ == '__main__':
