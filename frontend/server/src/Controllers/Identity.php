@@ -144,6 +144,10 @@ class Identity extends \OmegaUp\Controllers\Controller {
                     'identity_id' => $identity->identity_id,
                 ])
             );
+            \OmegaUp\DAO\IdentitiesOrigins::recordGroupOrigin(
+                intval($identity->identity_id),
+                intval($group->group_id)
+            );
 
             // Create IdentitySchool
             $identitySchool = new \OmegaUp\DAO\VO\IdentitiesSchools([
@@ -573,6 +577,15 @@ class Identity extends \OmegaUp\Controllers\Controller {
                         );
                         if (is_null($preexistingIdentity)) {
                             \OmegaUp\DAO\Identities::create($newIdentity);
+                            if (
+                                !is_null($newIdentity->identity_id)
+                                && !is_null($teamGroup->team_group_id)
+                            ) {
+                                \OmegaUp\DAO\IdentitiesOrigins::recordTeamGroupOrigin(
+                                    $newIdentity->identity_id,
+                                    $teamGroup->team_group_id
+                                );
+                            }
                         } else {
                             $preexistingIdentity->password = $newIdentity->password;
 
@@ -702,7 +715,11 @@ class Identity extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param string $username
      */
     public static function apiUpdateIdentityTeam(\OmegaUp\Request $r): array {
-        self::validateUpdateRequest($r);
+        $authorizedGroups = self::validateUpdateRequest(
+            $r,
+            allowGroups: false,
+            allowTeamGroups: true
+        );
         $originalUsername = $r->ensureString('original_username');
         $username = $r->ensureString('username');
         $name = $r->ensureString('name');
@@ -716,8 +733,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
         $originalIdentity = self::resolveIdentity($originalUsername);
         self::validateTargetIdentityBelongsToGroup(
             $originalIdentity,
-            $groupAlias,
-            isTeam: true
+            $authorizedGroups
         );
 
         $originalSchoolId = null;
@@ -909,6 +925,15 @@ class Identity extends \OmegaUp\Controllers\Controller {
         );
         if (is_null($preexistingIdentity)) {
             \OmegaUp\DAO\Identities::create($identity);
+            if (
+                !is_null($identity->identity_id)
+                && !is_null($group->group_id)
+            ) {
+                \OmegaUp\DAO\IdentitiesOrigins::recordGroupOrigin(
+                    $identity->identity_id,
+                    $group->group_id
+                );
+            }
         } else {
             $identity->identity_id = $preexistingIdentity->identity_id;
             $identity->user_id = $preexistingIdentity->user_id;
@@ -966,6 +991,15 @@ class Identity extends \OmegaUp\Controllers\Controller {
         );
         if (is_null($preexistingIdentity)) {
             \OmegaUp\DAO\Identities::create($identity);
+            if (
+                !is_null($identity->identity_id)
+                && !is_null($teamGroup->team_group_id)
+            ) {
+                \OmegaUp\DAO\IdentitiesOrigins::recordTeamGroupOrigin(
+                    $identity->identity_id,
+                    $teamGroup->team_group_id
+                );
+            }
         } else {
             $identity->identity_id = $preexistingIdentity->identity_id;
         }
@@ -1003,7 +1037,11 @@ class Identity extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param string $username
      */
     public static function apiUpdate(\OmegaUp\Request $r): array {
-        self::validateUpdateRequest($r);
+        $authorizedGroups = self::validateUpdateRequest(
+            $r,
+            allowGroups: true,
+            allowTeamGroups: false
+        );
         $originalUsername = $r->ensureString('original_username');
         $username = $r->ensureString('username');
         $name = $r->ensureString('name');
@@ -1020,7 +1058,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
         $originalIdentity = self::resolveIdentity($originalUsername);
         self::validateTargetIdentityBelongsToGroup(
             $originalIdentity,
-            $groupAlias
+            $authorizedGroups
         );
 
         $originalSchoolId = null;
@@ -1101,11 +1139,12 @@ class Identity extends \OmegaUp\Controllers\Controller {
             $r['password'],
             'password'
         );
-        $groupAlias = self::validateUpdateRequest($r);
+        $authorizedGroups = self::validateUpdateRequest($r);
         $identity = self::resolveIdentity($r['username']);
-        self::validateTargetIdentityBelongsToGroupOrTeam(
+        self::validateTargetIdentityBelongsToGroup(
             $identity,
-            $groupAlias
+            $authorizedGroups,
+            allowTeamUsers: true
         );
 
         \OmegaUp\SecurityTools::testStrongPassword($r['password']);
@@ -1158,18 +1197,23 @@ class Identity extends \OmegaUp\Controllers\Controller {
     }
 
     /**
-     * @param \OmegaUp\Request $r
+     * Validates that the acting identity creator owns the target group or team
+     * group and that an update payload is present.
      *
      * @throws \OmegaUp\Exceptions\InvalidParameterException
      *
-     * @return string The validated group alias.
+     * @return array{group: null|\OmegaUp\DAO\VO\Groups, teamGroup: null|\OmegaUp\DAO\VO\TeamGroups}
      *
      * @omegaup-request-param string $group_alias
      * @omegaup-request-param mixed $identities
      * @omegaup-request-param mixed $name
      * @omegaup-request-param mixed $username
      */
-    private static function validateUpdateRequest(\OmegaUp\Request $r): string {
+    private static function validateUpdateRequest(
+        \OmegaUp\Request $r,
+        bool $allowGroups = true,
+        bool $allowTeamGroups = true
+    ): array {
         $r->ensureIdentity();
         if (!\OmegaUp\Authorization::isGroupIdentityCreator($r->identity)) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
@@ -1180,10 +1224,30 @@ class Identity extends \OmegaUp\Controllers\Controller {
             'group_alias',
             fn (string $alias) => \OmegaUp\Validators::alias($alias)
         );
-        \OmegaUp\Controllers\Group::validateGroupAndOwner(
-            $groupAlias,
-            $r->identity
-        );
+        $group = $allowGroups
+            ? \OmegaUp\DAO\Groups::findByAlias($groupAlias)
+            : null;
+        $teamGroup = $allowTeamGroups
+            ? \OmegaUp\DAO\TeamGroups::getByAlias($groupAlias)
+            : null;
+        if (is_null($group) && is_null($teamGroup)) {
+            throw new \OmegaUp\Exceptions\NotFoundException(
+                'groupNotFound'
+            );
+        }
+        $authorizedGroup = (
+            !is_null($group) &&
+            \OmegaUp\Authorization::isGroupAdmin($r->identity, $group)
+        ) ? $group : null;
+        $authorizedTeamGroup = (
+            !is_null($teamGroup) &&
+            \OmegaUp\Authorization::isTeamGroupAdmin($r->identity, $teamGroup)
+        ) ? $teamGroup : null;
+        if (is_null($authorizedGroup) && is_null($authorizedTeamGroup)) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
+                'userNotAllowed'
+            );
+        }
         if (
             !is_array($r['identities']) &&
             !isset($r['username']) &&
@@ -1195,48 +1259,31 @@ class Identity extends \OmegaUp\Controllers\Controller {
                 'identities'
             );
         }
-        return $groupAlias;
+        return [
+            'group' => $authorizedGroup,
+            'teamGroup' => $authorizedTeamGroup,
+        ];
     }
 
     /**
-     * Identity creators can only manage the identities that were created for
-     * their own group, whose usernames are namespaced with the group alias
-     * (`<group_alias>:<name>` for groups, `teams:<group_alias>:<name>` for
-     * teams). Without this check, any identity creator could take over an
-     * unrelated account (including a main account) by changing its password or
-     * renaming it to a username inside their group.
+     * Identity creators can only manage unassociated identities that were
+     * originally created inside their own group or team group.
+     *
+     * @param array{group: null|\OmegaUp\DAO\VO\Groups, teamGroup: null|\OmegaUp\DAO\VO\TeamGroups} $authorizedGroups
      *
      * @throws \OmegaUp\Exceptions\ForbiddenAccessException
      */
     private static function validateTargetIdentityBelongsToGroup(
         \OmegaUp\DAO\VO\Identities $identity,
-        string $groupAlias,
-        bool $isTeam = false
-    ): void {
-        if (!self::isGroupManagedIdentity($identity, $groupAlias, $isTeam)) {
-            throw new \OmegaUp\Exceptions\ForbiddenAccessException(
-                'userNotAllowed'
-            );
-        }
-    }
-
-    /**
-     * Identity creators change team passwords through the same endpoint as
-     * regular group passwords, so the target identity may use either the
-     * `<group_alias>:<name>` or the `teams:<group_alias>:<name>` namespace.
-     *
-     * @throws \OmegaUp\Exceptions\ForbiddenAccessException
-     */
-    private static function validateTargetIdentityBelongsToGroupOrTeam(
-        \OmegaUp\DAO\VO\Identities $identity,
-        string $groupAlias
+        array $authorizedGroups,
+        bool $allowTeamUsers = false
     ): void {
         if (
-            !self::isGroupManagedIdentity($identity, $groupAlias, isTeam: false)
-            && !self::isGroupManagedIdentity(
+            !self::isGroupManagedIdentity(
                 $identity,
-                $groupAlias,
-                isTeam: true
+                $authorizedGroups['group'],
+                $authorizedGroups['teamGroup'],
+                $allowTeamUsers
             )
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
@@ -1247,20 +1294,45 @@ class Identity extends \OmegaUp\Controllers\Controller {
 
     private static function isGroupManagedIdentity(
         \OmegaUp\DAO\VO\Identities $identity,
-        string $groupAlias,
-        bool $isTeam
+        ?\OmegaUp\DAO\VO\Groups $group,
+        ?\OmegaUp\DAO\VO\TeamGroups $teamGroup,
+        bool $allowTeamUsers
     ): bool {
-        if (!is_null($identity->user_id)) {
+        if (!is_null($identity->user_id) || is_null($identity->identity_id)) {
             return false;
         }
-        $usernameParts = explode(':', strval($identity->username));
-        if ($isTeam) {
-            return count($usernameParts) === 3
-                && $usernameParts[0] === 'teams'
-                && $usernameParts[1] === $groupAlias;
+        if (
+            !is_null($group)
+            && !is_null($group->group_id)
+            && \OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInGroup(
+                $identity->identity_id,
+                $group->group_id
+            )
+        ) {
+            return true;
         }
-        return count($usernameParts) === 2
-            && $usernameParts[0] === $groupAlias;
+        if (is_null($teamGroup) || is_null($teamGroup->team_group_id)) {
+            return false;
+        }
+        if (
+            !\OmegaUp\DAO\IdentitiesOrigins::isOriginIdentityInTeamGroup(
+                $identity->identity_id,
+                $teamGroup->team_group_id
+            )
+        ) {
+            return false;
+        }
+        if (
+            !is_null(
+                \OmegaUp\DAO\Teams::getByTeamGroupIdAndIdentityId(
+                    $teamGroup->team_group_id,
+                    $identity->identity_id
+                )
+            )
+        ) {
+            return true;
+        }
+        return $allowTeamUsers;
     }
 
     public static function validateIdentity(

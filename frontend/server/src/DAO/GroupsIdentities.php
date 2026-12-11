@@ -27,11 +27,14 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
                 s.state_id,
                 sc.name as school,
                 sc.school_id as school_id,
-                IFNULL(ur.classname, "user-rank-unranked") AS classname
+                IFNULL(ur.classname, "user-rank-unranked") AS classname,
+                COALESCE(io.origin_group_id = gi.group_id, 0) AS is_origin
             FROM
                 Groups_Identities gi
             INNER JOIN
                 Identities i ON i.identity_id = gi.identity_id
+            LEFT JOIN
+                Identities_Origins io ON io.identity_id = gi.identity_id
             LEFT JOIN
                 User_Rank ur ON ur.user_id = i.user_id
             LEFT JOIN
@@ -45,14 +48,16 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
             WHERE
                 gi.group_id = ?;';
 
-        /** @var list<array{classname: string, country: null|string, country_id: null|string, gender: null|string, name: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: string}> */
+        /** @var list<array{classname: string, country: null|string, country_id: null|string, gender: null|string, is_origin: bool, name: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: string}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$group->group_id]
         );
         $identities = [];
         foreach ($rs as $row) {
-            if (!str_contains($row['username'], ':')) {
+            $isOrigin = boolval($row['is_origin']);
+            unset($row['is_origin']);
+            if (!$isOrigin) {
                 $identities[] = [
                     'username' => $row['username'],
                     'name' => $row['name'],
