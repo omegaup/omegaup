@@ -339,63 +339,67 @@ OmegaUp.on('ready', () => {
             selfGeneratedIdentities: boolean;
             numberOfContestants: number;
           }) => {
-            CSV.fetch({ file }).done((dataset: CSV.Dataset) => {
-              if (!dataset.fields) {
-                ui.error(T.groupsInvalidCsv);
-                return;
-              }
-              const records = getCSVRecords<CsvTeam>({
-                fields: dataset.fields,
-                records: dataset.records,
-                requiredFields: identityRequiredFields,
-                optionalFields: identityOptionalFields,
-              });
-              for (const {
-                username,
-                name,
-                country_id,
-                state_id,
-                gender,
-                school_name,
-                usernames,
-              } of records) {
-                identities.push({
-                  username: `teams:${payload.teamGroup.alias}:${username}`,
+            CSV.fetch({ file })
+              .done((dataset: CSV.Dataset) => {
+                if (!dataset.fields) {
+                  ui.error(T.groupsInvalidCsv);
+                  return;
+                }
+                const records = getCSVRecords<CsvTeam>({
+                  fields: dataset.fields,
+                  records: dataset.records,
+                  requiredFields: identityRequiredFields,
+                  optionalFields: identityOptionalFields,
+                });
+                for (const {
+                  username,
                   name,
-                  password: humanReadable
-                    ? generateHumanReadablePassword()
-                    : generatePassword(),
                   country_id,
                   state_id,
+                  gender,
                   school_name,
-                  gender: gender ?? 'decline',
                   usernames,
-                });
-                const members: { username: string; password?: string }[] =
-                  usernames?.split(';').map((user) => ({ username: user })) ??
-                  [];
+                } of records) {
+                  identities.push({
+                    username: `teams:${payload.teamGroup.alias}:${username}`,
+                    name,
+                    password: humanReadable
+                      ? generateHumanReadablePassword()
+                      : generatePassword(),
+                    country_id,
+                    state_id,
+                    school_name,
+                    gender: gender ?? 'decline',
+                    usernames,
+                  });
+                  const members: { username: string; password?: string }[] =
+                    usernames?.split(';').map((user) => ({ username: user })) ??
+                    [];
 
-                const group = payload.teamGroup.alias;
-                if (selfGeneratedIdentities) {
-                  const numberOfExistingUsers = members.length;
-                  const numberOfContestantsToGenerate =
-                    numberOfContestants - numberOfExistingUsers;
-                  for (let i = 0; i < numberOfContestantsToGenerate; i++) {
-                    members.push({
-                      username: `${group}:${username}_identity_${i}`,
-                      password: humanReadable
-                        ? generateHumanReadablePassword()
-                        : generatePassword(),
-                    });
+                  const group = payload.teamGroup.alias;
+                  if (selfGeneratedIdentities) {
+                    const numberOfExistingUsers = members.length;
+                    const numberOfContestantsToGenerate =
+                      numberOfContestants - numberOfExistingUsers;
+                    for (let i = 0; i < numberOfContestantsToGenerate; i++) {
+                      members.push({
+                        username: `${group}:${username}_identity_${i}`,
+                        password: humanReadable
+                          ? generateHumanReadablePassword()
+                          : generatePassword(),
+                      });
+                    }
                   }
+                  identitiesTeams[
+                    `teams:${payload.teamGroup.alias}:${username}`
+                  ] = members;
                 }
-                identitiesTeams[
-                  `teams:${payload.teamGroup.alias}:${username}`
-                ] = members;
-              }
-              ui.dismissNotifications();
-              this.userErrorRow = null;
-            });
+                ui.dismissNotifications();
+                this.userErrorRow = null;
+              })
+              .fail(() => {
+                ui.error(T.groupsInvalidCsv);
+              });
           },
         },
       });
