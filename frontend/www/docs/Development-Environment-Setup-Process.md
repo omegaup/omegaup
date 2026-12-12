@@ -149,15 +149,7 @@ git submodule update --init --recursive
 
 ### Quick Start (Fresh Clone)
 
-For a fresh clone, use this single command to clone with all submodules:
-
-```shell
-git clone --recurse-submodules https://github.com/YOURUSERNAME/omegaup
-cd omegaup
-corepack enable
-pnpm install
-pnpm test
-```
+Follow the [README quick start](https://github.com/omegaup/omegaup/blob/main/README.md#quick-start) to clone omegaUp with its submodules, enable Corepack, install dependencies, and run the tests.
 
 ## Codebase structure
 
