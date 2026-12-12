@@ -36,6 +36,17 @@ describe('Form.vue', () => {
       },
     });
 
+    const languageMultiselect = wrapper.findComponent(Multiselect);
+
+    expect(languageMultiselect.props('selectLabel')).toBe(
+      T.multiselectSelectLabel,
+    );
+    expect(languageMultiselect.props('selectedLabel')).toBe(
+      T.multiselectSelectedLabel,
+    );
+    expect(languageMultiselect.props('deselectLabel')).toBe(
+      T.multiselectDeselectLabel,
+    );
     expect(wrapper.find('div.card .card-header').text()).toContain(
       T.contestNew,
     );

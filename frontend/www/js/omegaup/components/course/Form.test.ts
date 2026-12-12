@@ -5,6 +5,7 @@ import T from '../../lang';
 
 import MarkdownEditor from '../common/MarkdownEditor.vue';
 import course_Form from './Form.vue';
+import { Multiselect } from 'vue-multiselect';
 
 const baseCourseFormProps = {
   allLanguages: { py2: 'Python 2', py3: 'Python 3' },
@@ -51,6 +52,18 @@ describe('Form.vue', () => {
     });
 
     expect(wrapper.find(selector).text()).toBe(T.courseNewFormUpdateCourse);
+
+    const languageMultiselect = wrapper.findComponent(Multiselect);
+
+    expect(languageMultiselect.props('selectLabel')).toBe(
+      T.multiselectSelectLabel,
+    );
+    expect(languageMultiselect.props('selectedLabel')).toBe(
+      T.multiselectSelectedLabel,
+    );
+    expect(languageMultiselect.props('deselectLabel')).toBe(
+      T.multiselectDeselectLabel,
+    );
   });
 
   it('Should handle admission mode as normal user', () => {
