@@ -171,13 +171,6 @@ export default class Typeahead extends Vue {
 @import '../../../../sass/main.scss';
 
 .omegaup-typeahead {
-  min-height: 38px;
-
-  .multiselect__tags {
-    min-height: 38px;
-    padding: 0.375rem 2rem 0.375rem 0.75rem;
-  }
-
   // The library collapses the search box to 0px until the menu opens. Keep it
   // typeable while nothing is selected, which is how the old tags input worked.
   &:not(.omegaup-typeahead--filled) .multiselect__input {
@@ -198,10 +191,6 @@ export default class Typeahead extends Vue {
   .multiselect__placeholder,
   .multiselect__single {
     display: none;
-  }
-
-  .multiselect__option--highlight {
-    background: $omegaup-primary--darker;
   }
 
   .multiselect__content-wrapper {

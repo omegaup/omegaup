@@ -103,7 +103,6 @@ export default class MultiTypeahead extends Vue {
 
 <style lang="scss">
 @import '../../../../sass/main.scss';
-@import './omegaup-multiselect';
 
 .omegaup-typeahead {
   &.omegaup-typeahead--multiple .multiselect__input {
