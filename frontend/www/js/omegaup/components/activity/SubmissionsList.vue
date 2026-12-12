@@ -7,6 +7,7 @@
         </div>
         <table
           v-for="(problems, user) in groupedSolvedProblems"
+          :key="user"
           class="table table-striped"
         >
           <thead>
@@ -15,8 +16,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="groups in problems">
-              <td v-for="problem in groups">
+            <tr v-for="groups in problems" :key="groups[0].alias">
+              <td v-for="problem in groups" :key="problem.alias">
                 <a :href="`/arena/problem/${problem.alias}/`">{{
                   problem.title
                 }}</a>
@@ -34,6 +35,7 @@
         </div>
         <table
           v-for="(problems, user) in groupedUnsolvedProblems"
+          :key="user"
           class="table table-striped"
         >
           <thead>
@@ -42,8 +44,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="groups in problems">
-              <td v-for="problem in groups">
+            <tr v-for="groups in problems" :key="groups[0].alias">
+              <td v-for="problem in groups" :key="problem.alias">
                 <a :href="`/arena/problem/${problem.alias}/`">{{
                   problem.title
                 }}</a>

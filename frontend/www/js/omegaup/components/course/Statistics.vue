@@ -7,7 +7,11 @@
     <div>
       <div class="d-flex justify-content-center">
         <select v-model="selected" class="text-center">
-          <option v-for="option in options" :value="option.value">
+          <option
+            v-for="option in options"
+            :key="option.id"
+            :value="option.value"
+          >
             {{ option.text }}
           </option>
         </select>
@@ -52,24 +56,51 @@ export default class Statistics extends Vue {
   // chart options
   selected = this.completedScoreChartOptions;
   options = [
-    { value: this.averageChartOptions, text: T.courseStatisticsAverageScore },
     {
+      id: 'average',
+      value: this.averageChartOptions,
+      text: T.courseStatisticsAverageScore,
+    },
+    {
+      id: 'completed',
       value: this.completedScoreChartOptions,
       text: T.courseStatisticsStudentsCompleted,
     },
     {
+      id: 'highScore',
       value: this.highScoreChartOptions,
       text: T.courseStatisticsStudentsAbove,
     },
     {
+      id: 'lowScore',
       value: this.lowScoreChartOptions,
       text: T.courseStatisticsStudentsScored,
     },
-    { value: this.runsChartOptions, text: T.courseStatisticsAverageRuns },
-    { value: this.verdictChartOptions, text: T.courseStatisticsVerdicts },
-    { value: this.varianceChartOptions, text: T.courseStatisticsVariance },
-    { value: this.minimumChartOptions, text: T.courseStatisticsMinimumScore },
-    { value: this.maximumChartOptions, text: T.courseStatisticsMaximumScore },
+    {
+      id: 'runs',
+      value: this.runsChartOptions,
+      text: T.courseStatisticsAverageRuns,
+    },
+    {
+      id: 'verdicts',
+      value: this.verdictChartOptions,
+      text: T.courseStatisticsVerdicts,
+    },
+    {
+      id: 'variance',
+      value: this.varianceChartOptions,
+      text: T.courseStatisticsVariance,
+    },
+    {
+      id: 'minimum',
+      value: this.minimumChartOptions,
+      text: T.courseStatisticsMinimumScore,
+    },
+    {
+      id: 'maximum',
+      value: this.maximumChartOptions,
+      text: T.courseStatisticsMaximumScore,
+    },
   ];
   // get chart options
   get varianceChartOptions() {
