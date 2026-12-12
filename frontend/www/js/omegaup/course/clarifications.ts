@@ -3,6 +3,7 @@ import { types } from '../api_types';
 import Vue from 'vue';
 import * as api from '../api';
 import * as ui from '../ui';
+import type { ClarificationUpdate } from '../arena/clarifications';
 
 import course_Clarifications from '../components/course/Clarifications.vue';
 
@@ -24,7 +25,7 @@ OmegaUp.on('ready', () => {
           page: payload.page,
         },
         on: {
-          'clarification-response': (clarification: types.Clarification) => {
+          'clarification-response': (clarification: ClarificationUpdate) => {
             api.Clarification.update(clarification)
               .then(() => window.location.reload())
               .catch(ui.apiError);

@@ -12,6 +12,35 @@ namespace OmegaUp\DAO;
  * @psalm-type Clarification=array{answer: null|string, assignment_alias?: null|string, author: string, clarification_id: int, contest_alias?: null|string, message: string, problem_alias: string, public: bool, receiver: null|string, time: \OmegaUp\Timestamp}
  */
 class Clarifications extends \OmegaUp\DAO\Base\Clarifications {
+    public static function updateResponse(
+        int $clarificationId,
+        ?string $answer,
+        ?string $message,
+        ?bool $public,
+        \OmegaUp\Timestamp $time
+    ): int {
+        // Check visibility in the write so a concurrent edit cannot undo publication.
+        $sql = '
+            UPDATE Clarifications
+            SET
+                answer = COALESCE(?, answer),
+                message = COALESCE(?, message),
+                public = COALESCE(?, public),
+                time = ?
+            WHERE clarification_id = ?
+                AND (? = 0 OR public = 0)';
+        $connection = \OmegaUp\MySQLConnection::getInstance();
+        $connection->Execute($sql, [
+            $answer,
+            $message,
+            is_null($public) ? null : intval($public),
+            \OmegaUp\DAO\DAO::toMySQLTimestamp($time),
+            $clarificationId,
+            intval($public === false),
+        ]);
+        return $connection->Affected_Rows();
+    }
+
     /**
      * @return array{clarifications: list<Clarification>, totalRows: int}
      */
