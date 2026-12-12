@@ -38,6 +38,42 @@ describe('Signup.vue', () => {
     setOptionsMock.mockClear();
   });
 
+  it.each([false, true])(
+    'updates password feedback as either input changes (birth-date form: %s)',
+    async (useSignupFormWithBirthDate) => {
+      const wrapper = mount(Signup, {
+        propsData: { validateRecaptcha: false, useSignupFormWithBirthDate },
+      });
+      const password = wrapper.get('input[data-signup-password]');
+      const confirmation = wrapper.get('input[data-signup-repeat-password]');
+      const status = wrapper.get('[role="status"]');
+      expect(confirmation.attributes('aria-describedby')).toBe(
+        status.attributes('id'),
+      );
+
+      await password.setValue('example');
+      expect(status.text()).toBe('');
+      expect(confirmation.classes()).not.toContain('is-valid');
+      expect(confirmation.classes()).not.toContain('is-invalid');
+
+      await confirmation.setValue('Example');
+      expect(status.text()).toBe(T.passwordMismatch);
+      expect(confirmation.classes()).toContain('is-invalid');
+      expect(confirmation.attributes('aria-invalid')).toBe('true');
+
+      await password.setValue('Example');
+      expect(status.text()).toBe(T.passwordResetPasswordsMatch);
+      expect(confirmation.classes()).toContain('is-valid');
+      expect(confirmation.attributes('aria-invalid')).toBe('false');
+
+      await confirmation.setValue('');
+      expect(status.text()).toBe('');
+      expect(confirmation.classes()).not.toContain('is-valid');
+      expect(confirmation.classes()).not.toContain('is-invalid');
+      wrapper.destroy();
+    },
+  );
+
   // Shared factory for mounting the component
   function createWrapper(
     propsData: Record<string, unknown> = {},
