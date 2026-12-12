@@ -1,7 +1,31 @@
 .omegaup-multiselect {
-  .multiselect__tag,
+  .multiselect__tag {
+    background: var(--omegaup-multiselect-tag-background-color);
+  }
+
   .multiselect__option--highlight,
   .multiselect__option--highlight::after {
     background: $omegaup-primary--darker;
+  }
+
+  .multiselect__tag-icon:focus,
+  .multiselect__tag-icon:hover {
+    background: transparent;
+  }
+
+  .multiselect__tag-icon::after {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    line-height: 12px;
+    border-radius: 3px;
+    color: #fff;
+    vertical-align: middle;
+  }
+
+  .multiselect__tag-icon:focus::after,
+  .multiselect__tag-icon:hover::after {
+    background: var(--omegaup-multiselect-tag-remove-hover-background-color);
+    color: #fff;
   }
 }
