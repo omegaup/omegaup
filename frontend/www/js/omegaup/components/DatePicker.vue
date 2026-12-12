@@ -62,10 +62,10 @@ export default defineComponent({
   },
   computed: {
     minDateStr(): string | undefined {
-      return this.min?.toISOString()?.split('T')?.[0];
+      return this.min ? time.formatDateLocal(this.min) : undefined;
     },
     maxDateStr(): string | undefined {
-      return this.max?.toISOString()?.split('T')?.[0];
+      return this.max ? time.formatDateLocal(this.max) : undefined;
     },
   },
   watch: {
