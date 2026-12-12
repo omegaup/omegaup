@@ -27,6 +27,7 @@
               :width="160"
             ></toggle-button>
             <multiselect
+              class="omegaup-multiselect"
               v-model="selectedTags"
               :options="filteredTags"
               :multiple="true"
@@ -226,6 +227,11 @@ export default class ProblemFinderWizard extends Vue {
 }
 </script>
 
+<style lang="scss">
+@import '../../../../sass/main.scss';
+@import '../common/omegaup-multiselect';
+</style>
+
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 .modal-mask {
@@ -258,14 +264,13 @@ export default class ProblemFinderWizard extends Vue {
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__tag {
-  font-size: 1em;
+::v-deep .multiselect__option--highlight,
+.vue-slider-process {
   background-color: var(--finder-wizard-slider-process-background-color);
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__option--highlight,
-.vue-slider-process {
+::v-deep .multiselect__option--highlight::after {
   background-color: var(--finder-wizard-slider-process-background-color);
 }
 
