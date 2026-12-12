@@ -8,6 +8,8 @@
 
 <script lang="ts">
 import { Vue, Component, Emit, Prop, Ref, Watch } from 'vue-property-decorator';
+import { icon } from '@fortawesome/fontawesome-svg-core';
+import { faCopy } from '@fortawesome/free-solid-svg-icons';
 import * as markdown from '../../markdown';
 import * as ui from '../../ui';
 import { types } from '../../api_types';
@@ -77,29 +79,39 @@ export default class ProblemMarkdown extends Vue {
     this.root.innerHTML = this.html;
     this.root
       .querySelectorAll(
-        '[data-markdown-statement] > pre, .sample_io > tbody > tr > td:first-of-type > pre',
+        ':scope > pre, .sample_io > tbody > tr > td:nth-child(-n + 2) > pre',
       )
-      .forEach((preElement) => {
-        if (!preElement.firstChild) {
-          return;
-        }
-        const inputValue = (preElement as HTMLElement).innerText;
+      .forEach((pre) => {
+        const value = pre.textContent;
+        if (!value) return;
 
-        const clipboardButton = document.createElement('button');
-        clipboardButton.appendChild(document.createTextNode('📋'));
-        clipboardButton.title = T.wordsCopyToClipboard;
-        clipboardButton.className = 'clipboard btn btn-light';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'clipboard btn btn-sm';
+        button.title = T.wordsCopyToClipboard;
+        button.setAttribute('aria-label', T.wordsCopyToClipboard);
+        button.appendChild(icon(faCopy).node[0]);
 
-        clipboardButton.addEventListener('click', (event: Event) => {
-          event.preventDefault();
+        const status = document.createElement('span');
+        status.setAttribute('role', 'status');
+        button.appendChild(status);
+        let resetFeedback: number;
+        let copying = false;
+        button.addEventListener('click', async (event) => {
           event.stopPropagation();
-          ui.copyToClipboard(inputValue);
+          if (copying) return;
+          copying = true;
+          window.clearTimeout(resetFeedback);
+          status.textContent = '';
+          const copied = await ui.copyToClipboard(value);
+          copying = false;
+          if (!copied) return;
+          status.textContent = T.wordsCopiedToClipboard;
+          resetFeedback = window.setTimeout(() => {
+            status.textContent = '';
+          }, 1500);
         });
-
-        (preElement.parentElement as HTMLElement).insertBefore(
-          clipboardButton,
-          preElement,
-        );
+        pre.before(button);
       });
     if (!window.MathJax?.startup) {
       window.MathJax = {
@@ -291,14 +303,24 @@ export default class ProblemMarkdown extends Vue {
     font-size: 90%;
   }
 
+  button.clipboard {
+    color: inherit;
+    border-color: var(--markdown-button-clipboard-border-color);
+    line-height: 1;
+
+    [role='status']:not(:empty) {
+      margin-left: 0.35em;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+  }
+
   td > button.clipboard {
     float: right;
-    border-color: var(--markdown-button-clipboard-border-color);
     margin-left: 0.5em;
-    margin-right: -6px;
-    margin-top: -6px;
-    padding: 3px;
-    font-size: 90%;
   }
 
   figure {
@@ -368,10 +390,6 @@ export default class ProblemMarkdown extends Vue {
         padding: 3px;
         font-size: 80%;
       }
-    }
-
-    tr td:first-child pre {
-      margin-right: 31px;
     }
   }
 
