@@ -27,8 +27,8 @@
               :width="160"
             ></toggle-button>
             <multiselect
-              class="omegaup-multiselect"
               v-model="selectedTags"
+              class="omegaup-multiselect"
               :options="filteredTags"
               :multiple="true"
               :internal-search="false"
