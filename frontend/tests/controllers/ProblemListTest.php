@@ -136,6 +136,109 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * @return list<array{0: list<list<string>>, 1: list<string>, 2: list<string>, 3: list<int>}>
+     */
+    public function problemListWithExcludedTagsProvider(): array {
+        return [
+            // No included tags and one excluded tag.
+            [
+                [
+                    ['problemTagArrays'],
+                    ['problemTagBigData'],
+                    ['problemTagArrays', 'problemTagBigData'],
+                    ['problemTagGreedyAlgorithms'],
+                ],
+                [],
+                ['problemTagBigData'],
+                [0, 3],
+            ],
+            // One included tag and two excluded tags.
+            [
+                [
+                    ['problemTagArrays'],
+                    ['problemTagArrays', 'problemTagBigData'],
+                    ['problemTagArrays', 'problemTagGreedyAlgorithms'],
+                    ['problemTagArrays', 'problemTagBigData', 'problemTagGreedyAlgorithms'],
+                ],
+                ['problemTagArrays'],
+                ['problemTagBigData', 'problemTagGreedyAlgorithms'],
+                [0],
+            ],
+            // Two included tags and one excluded tag.
+            [
+                [
+                    ['problemTagArrays', 'problemTagBigData'],
+                    ['problemTagArrays', 'problemTagBigData', 'problemTagGreedyAlgorithms'],
+                    ['problemTagArrays'],
+                    ['problemTagBigData', 'problemTagGreedyAlgorithms'],
+                ],
+                ['problemTagArrays', 'problemTagBigData'],
+                ['problemTagGreedyAlgorithms'],
+                [0],
+            ],
+            // One included tag and no excluded tags.
+            [
+                [
+                    ['problemTagArrays'],
+                    ['problemTagArrays', 'problemTagBigData'],
+                    ['problemTagBigData'],
+                    ['problemTagArrays', 'problemTagGreedyAlgorithms'],
+                ],
+                ['problemTagArrays'],
+                [],
+                [0, 1, 3],
+            ],
+        ];
+    }
+
+    /**
+     * @param list<list<string>> $problemTags
+     * @param list<string> $includedTags
+     * @param list<string> $excludedTags
+     * @param list<int> $expectedProblemIndexes
+     *
+     * @dataProvider problemListWithExcludedTagsProvider
+     */
+    public function testProblemListWithExcludedTags(
+        array $problemTags,
+        array $includedTags,
+        array $excludedTags,
+        array $expectedProblemIndexes
+    ) {
+        $problemData = [];
+        foreach ($problemTags as $i => $tags) {
+            $problemData[$i] = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'visibility' => 'promoted',
+                ])
+            );
+            foreach ($tags as $tag) {
+                \OmegaUp\Test\Factories\Problem::addTag(
+                    $problemData[$i],
+                    $tag,
+                    public: 1
+                );
+            }
+        }
+
+        $response = \OmegaUp\Controllers\Problem::apiList(new \OmegaUp\Request([
+            'tag' => $includedTags,
+            'require_all_tags' => true,
+            'excluded_tag' => $excludedTags,
+            'rowcount' => 1000,
+        ]));
+        $expectedAliases = array_map(
+            fn ($i) => $problemData[$i]['request']['problem_alias'],
+            $expectedProblemIndexes
+        );
+
+        $this->assertEqualsCanonicalizing(
+            $expectedAliases,
+            array_column($response['results'], 'alias')
+        );
+    }
+
+    /**
      * Gets the list of problems
      */
     public function testProblemList() {
@@ -1919,6 +2022,77 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         );
 
         $this->assertSame(1, $apiListResponse['total']);
+    }
+
+    public function testProblemListForUnder13User() {
+        // Create three problems, but just the first two will have a quality seal
+        $n = 3;
+        $expectedProblemAliases = [];
+        $tags = [
+            ['problemTagBitManipulation', 'problemTagRecursion'],
+            ['problemTagMatrices', 'problemTagNumberTheory'],
+        ];
+
+        $reviewerLogin = self::login(
+            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
+        );
+
+        foreach (range(0, $n - 1) as $i) {
+            $problemNumber = $n - $i;
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'alias' => "testproblem{$problemNumber}",
+                    'title' => "Test problem {$problemNumber}",
+                ])
+            );
+
+            if ($i < count($tags)) {
+                $problemAlias = $problemData['request']['problem_alias'];
+
+                \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+                    'auth_token' => $reviewerLogin->auth_token,
+                    'problem_alias' => $problemAlias,
+                    'nomination' => 'quality_tag',
+                    'contents' => json_encode([
+                        'quality_seal' => true,
+                        'tag' => 'problemLevelBasicIntroductionToProgramming',
+                        'tags' => $tags[$i],
+                    ]),
+                ]));
+
+                $expectedProblemAliases[] = $problemAlias;
+            }
+        }
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser(
+            new \OmegaUp\Test\Factories\UserParams([
+                'birthDate' => strtotime('-10 year', \OmegaUp\Time::get()),
+            ])
+        );
+        $login = self::login($identity);
+
+        $response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'only_quality_seal' => false, // Should be ignored for U13 users
+            ])
+        )['templateProperties']['payload'];
+
+        $this->assertCount(
+            count(
+                $expectedProblemAliases
+            ),
+            $response['problems']
+        );
+
+        foreach ($expectedProblemAliases as $problemAlias) {
+            $this->assertArrayContainsWithPredicate(
+                $response['problems'],
+                fn ($problem) => $problem['alias'] === $problemAlias
+            );
+        }
     }
 
     /**

@@ -1771,72 +1771,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
-    public function testGetGlobalDifficultyAndQuality() {
-        $problemData = [];
-        $problemData[0] = \OmegaUp\Test\Factories\Problem::createProblem();
-        $problemData[1] = \OmegaUp\Test\Factories\Problem::createProblem();
-        self::setUpSyntheticSuggestions($problemData);
-
-        $globalContents = \OmegaUp\DAO\QualityNominations::getAllNominations();
-        $actualGlobals = \OmegaUp\DAO\QualityNominations::calculateGlobalDifficultyAndQuality(
-            $globalContents
-        );
-        $expectedGlobals = [23 / 13 /*quality*/, 54 / 16 /*difficulty*/];
-
-        $this->assertSame($expectedGlobals, $actualGlobals);
-    }
-
-    public function testGetSuggestionRowMap() {
-        $problemData = [];
-        $problemData[0] = \OmegaUp\Test\Factories\Problem::createProblem();
-        $problemData[1] = \OmegaUp\Test\Factories\Problem::createProblem();
-        self::setUpSyntheticSuggestions($problemData);
-        $contents = [];
-        $actualResult = [];
-        $expectedResult = [];
-        $contents[0] = \OmegaUp\DAO\QualityNominations::getAllSuggestionsPerProblem(
-            $problemData[0]['problem']->problem_id
-        );
-        $actualResult[0] = \OmegaUp\DAO\QualityNominations::calculateProblemSuggestionAggregates(
-            $contents[0]
-        );
-        $contents[1] = \OmegaUp\DAO\QualityNominations::getAllSuggestionsPerProblem(
-            $problemData[1]['problem']->problem_id
-        );
-        $actualResult[1] = \OmegaUp\DAO\QualityNominations::calculateProblemSuggestionAggregates(
-            $contents[1]
-        );
-
-        $expectedResult[0] = [
-            'quality_sum' => 13,
-            'quality_n' => 7,
-            'difficulty_sum' => 25,
-            'difficulty_n' => 7,
-            'tags_n' => 15,
-            'tags' => [
-                'problemTopicDynamicProgramming' => 6,
-                'problemTopicMath' => 6,
-                'problemTopicMatrices' => 1,
-                'problemTopicGreedy' => 2,
-                ]
-            ];
-        $expectedResult[1] = [
-            'quality_sum' => 10,
-            'quality_n' => 6,
-            'difficulty_sum' => 29,
-            'difficulty_n' => 9,
-            'tags_n' => 15,
-            'tags' => [
-                'problemTopicSorting' => 6,
-                'problemTopicGeometry' => 4,
-                'problemTopicMatrices' => 1,
-                'problemTopicMath' => 2,
-                'problemTopicDynamicProgramming' => 2,
-            ],
-        ];
-        $this->assertSame($expectedResult, $actualResult);
-    }
-
     /*
         Creates 5 problems and 5 users.
          - The first time the cronjob is executed, the problems are voted by
@@ -2043,6 +1977,114 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
                 'problemTopicSorting',
                 'problemRestrictedTagLanguage'
             ]
+        );
+    }
+
+    /**
+     * Creates a problem and `$numUsers` new users who have solved it.
+     *
+     * @return array{0: string, 1: list<\OmegaUp\DAO\VO\Identities>}
+     */
+    private static function createProblemSolvedByUsers(int $numUsers): array {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $identities = [];
+        for ($i = 0; $i < $numUsers; $i++) {
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+            $identities[] = $identity;
+        }
+        return [$problemData['request']['problem_alias'], $identities];
+    }
+
+    private static function createSuggestionWithScores(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias,
+        int $difficulty,
+        int $quality
+    ): void {
+        \OmegaUp\Test\Factories\QualityNomination::createSuggestion(
+            $identity,
+            $problemAlias,
+            $difficulty,
+            $quality,
+            null, /* tags */
+            false /* beforeAC */
+        );
+    }
+
+    private static function createDemotion(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias
+    ): void {
+        $login = self::login($identity);
+        \OmegaUp\Controllers\QualityNomination::apiCreate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'problem_alias' => $problemAlias,
+                'nomination' => 'demotion',
+                'contents' => json_encode([
+                    'rationale' => 'ew',
+                    'reason' => 'offensive',
+                ]),
+            ])
+        );
+    }
+
+    /**
+     * A demotion filed after a suggestion must not hide that suggestion from
+     * the problem's aggregated feedback.
+     */
+    public function testAggregateFeedbackKeepsSuggestionFollowedByDemotion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+    }
+
+    /**
+     * Only the latest suggestion of each user counts, even when another kind
+     * of nomination is filed after it.
+     */
+    public function testAggregateFeedbackCountsOnlyLatestSuggestion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        // The first user files an older suggestion that the next one replaces.
+        self::createSuggestionWithScores($identities[0], $problemAlias, 0, 0);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'Only the latest suggestion of each user must be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'Only the latest suggestion of each user must be counted.'
         );
     }
 
@@ -2618,68 +2660,6 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
             3,
             ['problemTopicGeometry', 'problemTopicMath'],
             false
-        );
-    }
-
-    public function testMostVotedTags() {
-        $tags = [
-            'problemTopicDynamicProgramming' => 15,
-            'problemTopicGraphTheory' => 10,
-            'problemTopicBinarySearch' => 5,
-            'problemTopicMath' => 2,
-            'problemTopicGreedy' => 1,
-        ];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.25),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory', 'problemTopicBinarySearch']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.5),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.9),
-            ['problemTopicDynamicProgramming']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.9),
-            ['problemTopicDynamicProgramming']
-        );
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags($tags, 0.01),
-            ['problemTopicDynamicProgramming', 'problemTopicGraphTheory', 'problemTopicBinarySearch', 'problemTopicMath', 'problemTopicGreedy']
-        );
-
-        $tagsWithLittleVotes = [
-            'problemTopicDynamicProgramming' => 2,
-            'problemTopicGraphTheory' => 1,
-        ];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags(
-                $tagsWithLittleVotes,
-                0.25
-            ),
-            [],
-            'There must be at least 5 votes.'
-        );
-
-        $tooManyTagsWithMaxVotes = [
-            'T1' => 9, 'T2' => 9, 'T3' => 9, 'T4' => 9, 'T5' => 9, 'T6' => 9,
-            'T7' => 9, 'T8' => 9, 'T9' => 9, 'T10' => 9, 'T11' => 9, 'T12' => 9];
-
-        $this->assertSame(
-            \OmegaUp\DAO\QualityNominations::mostVotedTags(
-                $tooManyTagsWithMaxVotes,
-                0.25
-            ),
-            [],
-            'There must be a maximum number of tags to be assigned.'
         );
     }
 

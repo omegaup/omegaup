@@ -381,6 +381,7 @@ CREATE TABLE `Courses` (
   KEY `school_id` (`school_id`),
   KEY `idx_admission_mode_recommended_archived` (`archived`,`admission_mode`,`recommended`),
   KEY `idx_courses_name` (`name`),
+  KEY `idx_courses_start_time` (`start_time`),
   CONSTRAINT `fk_ca_acl_id` FOREIGN KEY (`acl_id`) REFERENCES `ACLs` (`acl_id`),
   CONSTRAINT `fk_cg_student_group_id` FOREIGN KEY (`group_id`) REFERENCES `Groups_` (`group_id`),
   CONSTRAINT `fk_school_id` FOREIGN KEY (`school_id`) REFERENCES `Schools` (`school_id`)
@@ -445,9 +446,13 @@ CREATE TABLE `Emails` (
   `email_id` int NOT NULL AUTO_INCREMENT,
   `email` varchar(100) DEFAULT NULL,
   `user_id` int DEFAULT NULL,
+  `verified` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si el usuario comprobó que tiene acceso a este correo',
+  `verification_id` varchar(50) DEFAULT NULL COMMENT 'Token pendiente de verificación de este correo',
+  `verification_expires_at` timestamp NULL DEFAULT NULL COMMENT 'Fecha límite para usar el token de verificación',
   PRIMARY KEY (`email_id`),
   UNIQUE KEY `email_UNIQUE` (`email`),
   KEY `user_id` (`user_id`),
+  KEY `verification_id` (`verification_id`),
   CONSTRAINT `user_id` FOREIGN KEY (`user_id`) REFERENCES `Users` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Esta tabla permite tener varios emails por persona';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -720,6 +725,7 @@ CREATE TABLE `Notifications` (
 CREATE TABLE `Permissions` (
   `permission_id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(50) NOT NULL COMMENT 'El nombre corto del permiso.',
+  `resource_type` enum('entrypoint','endpoint','capability') NOT NULL COMMENT 'Tipo de recurso que protege el permiso: página, API o capacidad.',
   `description` varchar(100) NOT NULL COMMENT 'La descripción humana del permiso.',
   PRIMARY KEY (`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Establece los permisos que se pueden dar a los roles.';
@@ -788,7 +794,7 @@ CREATE TABLE `Problem_Health_Checks` (
   `severity` enum('warning','error') NOT NULL DEFAULT 'warning',
   `detail` varchar(255) DEFAULT NULL COMMENT 'Explicación legible de lo que se detectó',
   `first_detected_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'La primera vez que se detectó, se conserva entre ejecuciones',
-  `last_seen_at` datetime NOT NULL COMMENT 'La última ejecución en la que se seguía detectando',
+  `last_seen_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'La última ejecución en la que se seguía detectando',
   `resolved_at` datetime DEFAULT NULL COMMENT 'Cuando dejó de detectarse, NULL si sigue vigente',
   PRIMARY KEY (`check_id`),
   UNIQUE KEY `unique_problem_check` (`problem_id`,`check_type`),
@@ -1453,6 +1459,8 @@ CREATE TABLE `User_Readme_Report_Log` (
   `readme_id` int NOT NULL COMMENT 'README reportado',
   `reporter_user_id` int NOT NULL COMMENT 'Usuario que hizo el reporte',
   `report_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Fecha y hora del reporte',
+  `reason` varchar(255) DEFAULT NULL COMMENT 'Motivo por el cual se reportó el README',
+  `detail` text COMMENT 'Detalles adicionales sobre el reporte proporcionados por el usuario',
   PRIMARY KEY (`readme_id`,`reporter_user_id`),
   KEY `readme_id` (`readme_id`),
   KEY `reporter_user_id` (`reporter_user_id`),

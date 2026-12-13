@@ -303,8 +303,82 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
         return [
             [-1, 'parameterNumberTooSmall'],
             [0, 'parameterNumberTooSmall'],
+            [11, 'parameterNumberTooLarge'],
             [12, 'parameterNumberTooLarge'],
         ];
+    }
+
+    /**
+     * A PHPUnit data provider for valid number of contestants.
+     *
+     * @return list<array{0: int}>
+     */
+    public function validNumberOfContestantsProvider(): array {
+        return [
+            [1],
+            [10],
+        ];
+    }
+
+    /**
+     * Create teams group with valid number of contestants test
+     *
+     * @dataProvider validNumberOfContestantsProvider
+     */
+    public function testCreateTeamsGroupWithValidNumberOfContestants(
+        int $numberOfContestants
+    ) {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+
+        $login = self::login($identity);
+        $alias = \OmegaUp\Test\Utils::createRandomString();
+
+        \OmegaUp\Controllers\TeamsGroup::apiCreate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'name' => \OmegaUp\Test\Utils::createRandomString(),
+                'alias' => $alias,
+                'description' => \OmegaUp\Test\Utils::createRandomString(),
+                'numberOfContestants' => $numberOfContestants,
+            ])
+        );
+
+        $teamsGroup = \OmegaUp\DAO\TeamGroups::getByAlias($alias);
+        $this->assertNotNull($teamsGroup);
+        $this->assertSame(
+            $numberOfContestants,
+            $teamsGroup->number_of_contestants
+        );
+    }
+
+    /**
+     * Create number of contestants in teams group test
+     *
+     * @dataProvider numberOfContestantsProvider
+     */
+    public function testCreateNumberOfContestantsInTeamsGroup(
+        int $numberOfContestants,
+        string $displayedException
+    ) {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+
+        $login = self::login($identity);
+        $alias = \OmegaUp\Test\Utils::createRandomString();
+
+        try {
+            \OmegaUp\Controllers\TeamsGroup::apiCreate(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'name' => \OmegaUp\Test\Utils::createRandomString(),
+                    'alias' => $alias,
+                    'description' => \OmegaUp\Test\Utils::createRandomString(),
+                    'numberOfContestants' => $numberOfContestants,
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame($displayedException, $e->getMessage());
+        }
     }
 
     /**
@@ -339,6 +413,7 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
                     'numberOfContestants' => $numberOfContestants,
                 ])
             );
+            $this->fail('Should have thrown an InvalidParameterException');
         } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
             $this->assertSame($displayedException, $e->getMessage());
         }
@@ -1755,5 +1830,238 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
         } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
             $this->assertSame('U13CannotPerform', $e->getMessage());
         }
+    }
+
+    public function testBulkCreateForTeamsWithInvalidUsernamesJson(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode([[
+                        'username' => "teams:{$teamGroup->alias}:team1",
+                        'name' => 'Team 1',
+                        'usernames' => 'invalid-json',
+                        'country_id' => '',
+                        'state_id' => '',
+                        'gender' => 'decline',
+                        'school_name' => 'School 1',
+                    ]]),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('usernames', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithScalarUsernames(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode([[
+                        'username' => "teams:{$teamGroup->alias}:team1",
+                        'name' => 'Team 1',
+                        'usernames' => '123',
+                        'country_id' => '',
+                        'state_id' => '',
+                        'gender' => 'decline',
+                        'school_name' => 'School 1',
+                    ]]),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('usernames', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithInvalidIdentitiesShape(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode(['invalid_team_item']),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('team_identities', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithInvalidMemberShape(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode([[
+                        'username' => "teams:{$teamGroup->alias}:team1",
+                        'name' => 'Team 1',
+                        'usernames' => json_encode(['invalid_member_string']),
+                        'country_id' => '',
+                        'state_id' => '',
+                        'gender' => 'decline',
+                        'school_name' => 'School 1',
+                    ]]),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('usernames', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithZeroStringUsernames(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode([[
+                        'username' => "teams:{$teamGroup->alias}:team1",
+                        'name' => 'Team 1',
+                        'usernames' => '0',
+                        'country_id' => '',
+                        'state_id' => '',
+                        'gender' => 'decline',
+                        'school_name' => 'School 1',
+                    ]]),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('usernames', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithNonStringUsernames(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_group_alias' => $teamGroup->alias,
+                    'team_identities' => json_encode([[
+                        'username' => "teams:{$teamGroup->alias}:team1",
+                        'name' => 'Team 1',
+                        'usernames' => 0,
+                        'country_id' => '',
+                        'state_id' => '',
+                        'gender' => 'decline',
+                        'school_name' => 'School 1',
+                    ]]),
+                ])
+            );
+            $this->fail('Should have thrown an InvalidParameterException');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('usernames', $e->parameter);
+        }
+    }
+
+    public function testBulkCreateForTeamsWithNullUsernames(): void {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        $response = \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+            new \OmegaUp\Request([
+                'auth_token' => $creatorLogin->auth_token,
+                'team_group_alias' => $teamGroup->alias,
+                'team_identities' => json_encode([[
+                    'username' => "teams:{$teamGroup->alias}:team1",
+                    'name' => 'Team 1',
+                    'password' => \OmegaUp\Test\Utils::createRandomString(),
+                    'usernames' => null,
+                    'country_id' => '',
+                    'state_id' => '',
+                    'gender' => 'decline',
+                    'school_name' => 'School 1',
+                ]]),
+            ])
+        );
+        $this->assertSame('ok', $response['status']);
     }
 }
