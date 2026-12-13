@@ -798,14 +798,18 @@ class Course extends \OmegaUp\Controllers\Controller {
 
                 foreach ($assignmentProblems['problems'] as $problem) {
                     // Create and assign problems to new course
+                    $commit = (
+                        $problem['commit'] === 'published' ||
+                        $problem['commit'] === ''
+                    ) ? null : $problem['commit'];
                     self::addProblemToAssignment(
                         problemAlias: $problem['problem_alias'],
                         problemsetId: $problemset->problemset_id,
                         identity: $r->identity,
                         shouldValidateVisibility: false, // visibility mode validation no needed when it is a clone
                         isExtraProblem: $problem['is_extra_problem'],
-                        points: 100,
-                        commit: null,
+                        points: $problem['points'],
+                        commit: $commit,
                         order: $problem['order']
                     );
                 }

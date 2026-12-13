@@ -794,4 +794,137 @@ class CourseCloneTest extends \OmegaUp\Test\ControllerTestCase {
             $this->assertSame('U13CannotPerform', $e->getMessage());
         }
     }
+
+    /**
+     * Cloning a course preserves custom problem points and pinned commits.
+     */
+    public function testCreateCourseClonePreservesProblemPointsAndCommit() {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithNAssignmentsPerType([
+            'homework' => 1,
+        ]);
+        $assignmentAlias = $courseData['assignment_aliases'][0];
+        $adminLogin = self::login($courseData['admin']);
+
+        $problemConfigs = [
+            ['points' => 25.5, 'is_extra_problem' => false],
+            ['points' => 0.0, 'is_extra_problem' => false],
+            ['points' => 40.0, 'is_extra_problem' => true],
+        ];
+        $problemsData = [];
+        foreach ($problemConfigs as $config) {
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+            \OmegaUp\Controllers\Course::apiAddProblem(new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'course_alias' => $courseData['course_alias'],
+                'assignment_alias' => $assignmentAlias,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'points' => $config['points'],
+                'is_extra_problem' => $config['is_extra_problem'],
+            ]));
+            $problemsData[] = $problemData;
+        }
+
+        $originalDetails = \OmegaUp\Controllers\Course::apiDetails(
+            new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'alias' => $courseData['course_alias'],
+            ])
+        );
+        $originalAssignment = $originalDetails['assignments'][0];
+        $originalProblemsetId = $originalAssignment['problemset_id'];
+
+        $originalProblemsetProblems = [];
+        foreach ($problemsData as $problemData) {
+            $problemsetProblem = \OmegaUp\DAO\Base\ProblemsetProblems::getByPK(
+                $originalProblemsetId,
+                $problemData['problem']->problem_id
+            );
+            $this->assertNotNull($problemsetProblem);
+            $originalProblemsetProblems[] = $problemsetProblem;
+        }
+
+        // Advance the first problem to a newer commit after adding it to the
+        // original course so cloning must keep the pinned commit, not latest.
+        $authorLogin = self::login($problemsData[0]['author']);
+        \OmegaUp\Controllers\Problem::apiUpdateStatement(new \OmegaUp\Request([
+            'auth_token' => $authorLogin->auth_token,
+            'problem_alias' => $problemsData[0]['request']['problem_alias'],
+            'message' => 'Update statement to create a newer commit',
+            'statement' => 'Updated problem statement',
+            'lang' => 'es',
+        ]));
+
+        $updatedProblem = \OmegaUp\DAO\Problems::getByAlias(
+            $problemsData[0]['request']['problem_alias']
+        );
+        $this->assertNotNull($updatedProblem);
+        $this->assertNotSame(
+            $originalProblemsetProblems[0]->commit,
+            $updatedProblem->commit
+        );
+
+        $clonedCourseAlias = \OmegaUp\Test\Utils::createRandomString();
+        $adminLogin = self::login($courseData['admin']);
+        \OmegaUp\Controllers\Course::apiClone(new \OmegaUp\Request([
+            'auth_token' => $adminLogin->auth_token,
+            'course_alias' => $courseData['course_alias'],
+            'name' => \OmegaUp\Test\Utils::createRandomString(),
+            'alias' => $clonedCourseAlias,
+            'start_time' => \OmegaUp\Time::get(),
+        ]));
+
+        $clonedDetails = \OmegaUp\Controllers\Course::apiDetails(
+            new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'alias' => $clonedCourseAlias,
+            ])
+        );
+        $clonedAssignment = $clonedDetails['assignments'][0];
+        $clonedProblemsetId = $clonedAssignment['problemset_id'];
+
+        $this->assertSame(
+            $originalAssignment['max_points'],
+            $clonedAssignment['max_points']
+        );
+
+        $clonedAssignmentDetails = \OmegaUp\Controllers\Course::apiAssignmentDetails(
+            new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'course' => $clonedCourseAlias,
+                'assignment' => $clonedAssignment['alias'],
+            ])
+        );
+        $this->assertCount(
+            count($problemConfigs),
+            $clonedAssignmentDetails['problems']
+        );
+
+        foreach ($problemsData as $index => $problemData) {
+            $clonedProblemsetProblem = \OmegaUp\DAO\Base\ProblemsetProblems::getByPK(
+                $clonedProblemsetId,
+                $problemData['problem']->problem_id
+            );
+            $this->assertNotNull($clonedProblemsetProblem);
+            $this->assertSame(
+                $problemConfigs[$index]['points'],
+                $clonedProblemsetProblem->points
+            );
+            $this->assertSame(
+                $problemConfigs[$index]['is_extra_problem'],
+                $clonedProblemsetProblem->is_extra_problem
+            );
+            $this->assertSame(
+                $originalProblemsetProblems[$index]->commit,
+                $clonedProblemsetProblem->commit
+            );
+            $this->assertSame(
+                $originalProblemsetProblems[$index]->version,
+                $clonedProblemsetProblem->version
+            );
+            $this->assertSame(
+                $problemConfigs[$index]['points'],
+                $clonedAssignmentDetails['problems'][$index]['points']
+            );
+        }
+    }
 }
