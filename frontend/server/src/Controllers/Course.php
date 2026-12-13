@@ -6218,7 +6218,9 @@ class Course extends \OmegaUp\Controllers\Controller {
                     $r->user
                 );
             }
-        } catch (\Exception $e) {
+
+            \OmegaUp\DAO\DAO::transEnd();
+        } catch (\Throwable $e) {
             // Operation failed in the data layer, rollback transaction
             \OmegaUp\DAO\DAO::transRollback();
             throw $e;

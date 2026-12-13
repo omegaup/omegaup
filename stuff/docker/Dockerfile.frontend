@@ -68,7 +68,7 @@ RUN apt-get update -y && \
     apt-get autoremove -y && \
     apt-get clean
 
-RUN curl -sL https://getcomposer.org/download/2.1.14/composer.phar -o /usr/bin/composer && \
+RUN curl --compressed -sL https://getcomposer.org/download/2.1.14/composer.phar -o /usr/bin/composer && \
     chmod +x /usr/bin/composer
 
 RUN useradd --create-home --shell=/bin/bash ubuntu

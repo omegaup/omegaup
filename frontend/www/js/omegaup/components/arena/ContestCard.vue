@@ -2,7 +2,7 @@
   <b-card class="mb-2">
     <b-container>
       <b-row class="p-1 flex-column flex-sm-row" align-v="center">
-        <b-col class="col-md-5 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-5 col-sm-12 p-1 text-center">
           <b-card-text>
             <h5 class="m-0">
               <a :href="getContestURL(contest.alias)">{{ contest.title }}</a>
@@ -15,14 +15,14 @@
             </h5>
           </b-card-text>
         </b-col>
-        <b-col class="col-md-3 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-3 col-sm-12 p-1 text-center">
           <b-card-text class="d-flex justify-content-center align-items-center">
             <font-awesome-icon class="mr-1" icon="clipboard-list" />
             <p class="m-0">{{ contest.organizer }}</p>
           </b-card-text>
         </b-col>
 
-        <b-col class="col-md-4 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-4 col-sm-12 p-1 text-center">
           <slot name="contest-button-scoreboard">
             <b-button
               ref="contestButtonScoreboard"
@@ -49,10 +49,10 @@
         </b-col>
       </b-row>
       <b-row class="p-1 flex-column flex-sm-row" align-v="center">
-        <b-col class="col-md-5 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-5 col-sm-12 p-1 text-center">
           <slot name="text-contest-date"></slot>
         </b-col>
-        <b-col class="col-md-3 col-sm-12 p-1 text-center">
+        <b-col class="col-lg-3 col-sm-12 p-1 text-center">
           <b-card-text class="d-flex justify-content-center align-items-center">
             <font-awesome-icon class="mr-1" icon="stopwatch" />
             <p class="m-0">
@@ -65,9 +65,11 @@
           </b-card-text>
         </b-col>
         <b-col
-          class="col-md-4 col-sm-12 p-1 text-center d-flex justify-content-center"
+          class="col-lg-4 col-sm-12 p-1 text-center d-flex justify-content-center"
         >
-          <div class="d-flex align-items-center justify-content-center">
+          <div
+            class="d-flex flex-wrap align-items-center justify-content-center"
+          >
             <slot>
               <b-card-text
                 class="mr-3 m-0 d-flex justify-content-center align-items-center"

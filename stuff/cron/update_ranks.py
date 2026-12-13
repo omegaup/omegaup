@@ -626,13 +626,13 @@ def compute_points_for_school(
 
     eligible_problems = get_eligible_problems(cur_readonly)
 
-    # Get the list of identity IDs for eligible users
-    identity_ids = [user.identity_id for user in eligible_users]
+    # Get the list of user IDs for eligible users
+    user_ids = [user.user_id for user in eligible_users]
 
     # Get the list of problem IDs for eligible problems
     problem_ids = list(eligible_problems.keys())
 
-    if not identity_ids:
+    if not user_ids:
         logging.info('No eligible users founds.')
         return []
 
@@ -641,7 +641,7 @@ def compute_points_for_school(
         return []
 
     user_problems = get_user_problems(cur_readonly,
-                                      identity_ids,
+                                      user_ids,
                                       problem_ids,
                                       eligible_users,
                                       first_day_of_current_month,
@@ -666,7 +666,7 @@ def compute_points_for_school(
                 school_problems[school_id] = set()
             # Add all problems solved by this user to the school's set
             school_problems[school_id].update(
-                user_problems[user.identity_id]['solved']
+                user_problems[user.user_id]['solved']
             )
 
     # Calculate score for each school based on unique problems solved
@@ -714,13 +714,13 @@ def compute_points_for_user(
 
     eligible_problems = get_eligible_problems(cur_readonly)
 
-    # Get the list of identity IDs for eligible users
-    identity_ids = [user.identity_id for user in eligible_users]
+    # Get the list of user IDs for eligible users
+    user_ids = [user.user_id for user in eligible_users]
 
     # Get the list of problem IDs for eligible problems
     problem_ids = list(eligible_problems.keys())
 
-    if not identity_ids:
+    if not user_ids:
         logging.info('No eligible users found in category [%s].', category)
         return []
 
@@ -729,7 +729,7 @@ def compute_points_for_user(
         return []
 
     user_problems = get_user_problems(cur_readonly,
-                                      identity_ids,
+                                      user_ids,
                                       problem_ids,
                                       eligible_users,
                                       first_day_of_current_month,
@@ -746,9 +746,9 @@ def compute_points_for_user(
     updated_users: List[UserRank] = []
     for user in eligible_users:
         updated_user = user._replace(
-            score=user_problems[user.identity_id]['score'],
+            score=user_problems[user.user_id]['score'],
             problems_solved=len(
-                user_problems[user.identity_id]['solved'])
+                user_problems[user.user_id]['solved'])
         )
         updated_users.append(updated_user)
     # Sort the updated users by score in descending order

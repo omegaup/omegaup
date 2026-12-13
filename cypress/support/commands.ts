@@ -301,7 +301,9 @@ Cypress.Commands.add(
       cy.visit(`/arena/${contestAlias}/#problems`);
       cy.get(`a[data-problem="${problem.problemAlias}"]`, {
         timeout: 10000,
-      }).click();
+      })
+        .should('be.visible')
+        .click();
 
       // Mocking date just a few seconds after to allow create new run
       cy.clock(new Date(), ['Date']).then((clock) => clock.tick(9000));

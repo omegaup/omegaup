@@ -992,4 +992,121 @@ class SchoolOfTheMonthRulesTest extends \OmegaUp\Test\ControllerTestCase {
             'A problem that is not public must not be counted'
         );
     }
+
+    /**
+     * Creates a school with one student who solves a quality-seal problem on
+     * `$runDate`.
+     *
+     * @return array{creator: \OmegaUp\DAO\VO\Identities, request: \OmegaUp\Request, response: array{school_id: int}, school: \OmegaUp\DAO\VO\Schools}
+     */
+    private static function createSchoolSolvingAProblem(
+        string $runDate
+    ): array {
+        $school = \OmegaUp\Test\Factories\Schools::createSchool();
+        ['identity' => $student] = \OmegaUp\Test\Factories\User::createUser();
+        \OmegaUp\Test\Factories\Schools::addUserToSchool($school, $student);
+        $problem = \OmegaUp\Test\Factories\Problem::createProblem(
+            new \OmegaUp\Test\Factories\ProblemParams(['quality_seal' => true])
+        );
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $student,
+            $problem,
+            $runDate
+        );
+        return $school;
+    }
+
+    /**
+     * Stores a past School of the Month candidate.
+     *
+     * @param array{creator: \OmegaUp\DAO\VO\Identities, request: \OmegaUp\Request, response: array{school_id: int}, school: \OmegaUp\DAO\VO\Schools} $school
+     */
+    private static function createPastCandidate(
+        array $school,
+        string $time,
+        int $ranking,
+        ?int $selectedBy = null
+    ): void {
+        \OmegaUp\DAO\SchoolOfTheMonth::create(
+            new \OmegaUp\DAO\VO\SchoolOfTheMonth([
+                'school_id' => $school['school']->school_id,
+                'time' => $time,
+                'ranking' => $ranking,
+                'selected_by' => $selectedBy,
+            ])
+        );
+    }
+
+    public function testUnselectedRankingOneSchoolIsNotARecentWinner() {
+        $runDate = self::previousMonthRunDate();
+        // A month inside the 12-month exclusion window.
+        $pastMonth = date('Y-m-01', strtotime($runDate . ' -2 months'));
+        ['identity' => $mentor] = \OmegaUp\Test\Factories\User::createUser();
+
+        // Prepare setup:
+        // rankingOneSchool: ranking 1 in pastMonth, but the mentor picked
+        //                   another school => it never won, so it is eligible
+        // selectedSchool:   ranking 2 in pastMonth and picked by the mentor
+        //                   => recent winner, excluded
+        // Both schools solve a problem within the evaluation window.
+        $rankingOneSchool = self::createSchoolSolvingAProblem($runDate);
+        $selectedSchool = self::createSchoolSolvingAProblem($runDate);
+        self::createPastCandidate($rankingOneSchool, $pastMonth, 1);
+        self::createPastCandidate(
+            $selectedSchool,
+            $pastMonth,
+            2,
+            $mentor->identity_id
+        );
+
+        $candidates = self::calculateAndGetCandidates($runDate);
+
+        $this->assertNotNull(
+            self::findSchoolScore(
+                $candidates,
+                $rankingOneSchool['request']['name']
+            ),
+            'A ranking-1 school that the mentor did not select must be eligible'
+        );
+        $this->assertNull(
+            self::findSchoolScore(
+                $candidates,
+                $selectedSchool['request']['name']
+            ),
+            'The school selected by the mentor must not be eligible'
+        );
+    }
+
+    public function testRankingOneSchoolWinsWhenNoSchoolWasSelected() {
+        $runDate = self::previousMonthRunDate();
+        // A month inside the 12-month exclusion window.
+        $pastMonth = date('Y-m-01', strtotime($runDate . ' -2 months'));
+
+        // Prepare setup:
+        // rankingOneSchool: ranking 1 in pastMonth and nobody was selected
+        //                   => it is that month's winner, excluded
+        // rankingTwoSchool: ranking 2 in pastMonth => eligible
+        // Both schools solve a problem within the evaluation window.
+        $rankingOneSchool = self::createSchoolSolvingAProblem($runDate);
+        $rankingTwoSchool = self::createSchoolSolvingAProblem($runDate);
+        self::createPastCandidate($rankingOneSchool, $pastMonth, 1);
+        self::createPastCandidate($rankingTwoSchool, $pastMonth, 2);
+
+        $candidates = self::calculateAndGetCandidates($runDate);
+
+        $this->assertNull(
+            self::findSchoolScore(
+                $candidates,
+                $rankingOneSchool['request']['name']
+            ),
+            'The ranking-1 school of a month without selection must not be eligible'
+        );
+        $this->assertNotNull(
+            self::findSchoolScore(
+                $candidates,
+                $rankingTwoSchool['request']['name']
+            ),
+            'A ranking-2 school of a month without selection must be eligible'
+        );
+    }
 }
