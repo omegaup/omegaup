@@ -235,13 +235,20 @@ class GenerateCertificatesTest extends \OmegaUp\Test\ControllerTestCase {
         \OmegaUp\Test\Factories\Contest::addUser($contestData, $identity1);
 
         // Create a certificate
-        \OmegaUp\DAO\Certificates::create(new \OmegaUp\DAO\VO\Certificates([
+        $certificate = new \OmegaUp\DAO\VO\Certificates([
             'identity_id' => $identity1->identity_id,
             'timestamp' => '2023-09-04',
             'certificate_type' => 'contest',
             'contest_id' => $contestData['contest']->contest_id,
-            'verification_code' => 'oP8a97pL5k'
-        ]));
+            'verification_code' => 'oP8a97pL5k',
+            'signer' => 'Sergio Márquez',
+        ]);
+        \OmegaUp\DAO\Certificates::create($certificate);
+        $storedCertificate = \OmegaUp\DAO\Certificates::getByPK(
+            intval($certificate->certificate_id)
+        );
+        $this->assertNotNull($storedCertificate);
+        $this->assertSame('Sergio Márquez', $storedCertificate->signer);
 
         //login
         $loginIdentity = self::login($identity1);

@@ -33,7 +33,10 @@ abstract class Emails {
                 `Emails`
             SET
                 `email` = ?,
-                `user_id` = ?
+                `user_id` = ?,
+                `verified` = ?,
+                `verification_id` = ?,
+                `verification_expires_at` = ?
             WHERE
                 (
                     `email_id` = ?
@@ -44,6 +47,11 @@ abstract class Emails {
                 is_null($Emails->user_id) ?
                 null :
                 intval($Emails->user_id)
+            ),
+            intval($Emails->verified),
+            $Emails->verification_id,
+            \OmegaUp\DAO\DAO::toMySQLTimestamp(
+                $Emails->verification_expires_at
             ),
             intval($Emails->email_id),
         ];
@@ -68,7 +76,10 @@ abstract class Emails {
             SELECT
                 `Emails`.`email_id`,
                 `Emails`.`email`,
-                `Emails`.`user_id`
+                `Emails`.`user_id`,
+                `Emails`.`verified`,
+                `Emails`.`verification_id`,
+                `Emails`.`verification_expires_at`
             FROM
                 `Emails`
             WHERE
@@ -211,7 +222,10 @@ abstract class Emails {
             SELECT
                 `Emails`.`email_id`,
                 `Emails`.`email`,
-                `Emails`.`user_id`
+                `Emails`.`user_id`,
+                `Emails`.`verified`,
+                `Emails`.`verification_id`,
+                `Emails`.`verification_expires_at`
             FROM
                 `Emails`
             ORDER BY
@@ -257,8 +271,14 @@ abstract class Emails {
             INSERT INTO
                 `Emails` (
                     `email`,
-                    `user_id`
+                    `user_id`,
+                    `verified`,
+                    `verification_id`,
+                    `verification_expires_at`
                 ) VALUES (
+                    ?,
+                    ?,
+                    ?,
                     ?,
                     ?
                 );';
@@ -268,6 +288,11 @@ abstract class Emails {
                 is_null($Emails->user_id) ?
                 null :
                 intval($Emails->user_id)
+            ),
+            intval($Emails->verified),
+            $Emails->verification_id,
+            \OmegaUp\DAO\DAO::toMySQLTimestamp(
+                $Emails->verification_expires_at
             ),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);

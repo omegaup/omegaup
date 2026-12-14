@@ -67,7 +67,7 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
     }
 
     /**
-     * [Campo no documentado]
+     * Id del grupo
      * Llave Primaria
      *
      * @var int|null
@@ -75,7 +75,7 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
     public $group_id = null;
 
     /**
-     * Identidad del usuario
+     * Id de la identidad miembro del grupo
      * Llave Primaria
      *
      * @var int|null
@@ -83,7 +83,7 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
     public $identity_id = null;
 
     /**
-     * Almacena la respuesta del participante de un curso si está de acuerdo en divulgar su información.
+     * Almacena la respuesta de la identidad miembro sobre si está de acuerdo en divulgar su información.
      *
      * @var bool|null
      */
@@ -97,14 +97,14 @@ class GroupsIdentities extends \OmegaUp\DAO\VO\VO {
     public $privacystatement_consent_id = null;
 
     /**
-     * Almacena la respuesta del participante de un curso si acepta al organizador como su maestro.
+     * Almacena la respuesta de la identidad miembro sobre si acepta al organizador como su maestro.
      *
      * @var bool|null
      */
     public $accept_teacher = null;
 
     /**
-     * Indica si la identidad ingresará al curso por invitación o le fue compartido el link del curso abierto con registro
+     * Indica si la identidad ingresó al grupo por invitación o mediante registro abierto
      *
      * @var bool
      */

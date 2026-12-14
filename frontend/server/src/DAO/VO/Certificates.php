@@ -25,6 +25,7 @@ class Certificates extends \OmegaUp\DAO\VO\VO {
         'coder_of_the_month_id' => true,
         'verification_code' => true,
         'contest_place' => true,
+        'signer' => true,
     ];
 
     public function __construct(?array $data = null) {
@@ -92,6 +93,11 @@ class Certificates extends \OmegaUp\DAO\VO\VO {
                 $data['contest_place']
             );
         }
+        if (isset($data['signer'])) {
+            $this->signer = is_scalar(
+                $data['signer']
+            ) ? strval($data['signer']) : '';
+        }
     }
 
     /**
@@ -158,4 +164,11 @@ class Certificates extends \OmegaUp\DAO\VO\VO {
      * @var int|null
      */
     public $contest_place = null;
+
+    /**
+     * Nombre del firmante con el que se emitió el diploma
+     *
+     * @var string|null
+     */
+    public $signer = null;
 }
