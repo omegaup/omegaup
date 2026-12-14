@@ -365,6 +365,19 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * Returns whether `$value` is a valid `difficulty` / `quality` vote: an
+     * actual integer in the range [0, 4].
+     *
+     * The values come from user-supplied JSON, so they can be strings,
+     * floats or booleans despite the declared type. PHP's loose comparisons
+     * would let e.g. `"3"`, `2.5` or `true` pass a range-only check, and the
+     * `aggregate_feedback` cron cannot handle them.
+     */
+    private static function isValidSuggestionVote(mixed $value): bool {
+        return is_int($value) && $value >= 0 && $value <= 4;
+    }
+
+    /**
      * Validates the `contents` for a `suggestion` nomination.
      *
      * @param NominationContents $contents
@@ -372,10 +385,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
     private static function validateSuggestionContents(array $contents): void {
         $atLeastOneFieldIsPresent = false;
         if (isset($contents['difficulty'])) {
-            if (
-                $contents['difficulty'] < 0 ||
-                $contents['difficulty'] > 4
-            ) {
+            if (!self::isValidSuggestionVote($contents['difficulty'])) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'parameterInvalid',
                     'contents'
@@ -389,10 +399,7 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
             }
         }
         if (isset($contents['quality'])) {
-            if (
-                $contents['quality'] < 0 ||
-                $contents['quality'] > 4
-            ) {
+            if (!self::isValidSuggestionVote($contents['quality'])) {
                 throw new \OmegaUp\Exceptions\InvalidParameterException(
                     'parameterInvalid',
                     'contents'
