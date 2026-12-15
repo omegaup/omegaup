@@ -6,7 +6,7 @@ import dataclasses
 import json
 import logging
 
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 import mysql.connector
 import mysql.connector.cursor
 from mysql.connector import errors
@@ -82,16 +82,6 @@ class Certificate:
     username: str
 
 
-@dataclasses.dataclass
-class ContestCertificate:
-    '''A dataclass for contest certificate.'''
-    certificate_cutoff: int
-    alias: str
-    scoreboard_url: str
-    contest_id: int
-    ranking: List[Dict[str, str]]
-
-
 class ContestsCallback:
     '''Contests callback'''
     def __init__(
@@ -159,20 +149,20 @@ class ContestsCallback:
         for user_ranking in response['ranking']:
             ranking.append(database.contest.Ranking(**user_ranking))
         response['ranking'] = ranking
-        data = ContestCertificate(**response)
+        contest = database.contest.ContestCertificate(**response)
 
         certificates: List[Certificate] = []
         usernames: List[str] = []
 
-        for user_ranking in data.ranking:
+        for user_ranking in contest.ranking:
             contest_place: Optional[int] = None
             place = int(user_ranking.place)
-            cutoff = data.certificate_cutoff
+            cutoff = contest.certificate_cutoff
             if (cutoff and place and place <= cutoff):
                 contest_place = user_ranking.place
             certificates.append(Certificate(
                 certificate_type='contest',
-                contest_id=data.contest_id,
+                contest_id=contest.contest_id,
                 verification_code=generate_contest_code(),
                 contest_place=contest_place,
                 username=user_ranking.username
@@ -192,7 +182,7 @@ class ContestsCallback:
                 ) from err
             contest_title = database.contest.get_contest_title(
                 cur,
-                data.contest_id
+                contest.contest_id
             )
             for index, user_id in enumerate(users_ids):
                 notifications.append(
@@ -221,7 +211,7 @@ class ContestsCallback:
                         `certificates_status` = 'generated'
                     WHERE
                         `contest_id` = %s;
-                    ''', (data.contest_id,))
+                    ''', (contest.contest_id,))
                 self.dbconn.commit()
             except:  # noqa: bare-except
                 logging.exception(

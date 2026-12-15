@@ -1606,6 +1606,8 @@ const translations: { [key: string]: string; } = {
   problemRestrictedTagLanguage: "Language",
   problemRestrictedTagNoSubmissions: "Lecture (No submissions)",
   problemRestrictedTagOnlyOutput: "Only output",
+  problemSearchClearAll: "Clear all",
+  problemSearchSelectedTags: "Selected tags",
   problemSettingsSummaryTitleWithLetter: "%(letter). %(problem_title)",
   problemSettingsSummaryTitleWithProblemId: "%(problem_id). %(problem_title)",
   problemSettingsSummaryTitleWithProblemsetTitleAndLetter: "%(problemset_title) - %(letter). %(problem_title)",
