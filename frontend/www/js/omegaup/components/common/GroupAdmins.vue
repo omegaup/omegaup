@@ -67,38 +67,47 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'GroupAdmins',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class GroupAdmin extends Vue {
-  @Prop() groupAdmins!: types.ContestGroupAdmin[];
-  @Prop() searchResultGroups!: types.ListItem[];
-
-  T = T;
-  groupAlias: null | types.ListItem = null;
-
-  @Watch('groupAdmins')
-  ongroupAdminsChange(): void {
-    this.groupAlias = null;
-  }
-}
+  props: {
+    groupAdmins: {
+      type: Array as PropType<types.ContestGroupAdmin[]>,
+      default: () => [],
+    },
+    searchResultGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: [
+    'add-group-admin',
+    'update-search-result-groups',
+    'remove-group-admin',
+  ],
+  data() {
+    return {
+      T,
+      groupAlias: null as null | types.ListItem,
+    };
+  },
+  watch: {
+    groupAdmins() {
+      this.groupAlias = null;
+    },
+  },
+});
 </script>

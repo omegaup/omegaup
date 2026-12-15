@@ -68,52 +68,61 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import user_Username from '../user/Username.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { types } from '../../api_types';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'TeachingAssistants',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class TeachingAssistants extends Vue {
-  @Prop() teachingAssistants!: omegaup.UserRole[];
-  @Prop() searchResultUsers!: types.ListItem[];
-
-  T = T;
-  username: null | types.ListItem = null;
-  selected = {};
-  currentTeachingAssistants = this.teachingAssistants;
-
-  @Watch('teachingAssistants')
-  onTeachingAssistantsChanged(newValue: omegaup.UserRole[]): void {
-    this.currentTeachingAssistants = newValue;
-  }
-
-  onSubmit(): void {
-    this.$emit('add-teaching-assistant', this.username?.key);
-    this.username = null;
-  }
-
-  onRemove(teachingAssistant: omegaup.UserRole): void {
-    this.$emit('remove-teaching-assistant', teachingAssistant.username);
-  }
-}
+  props: {
+    teachingAssistants: {
+      type: Array as PropType<omegaup.UserRole[]>,
+      default: () => [],
+    },
+    searchResultUsers: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: [
+    'add-teaching-assistant',
+    'update-search-result-users',
+    'remove-teaching-assistant',
+  ],
+  data() {
+    return {
+      T,
+      username: null as null | types.ListItem,
+      selected: {},
+      currentTeachingAssistants: this.teachingAssistants,
+    };
+  },
+  watch: {
+    teachingAssistants(newValue: omegaup.UserRole[]) {
+      this.currentTeachingAssistants = newValue;
+    },
+  },
+  methods: {
+    onSubmit(): void {
+      this.$emit('add-teaching-assistant', this.username?.key);
+      this.username = null;
+    },
+    onRemove(teachingAssistant: omegaup.UserRole): void {
+      this.$emit('remove-teaching-assistant', teachingAssistant.username);
+    },
+  },
+});
 </script>
