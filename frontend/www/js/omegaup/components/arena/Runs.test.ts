@@ -517,4 +517,71 @@ describe('Runs.vue', () => {
     expect(dropdownMenu.classes()).toContain('dropdown-menu-right');
     expect(dropdownMenu.classes()).toContain('runs-actions-menu');
   });
+
+  it('Should clear multiple active filters at once without duplicate refreshes', async () => {
+    const wrapper = mount(arena_Runs as ComponentOptions<Vue>, {
+      propsData: {
+        contestAlias: 'admin',
+        runs,
+        showContest: true,
+        showPager: true,
+        showProblem: true,
+        showUser: true,
+      },
+    });
+
+    await wrapper
+      .find('select[data-select-verdict]')
+      .find('option[value="WA"]')
+      .setSelected();
+    await wrapper
+      .find('select[data-select-language]')
+      .find('option[value="java"]')
+      .setSelected();
+    await wrapper
+      .find('select[data-select-status]')
+      .find('option[value="ready"]')
+      .setSelected();
+    await wrapper.setData({
+      filterUsername: { key: 'other_username', value: 'other_username' },
+    });
+    await wrapper.find('button[data-button-page-next]').trigger('click');
+
+    expect((wrapper.vm as any).filtersExcludingOffset).toHaveLength(4);
+    expect((wrapper.vm as any).filterOffset).toBe(1);
+    expect(wrapper.findAll('table tbody tr')).toHaveLength(
+      runs.filter((run) => run.username === 'other_username').length,
+    );
+
+    const emittedBeforeClear = (wrapper.emitted('filter-changed') ?? []).length;
+
+    await wrapper.find('[data-remove-all-filters]').trigger('click');
+
+    expect((wrapper.vm as any).filterLanguage).toBe('');
+    expect((wrapper.vm as any).filterProblem).toBeNull();
+    expect((wrapper.vm as any).filterStatus).toBe('');
+    expect((wrapper.vm as any).filterUsername).toBeNull();
+    expect((wrapper.vm as any).filterVerdict).toBe('');
+    expect((wrapper.vm as any).filterContest).toBe('');
+    expect((wrapper.vm as any).filterOffset).toBe(0);
+    expect((wrapper.vm as any).filters).toEqual([]);
+    expect((wrapper.vm as any).filtersExcludingOffset).toEqual([]);
+    expect(wrapper.find('[data-remove-all-filters]').exists()).toBe(false);
+    expect(wrapper.findAll('table tbody tr')).toHaveLength(runs.length);
+
+    const emittedOnClear = (wrapper.emitted('filter-changed') ?? [])
+      .slice(emittedBeforeClear)
+      .map((args) => args[0]);
+
+    expect(emittedOnClear).toHaveLength(5);
+    expect(emittedOnClear).toEqual(
+      expect.arrayContaining([
+        { filter: 'language', value: '' },
+        { filter: 'status', value: '' },
+        { filter: 'username', value: '' },
+        { filter: 'verdict', value: '' },
+        { filter: 'offset', value: '0' },
+      ]),
+    );
+  });
 });

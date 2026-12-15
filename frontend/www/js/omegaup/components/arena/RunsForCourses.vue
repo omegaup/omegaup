@@ -1164,6 +1164,8 @@ export default defineComponent({
       value: null | string;
     }): void {
       this.filterOffset = 0;
+      this.currentPage = 1;
+      this.currentDataPage = 1;
       if (!value) {
         this.filters = this.filters.filter((item) => item.name !== filter);
         this.$emit('filter-changed', { filter, value: value ?? '' });

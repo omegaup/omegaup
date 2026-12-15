@@ -666,4 +666,59 @@ describe('RunsForCourses.vue', () => {
     expect(dropdownMenu.classes()).toContain('dropdown-menu-right');
     expect(dropdownMenu.classes()).toContain('runs-actions-menu');
   });
+
+  it('Should keep currentPage and currentDataPage consistent when paginating after changing and clearing filters', async () => {
+    const wrapper = mount(arena_RunsForCourses as ComponentOptions<Vue>, {
+      propsData: {
+        contestAlias: 'contest',
+        runs: runs.slice(0, 10),
+        showFilters: true,
+        showUser: true,
+        itemsPerPage: 2,
+      },
+    });
+
+    const vm = wrapper.vm as any;
+    expect(vm.currentPage).toBe(1);
+    expect(vm.currentDataPage).toBe(1);
+    expect(wrapper.find('[data-page]').text()).toContain('1 - 5');
+    expect(vm.paginatedRuns).toHaveLength(2);
+
+    // Navigate to page 2 before applying filters.
+    await wrapper
+      .find('.pagination button[aria-label="Go to next page"]')
+      .trigger('click');
+    expect(vm.currentPage).toBe(2);
+    expect(vm.currentDataPage).toBe(1);
+    expect(vm.filterOffset).toBe(1);
+    expect(wrapper.find('[data-page]').text()).toContain('2 - 5');
+
+    // Applying a filter should reset pagination back to page 1.
+    await wrapper
+      .find('select[data-select-execution]')
+      .find('option[value="EXECUTION_INTERRUPTED"]')
+      .setSelected();
+    expect(vm.currentPage).toBe(1);
+    expect(vm.currentDataPage).toBe(1);
+    expect(vm.filterOffset).toBe(0);
+    expect(wrapper.find('[data-page]').text()).toContain('1 - 2');
+    expect(vm.paginatedRuns).toHaveLength(2);
+
+    // Paginate on the filtered result set.
+    await wrapper
+      .find('.pagination button[aria-label="Go to next page"]')
+      .trigger('click');
+    expect(vm.currentPage).toBe(2);
+    expect(vm.currentDataPage).toBe(1);
+    expect(vm.filterOffset).toBe(1);
+    expect(wrapper.find('[data-page]').text()).toContain('2 - 2');
+
+    // Clearing all filters should keep currentPage and currentDataPage reset at 1.
+    await wrapper.find('[data-remove-all-filters]').trigger('click');
+    expect(vm.currentPage).toBe(1);
+    expect(vm.currentDataPage).toBe(1);
+    expect(vm.filterOffset).toBe(0);
+    expect(wrapper.find('[data-page]').text()).toContain('1 - 5');
+    expect(vm.paginatedRuns).toHaveLength(2);
+  });
 });
