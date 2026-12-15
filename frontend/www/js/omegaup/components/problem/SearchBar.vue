@@ -376,10 +376,6 @@ export default class ProblemSearchBar extends Vue {
     min-width: 0;
   }
 
-  .problem-search-keyword ::v-deep .multiselect__content-wrapper {
-    position: static;
-  }
-
   .problem-search-submit {
     width: 100%;
   }
@@ -392,6 +388,14 @@ export default class ProblemSearchBar extends Vue {
 
   .remove-all-tags {
     margin-left: 0;
+  }
+}
+</style>
+
+<style>
+@media (max-width: 991.98px) {
+  [data-problem-keyword-search] .multiselect__content-wrapper {
+    position: static;
   }
 }
 </style>
