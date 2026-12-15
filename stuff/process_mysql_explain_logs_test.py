@@ -843,7 +843,6 @@ class _FakeExplainCursor:
 
     def close(self) -> None:
         '''No-op cursor close.'''
-        pass
 
 
 class _FakeExplainConn:
