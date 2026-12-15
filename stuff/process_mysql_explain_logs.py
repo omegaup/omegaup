@@ -406,7 +406,7 @@ def explain_queries(
     queries: Iterable[Tuple[Any, ...]]
 ) -> List[InefficientQueryResult]:
     """
-    Run EXPLAIN for each query and detect inefficiencies.
+    Run EXPLAIN once per unique normalized query and detect inefficiencies.
 
     Marks a query inefficient if any EXPLAIN row meets:
     - type == 'ALL'  OR  key is NULL/empty
@@ -417,6 +417,7 @@ def explain_queries(
     results: List[InefficientQueryResult] = []
     cursor = connection.cursor()
     query_id_map: Dict[str, int] = {}
+    seen_normalized: Set[str] = set()
 
     queries_list = list(queries)
     progress_bar = tqdm(
@@ -429,6 +430,11 @@ def explain_queries(
         for query in queries_list:
             query_text = query[0]
             normalized_query = normalize_query(query_text)
+            if normalized_query in seen_normalized:
+                progress_bar.update(1)
+                continue
+            seen_normalized.add(normalized_query)
+
             if query_text not in query_id_map:
                 query_id_map[query_text] = len(query_id_map) + 1
 
@@ -516,6 +522,12 @@ def explain_queries(
     finally:
         cursor.close()
         progress_bar.close()
+
+    logging.warning(
+        '%d unique normalized queries explained out of %d logged queries',
+        len(seen_normalized),
+        len(queries_list),
+    )
 
     return deduplicate_results(results)
 
