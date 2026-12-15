@@ -832,14 +832,17 @@ class _FakeExplainCursor:
         self._fail_substring = fail_substring
 
     def execute(self, sql: str) -> None:
+        '''Record an executed SQL statement and optionally raise an error.'''
         self._executed.append(sql)
         if self._fail_substring and self._fail_substring in sql:
             raise MySQLError('syntax error')
 
     def fetchall(self) -> List[Tuple[Any, ...]]:
+        '''Return a single full-table-scan EXPLAIN row.'''
         return [(1, 'SIMPLE', 'Users', 'ALL', None, None, 'Using where')]
 
     def close(self) -> None:
+        '''No-op cursor close.'''
         pass
 
 
@@ -855,6 +858,7 @@ class _FakeExplainConn:
         self._fail_substring = fail_substring
 
     def cursor(self) -> _FakeExplainCursor:
+        '''Return a recording cursor stub.'''
         return _FakeExplainCursor(self._executed, self._fail_substring)
 
 
