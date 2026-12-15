@@ -234,12 +234,29 @@ export function updateRun({ run }: { run: types.Run }): void {
   }
 }
 
+// Guids of the runs that have a status poll scheduled or in flight, so that
+// each pending run has a single polling chain no matter how many updates
+// (the submission, socket messages, admin actions) it receives.
+const runsWithPendingStatusPoll = new Set<string>();
+
 export function updateRunFallback({ run }: { run: types.Run }): void {
+  if (runsWithPendingStatusPoll.has(run.guid)) {
+    return;
+  }
+  runsWithPendingStatusPoll.add(run.guid);
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
-      .then((response) => updateRun({ run: response }))
-      .catch(ui.ignoreError);
+      .then((response) => {
+        // Free the slot before updateRun(), which schedules the next poll if
+        // the run is still pending.
+        runsWithPendingStatusPoll.delete(run.guid);
+        updateRun({ run: response });
+      })
+      .catch((error) => {
+        runsWithPendingStatusPoll.delete(run.guid);
+        ui.ignoreError(error);
+      });
   }, 5000);
 }
 
