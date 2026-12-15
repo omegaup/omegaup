@@ -7,11 +7,10 @@ import dataclasses
 import os
 import sys
 
-from typing import Dict, List, Optional
+from typing import Optional
 import pytest
 import pika
 import pytest_mock
-import contest_callback
 
 import database.contest
 import producer_contest
@@ -31,7 +30,7 @@ import lib.db   # pylint: disable=wrong-import-position
 @dataclasses.dataclass
 class MessageSavingCallback:
     '''class to save message'''
-    message: Optional[contest_callback.ContestCertificate] = None
+    message: Optional[database.contest.ContestCertificate] = None
 
     def __call__(self,
                  channel: pika.adapters.blocking_connection.BlockingChannel,
@@ -39,9 +38,9 @@ class MessageSavingCallback:
                  _properties: pika.spec.BasicProperties,
                  body: bytes) -> None:
         '''Callback function to test'''
-        self.message = contest_callback.ContestCertificate(**json.loads(
+        self.message = database.contest.ContestCertificate(**json.loads(
             body.decode()))
-        channel.close()
+        channel.stop_consuming()
 
 
 # mypy has conflict with pytest decorations
@@ -122,31 +121,29 @@ def test_contest_producer(mocker: pytest_mock.MockerFixture,
             host=test_credentials.RABBITMQ_HOST,
     ) as channel:
         rabbitmq_connection.initialize_rabbitmq(
-            queue='contest',
+            queue='contest-test',
             exchange='certificates',
-            routing_key='ContestQueue',
+            routing_key='ContestQueue-test',
             channel=channel)
+        channel.queue_purge(queue='contest-test')
         client = omegaup.api.Client(
             api_token=test_constants.API_TOKEN,
             url=test_constants.OMEGAUP_API_ENDPOINT,
         )
-        producer_contest.send_contest_message_to_client(cur=cur,
-                                                        channel=channel,
-                                                        client=client)
+        producer_contest.send_contest_message_to_client(
+            cur=cur,
+            channel=channel,
+            client=client,
+            queue='contest-test',
+            routing_key='ContestQueue-test')
         callback = MessageSavingCallback()
-        rabbitmq_client.receive_messages(queue='contest',
+        rabbitmq_client.receive_messages(queue='contest-test',
                                          exchange='certificates',
-                                         routing_key='ContestQueue',
+                                         routing_key='ContestQueue-test',
                                          channel=channel,
                                          callback=callback)
 
         if callback.message is not None:
-            ranking: List[Dict[str, str]] = []
-            for ranking_data in callback.message.ranking:
-                ranking.append(ranking_data)
-
-            callback.message.ranking = ranking
-
             result = callback.message
             assert expected['certificate_cutoff'] == result.certificate_cutoff
             assert expected['alias'] == result.alias

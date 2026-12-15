@@ -467,4 +467,47 @@ describe('Runs.vue', () => {
 
     expect(wrapper.find('.pager-controls').exists()).toBeFalsy();
   });
+
+  it('Should apply run-loading class and spinner icon when run status is not ready', () => {
+    const runsWithLoading: types.Run[] = [
+      {
+        ...runs[0],
+        guid: 'loading_run',
+        status: 'new',
+      },
+      ...runs,
+    ];
+    const wrapper = mount(arena_Runs, {
+      propsData: {
+        contestAlias: 'admin',
+        runs: runsWithLoading,
+      },
+    });
+
+    const loadingRows = wrapper.findAll('tbody tr.run-loading');
+    expect(loadingRows.length).toBe(1);
+
+    const statusCell = loadingRows.at(0).find('[data-run-status]');
+    expect(statusCell.find('span').text()).toBe('new');
+    expect(statusCell.find('svg.fa-spinner').exists()).toBe(true);
+  });
+
+  it('Should configure actions dropdown to avoid clipping inside table-responsive', () => {
+    const wrapper = shallowMount(arena_Runs, {
+      propsData: {
+        contestAlias: 'admin',
+        problemAlias: 'alias',
+        runs: [runs[0]],
+        showDetails: true,
+        showDisqualify: true,
+        showRejudge: true,
+      },
+    });
+
+    const toggleButton = wrapper.find('[data-runs-actions-button]');
+    expect(toggleButton.attributes('data-boundary')).toBe('window');
+    const dropdownMenu = wrapper.find('.dropdown-menu');
+    expect(dropdownMenu.classes()).toContain('dropdown-menu-right');
+    expect(dropdownMenu.classes()).toContain('runs-actions-menu');
+  });
 });

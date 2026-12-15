@@ -381,6 +381,7 @@ CREATE TABLE `Courses` (
   KEY `school_id` (`school_id`),
   KEY `idx_admission_mode_recommended_archived` (`archived`,`admission_mode`,`recommended`),
   KEY `idx_courses_name` (`name`),
+  KEY `idx_courses_start_time` (`start_time`),
   CONSTRAINT `fk_ca_acl_id` FOREIGN KEY (`acl_id`) REFERENCES `ACLs` (`acl_id`),
   CONSTRAINT `fk_cg_student_group_id` FOREIGN KEY (`group_id`) REFERENCES `Groups_` (`group_id`),
   CONSTRAINT `fk_school_id` FOREIGN KEY (`school_id`) REFERENCES `Schools` (`school_id`)
@@ -445,9 +446,13 @@ CREATE TABLE `Emails` (
   `email_id` int NOT NULL AUTO_INCREMENT,
   `email` varchar(100) DEFAULT NULL,
   `user_id` int DEFAULT NULL,
+  `verified` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si el usuario comprobó que tiene acceso a este correo',
+  `verification_id` varchar(50) DEFAULT NULL COMMENT 'Token pendiente de verificación de este correo',
+  `verification_expires_at` timestamp NULL DEFAULT NULL COMMENT 'Fecha límite para usar el token de verificación',
   PRIMARY KEY (`email_id`),
   UNIQUE KEY `email_UNIQUE` (`email`),
   KEY `user_id` (`user_id`),
+  KEY `verification_id` (`verification_id`),
   CONSTRAINT `user_id` FOREIGN KEY (`user_id`) REFERENCES `Users` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Esta tabla permite tener varios emails por persona';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -720,6 +725,7 @@ CREATE TABLE `Notifications` (
 CREATE TABLE `Permissions` (
   `permission_id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(50) NOT NULL COMMENT 'El nombre corto del permiso.',
+  `resource_type` enum('entrypoint','endpoint','capability') NOT NULL COMMENT 'Tipo de recurso que protege el permiso: página, API o capacidad.',
   `description` varchar(100) NOT NULL COMMENT 'La descripción humana del permiso.',
   PRIMARY KEY (`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Establece los permisos que se pueden dar a los roles.';
