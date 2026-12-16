@@ -36,6 +36,7 @@
     ></omegaup-problem-finder>
     <omegaup-problem-base-list
       :problems="problems"
+      :navigation-context="navigationContext"
       :logged-in="loggedIn"
       :selected-tags="selectedTags"
       :pager-items="pagerItems"
@@ -61,10 +62,11 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
+import { saveProblemList } from '../../problem/listNavigation';
 
 import problem_FinderWizard from './FinderWizard.vue';
 import problem_SearchBar from './SearchBar.vue';
@@ -78,7 +80,7 @@ import problem_BaseList from './BaseList.vue';
   },
 })
 export default class List extends Vue {
-  @Prop() problems!: omegaup.Problem;
+  @Prop() problems!: omegaup.Problem[];
   @Prop() loggedIn!: boolean;
   @Prop() selectedTags!: string[];
   @Prop() pagerItems!: types.PageItem[];
@@ -101,6 +103,14 @@ export default class List extends Vue {
   T = T;
   omegaup = omegaup;
   showFinderWizard = false;
+  navigationContext: string | null = null;
+
+  @Watch('problems', { immediate: true })
+  onProblemsChanged(problems: omegaup.Problem[]): void {
+    this.navigationContext = saveProblemList(
+      problems.map((problem) => problem.alias),
+    );
+  }
 
   wizardSearch(queryParameters: omegaup.QueryParameters): void {
     this.$emit('wizard-search', queryParameters);

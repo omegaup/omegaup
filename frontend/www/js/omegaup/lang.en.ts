@@ -1598,6 +1598,8 @@ const translations: { [key: string]: string; } = {
   problemListEmptyTitle: "You do not have any problems yet",
   problemListShowAdminProblems: "Also show problems I manage",
   problemListShowAdminProblemsAndDeleted: "Also show problems I manage and deleted problems",
+  problemNavigationNext: "Next problem",
+  problemNavigationPrevious: "Previous problem",
   problemNew: "Create problem",
   problemNotFound: "Problem not found.",
   problemNotFoundInContest: "Problem not found in contest.",

@@ -182,6 +182,36 @@ Here we can add code.
     expect(wrapper.text()).toContain(time.formatDate(date));
   });
 
+  it('shows available practice links and disables unavailable directions', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        problem,
+        user,
+        nominationStatus,
+        histogram,
+        activeTab: 'problems',
+        runs: [],
+        allRuns: [],
+        clarifications: [],
+        publicTags: [],
+      },
+    });
+    const selector = 'nav[aria-label]';
+    expect(wrapper.find(selector).exists()).toBe(false);
+    const next = '/arena/problem/next/?problem_list=example';
+    await wrapper.setProps({ navigation: { previous: null, next } });
+    expect(wrapper.get(selector).get('button:disabled').text()).toBe(
+      T.problemNavigationPrevious,
+    );
+    expect(wrapper.get(selector).get('a').attributes('href')).toBe(next);
+    await wrapper.setProps({ navigation: { previous: next, next: null } });
+    expect(wrapper.get(selector).get('button:disabled').text()).toBe(
+      T.problemNavigationNext,
+    );
+    await wrapper.setProps({ inContestOrCourse: true });
+    expect(wrapper.find(selector).exists()).toBe(false);
+  });
+
   it('Should handle run details for a problem', async () => {
     const wrapper = mount(problem_Details, {
       propsData: {

@@ -126,7 +126,7 @@
             <td class="align-middle">{{ problem.problem_id }}</td>
             <td class="align-middle">
               <a
-                :href="`/arena/problem/${problem.alias}/`"
+                :href="problemUrl(problem.alias, navigationContext)"
                 class="mr-2"
                 data-problem-title-list
                 >{{ problem.title }}</a
@@ -234,6 +234,7 @@ import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
 import * as ui from '../../ui';
+import { problemUrl } from '../../problem/listNavigation';
 
 import common_Paginator from '../common/Paginator.vue';
 import common_SortControls from '../common/SortControls.vue';
@@ -263,6 +264,7 @@ library.add(faEyeSlash, faMedal, faExclamationTriangle, faBan);
 })
 export default class BaseList extends Vue {
   @Prop() problems!: omegaup.Problem[];
+  @Prop({ default: null }) navigationContext!: string | null;
   @Prop() loggedIn!: boolean;
   @Prop() selectedTags!: string[];
   @Prop({ default: () => [] }) excludedTags!: string[];
@@ -284,6 +286,7 @@ export default class BaseList extends Vue {
   @Prop({ default: () => [] }) attemptedProblemAliases!: string[];
 
   T = T;
+  problemUrl = problemUrl;
   ui = ui;
   omegaup = omegaup;
   showFinderWizard = false;
