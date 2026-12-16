@@ -104,20 +104,87 @@ describe('SearchBar.vue', () => {
     }
   });
 
-  it('Should retain the existing clear-all destination', () => {
-    const wrapper = shallowMount(problem_SearchBar, {
-      propsData: {
-        tags: ['graphs'],
-        keyword: '',
-        language: 'all',
-        languages: ['all', 'en', 'es', 'pt'],
-        onlyQualitySeal: false,
-        searchResultProblems: [],
-      },
+  describe('Clear all filters', () => {
+    const originalUrl = window.location.href;
+    const propsData = {
+      tags: [],
+      keyword: '',
+      language: 'all',
+      languages: ['all', 'en', 'es', 'pt'],
+      onlyQualitySeal: false,
+      searchResultProblems: [],
+    };
+    afterEach(() => window.history.replaceState({}, '', originalUrl));
+
+    it('keeps the action hidden for a keyword and default filters', () => {
+      window.history.replaceState(
+        {},
+        '',
+        '/problem/?query=graph&difficulty_range=0,4&some_tags=true',
+      );
+      const wrapper = shallowMount(problem_SearchBar, {
+        propsData: { ...propsData, keyword: 'graph' },
+      });
+      expect(wrapper.find('[data-clear-filters]').exists()).toBe(false);
     });
 
-    expect(wrapper.find('.remove-all-tags').attributes('href')).toBe(
-      '/problem/',
-    );
+    it.each([
+      ['tag[]=graphs', { tags: ['graphs'] }],
+      ['language=en', { language: 'en' }],
+      ['only_quality_seal=true', { onlyQualitySeal: true }],
+      ['difficulty_range=1,3', {}],
+      ['only_karel=true', {}],
+      ['programming_languages=py3', {}],
+      ['solved_status=unsolved', {}],
+      ['author[]=test', {}],
+    ])('clears %s when it is the only filter', (query, overrides) => {
+      window.history.replaceState({}, '', `/problem/?${query}`);
+      const wrapper = shallowMount(problem_SearchBar, {
+        propsData: Object.assign({}, propsData, overrides),
+      });
+      expect(wrapper.get('[data-clear-filters]').attributes('href')).toBe(
+        '/problem/',
+      );
+    });
+
+    it('responds to changes in the language and quality controls before submitting', async () => {
+      const wrapper = shallowMount(problem_SearchBar, { propsData });
+      const select = wrapper.get('[data-filter-language]');
+      await select.setValue('es');
+      expect(wrapper.get('[data-clear-filters]').text()).toBe(
+        T.problemSearchClearAll,
+      );
+      await select.setValue('all');
+      expect(wrapper.find('[data-clear-filters]').exists()).toBe(false);
+      await wrapper.get('input[type="checkbox"]').setChecked();
+      expect(wrapper.find('[data-clear-filters]').exists()).toBe(true);
+    });
+
+    it('returns to page one with the current keyword, sort and page size', async () => {
+      window.history.replaceState(
+        {},
+        '',
+        '/problem/?query=old&order_by=quality&sort_order=desc&page=3&offset=20&rowcount=10&tag[]=graphs&tag[]=trees&some_tags=true&difficulty_range=1,3&only_karel=true&language=en&only_quality_seal=true',
+      );
+      const wrapper = shallowMount(problem_SearchBar, {
+        propsData: {
+          ...propsData,
+          keyword: 'old',
+          tags: ['graphs', 'trees'],
+          language: 'en',
+          onlyQualitySeal: true,
+        },
+      });
+      wrapper
+        .get('[data-problem-keyword-search]')
+        .vm.$emit('update:value', {
+          key: 'c++ & graphs',
+          value: 'c++ & graphs',
+        });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[data-clear-filters]').attributes('href')).toBe(
+        '/problem/?query=c%2B%2B+%26+graphs&order_by=quality&sort_order=desc&rowcount=10',
+      );
+    });
   });
 });

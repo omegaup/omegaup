@@ -1605,7 +1605,7 @@
 	"problemRestrictedTagLanguage": "Linguagem",
 	"problemRestrictedTagNoSubmissions": "Leitura (Sem submiss\u00f5es)",
 	"problemRestrictedTagOnlyOutput": "Somente sa\u00edda",
-	"problemSearchClearAll": "Limpar tudo",
+	"problemSearchClearAll": "Limpar todos os filtros",
 	"problemSearchSelectedTags": "Etiquetas selecionadas",
 	"problemSettingsSummaryTitleWithLetter": "%(letter). %(problem_title)",
 	"problemSettingsSummaryTitleWithProblemId": "%(problem_id). %(problem_title)",
