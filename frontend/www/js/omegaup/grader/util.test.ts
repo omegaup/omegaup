@@ -1,4 +1,4 @@
-import { detectLanguageFromCode } from './util';
+import { detectLanguageFromCode, parseDuration } from './util';
 
 describe('detectLanguageFromCode', () => {
   describe('Python detection', () => {
@@ -131,4 +131,32 @@ int main() {
       expect(result?.language).toBe('cpp20-gcc');
     });
   });
+});
+
+describe('parseDuration', () => {
+  it.each([
+    ['1s', 1],
+    ['1.5s', 1.5],
+    ['100ms', 0.1],
+    ['2m', 120],
+    ['1h', 3600],
+    ['1m30s', 90],
+    ['1m0s', 60],
+    ['1h1m1s', 3661],
+    ['3', 3],
+    ['33554432', 33554432],
+  ])('should parse %p as %p seconds', (input, expected) => {
+    expect(parseDuration(input)).toBeCloseTo(expected);
+  });
+
+  it('should return numbers unchanged', () => {
+    expect(parseDuration(5)).toBe(5);
+  });
+
+  it.each(['', 's', 'abc', '1x', '1s2', 's1', '-1s'])(
+    'should reject %p',
+    (input) => {
+      expect(() => parseDuration(input)).toThrow('Invalid input format');
+    },
+  );
 });
