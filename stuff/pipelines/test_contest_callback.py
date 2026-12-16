@@ -523,3 +523,46 @@ def test_regenerated_codes_keep_notifications_in_sync(
     assert [user_id for user_id, _ in notifications] == [7]
     assert json.loads(notifications[0][1])['body']['url'] == (
         '/certificates/mine/#' + certificates[1][2])
+
+
+def test_identities_without_users_get_no_notifications(
+        mocker: pytest_mock.MockerFixture
+) -> None:
+    '''With no linked users, certificates are made and no notification is.'''
+    mocker.patch(
+        'database.contest.get_users_ids',
+        return_value=[None, None],
+    )
+    mocker.patch(
+        'database.contest.get_contest_title',
+        return_value='Contest',
+    )
+    dbconn = mocker.MagicMock()
+    cur = dbconn.cursor.return_value.__enter__.return_value
+    callback = contest_callback.ContestsCallback(dbconn=dbconn)
+    callback(
+        channel=None,  # type: ignore
+        _method=None,
+        _properties=None,
+        body=json.dumps({
+            'certificate_cutoff': 3,
+            'alias': 'x',
+            'scoreboard_url': 'abc',
+            'contest_id': 1,
+            'ranking': [
+                {'username': 'group:unlinked', 'place': '1'},
+                {'username': 'team:unlinked', 'place': '2'},
+            ],
+        }).encode('utf-8'),
+    )
+
+    (certificates_call,) = cur.executemany.call_args_list
+    assert 'Certificates' in certificates_call.args[0]
+    certificates = certificates_call.args[1]
+    assert [cert[4] for cert in certificates] == [
+        'group:unlinked', 'team:unlinked']
+    for call in cur.execute.call_args_list:
+        assert 'Notifications' not in call.args[0]
+    status_update = cur.execute.call_args_list[-1]
+    assert "`certificates_status` = 'generated'" in status_update.args[0]
+    assert status_update.args[1] == (1,)
