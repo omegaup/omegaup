@@ -142,17 +142,23 @@
         </div>
       </li>
 
-      <li class="nav-item dropdown nav-item-align">
-        <a
-          class="nav-link px-2 dropdown-toggle"
-          href="#"
-          role="button"
-          data-toggle="dropdown"
-          aria-haspopup="true"
-          aria-expanded="false"
-        >
-          {{ T.navHelp }}
-        </a>
+      <!-- id-lint off -->
+      <li id="help-dropdown" class="nav-item dropdown nav-item-align">
+        <!-- id-lint on -->
+        <div class="d-flex align-items-center">
+          <a class="nav-link pl-2 pr-0" href="/help/">
+            {{ T.navHelp }}
+          </a>
+          <button
+            type="button"
+            class="btn nav-link dropdown-toggle dropdown-toggle-split px-2"
+            data-toggle="dropdown"
+            data-target="#help-dropdown"
+            aria-haspopup="true"
+            aria-expanded="false"
+            :aria-label="T.navHelp"
+          ></button>
+        </div>
         <div class="dropdown-menu fullwidth-mobile-fit-lg navbar-item-dropdown">
           <template v-for="(entry, index) in helpEntries">
             <hr
@@ -325,5 +331,9 @@ export default class NavbarItems extends Vue {
   margin-top: 0em;
   margin-bottom: 0em;
   border-width: 2px;
+}
+
+.dropdown-toggle-split {
+  color: var(--header-navbar-primary-link-color);
 }
 </style>

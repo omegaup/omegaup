@@ -1981,6 +1981,114 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * Creates a problem and `$numUsers` new users who have solved it.
+     *
+     * @return array{0: string, 1: list<\OmegaUp\DAO\VO\Identities>}
+     */
+    private static function createProblemSolvedByUsers(int $numUsers): array {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $identities = [];
+        for ($i = 0; $i < $numUsers; $i++) {
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+            $identities[] = $identity;
+        }
+        return [$problemData['request']['problem_alias'], $identities];
+    }
+
+    private static function createSuggestionWithScores(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias,
+        int $difficulty,
+        int $quality
+    ): void {
+        \OmegaUp\Test\Factories\QualityNomination::createSuggestion(
+            $identity,
+            $problemAlias,
+            $difficulty,
+            $quality,
+            null, /* tags */
+            false /* beforeAC */
+        );
+    }
+
+    private static function createDemotion(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $problemAlias
+    ): void {
+        $login = self::login($identity);
+        \OmegaUp\Controllers\QualityNomination::apiCreate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'problem_alias' => $problemAlias,
+                'nomination' => 'demotion',
+                'contents' => json_encode([
+                    'rationale' => 'ew',
+                    'reason' => 'offensive',
+                ]),
+            ])
+        );
+    }
+
+    /**
+     * A demotion filed after a suggestion must not hide that suggestion from
+     * the problem's aggregated feedback.
+     */
+    public function testAggregateFeedbackKeepsSuggestionFollowedByDemotion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'A suggestion followed by a demotion must still be counted.'
+        );
+    }
+
+    /**
+     * Only the latest suggestion of each user counts, even when another kind
+     * of nomination is filed after it.
+     */
+    public function testAggregateFeedbackCountsOnlyLatestSuggestion() {
+        [$problemAlias, $identities] = self::createProblemSolvedByUsers(6);
+        // The first user files an older suggestion that the next one replaces.
+        self::createSuggestionWithScores($identities[0], $problemAlias, 0, 0);
+        foreach ($identities as $identity) {
+            self::createSuggestionWithScores($identity, $problemAlias, 2, 3);
+        }
+        self::createDemotion($identities[0], $problemAlias);
+
+        \OmegaUp\Test\Utils::runAggregateFeedback();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias($problemAlias);
+        $this->assertSame(
+            '[0, 0, 6, 0, 0]',
+            $problem->difficulty_histogram,
+            'Only the latest suggestion of each user must be counted.'
+        );
+        $this->assertSame(
+            '[0, 0, 0, 6, 0]',
+            $problem->quality_histogram,
+            'Only the latest suggestion of each user must be counted.'
+        );
+    }
+
+    /**
      * Test if the problem's quality_seal sets to true after receiving
      * the feedback of reviewers.
      */
