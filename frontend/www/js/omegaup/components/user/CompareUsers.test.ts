@@ -59,9 +59,8 @@ describe('CompareUsers.vue', () => {
     expect(compareBtn.attributes('disabled')).toBeUndefined();
     await compareBtn.trigger('click');
 
-    expect(wrapper.emitted('compare')).toBeTruthy();
-    expect(wrapper.emitted('compare')?.[0]).toEqual([
-      { username1: 'user1', username2: 'user2' },
+    expect(wrapper.emitted('compare')).toEqual([
+      [{ username1: 'user1', username2: 'user2' }],
     ]);
   });
 

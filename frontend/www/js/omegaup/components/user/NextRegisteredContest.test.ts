@@ -45,8 +45,7 @@ describe('NextRegisteredContest.vue', () => {
     const button = wrapper.find('button.btn-primary');
     await button.trigger('click');
 
-    expect(wrapper.emitted('redirect')).toBeTruthy();
-    expect(wrapper.emitted('redirect')?.[0]).toEqual(['test-contest']);
+    expect(wrapper.emitted('redirect')).toEqual([['test-contest']]);
   });
 
   it('Should render enter button when contest is already started', () => {

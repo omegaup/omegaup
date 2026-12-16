@@ -1,9 +1,11 @@
 import { shallowMount, mount } from '@vue/test-utils';
 import Vue, { ComponentOptions } from 'vue';
 import user_AuthorsRank from './AuthorsRank.vue';
+import common_Typeahead from '../common/Typeahead.vue';
 import { types } from '../../api_types';
 
 const AuthorsRank = user_AuthorsRank as ComponentOptions<Vue>;
+const CommonTypeahead = common_Typeahead as ComponentOptions<Vue>;
 
 describe('AuthorsRank.vue', () => {
   const defaultProps = {
@@ -47,13 +49,11 @@ describe('AuthorsRank.vue', () => {
       propsData: defaultProps,
     });
 
-    const typeahead = wrapper.findComponent({ name: 'common-typeahead' });
-    if (typeahead.exists()) {
-      typeahead.vm.$emit('update-existing-options', 'testuser');
-      expect(wrapper.emitted('update-search-result-users')).toBeTruthy();
-      expect(wrapper.emitted('update-search-result-users')?.[0]).toEqual([
-        'testuser',
-      ]);
-    }
+    const typeahead = wrapper.findComponent(CommonTypeahead);
+    expect(typeahead.exists()).toBe(true);
+    typeahead.vm.$emit('update-existing-options', 'testuser');
+    expect(wrapper.emitted('update-search-result-users')).toEqual([
+      ['testuser'],
+    ]);
   });
 });

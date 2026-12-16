@@ -201,14 +201,15 @@ describe('ObjectivesQuestions.vue', () => {
         .find(`input[type="radio"][value="${objectiveB}"]`)
         .setChecked();
       await wrapper.find('button.btn-primary').trigger('click');
-      expect(wrapper.emitted('submit')).toBeDefined();
-      expect(wrapper.emitted('submit')?.[0]).toEqual([
-        {
-          hasCompetitiveObjective: valueCompetitive,
-          hasLearningObjective: valueLearning,
-          hasScholarObjective: valueScholar,
-          hasTeachingObjective: valueTeaching,
-        },
+      expect(wrapper.emitted('submit')).toEqual([
+        [
+          {
+            hasCompetitiveObjective: valueCompetitive,
+            hasLearningObjective: valueLearning,
+            hasScholarObjective: valueScholar,
+            hasTeachingObjective: valueTeaching,
+          },
+        ],
       ]);
     },
   );
@@ -217,14 +218,15 @@ describe('ObjectivesQuestions.vue', () => {
     const wrapper = shallowMount(UserObjectivesQuestions);
     await wrapper.find(`input[type="radio"][value="none"]`).setChecked();
     await wrapper.find('button.btn-primary').trigger('click');
-    expect(wrapper.emitted('submit')).toBeDefined();
-    expect(wrapper.emitted('submit')?.[0]).toEqual([
-      {
-        hasCompetitiveObjective: false,
-        hasLearningObjective: false,
-        hasScholarObjective: false,
-        hasTeachingObjective: false,
-      },
+    expect(wrapper.emitted('submit')).toEqual([
+      [
+        {
+          hasCompetitiveObjective: false,
+          hasLearningObjective: false,
+          hasScholarObjective: false,
+          hasTeachingObjective: false,
+        },
+      ],
     ]);
   });
 });
