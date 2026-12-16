@@ -458,7 +458,13 @@ def update_school_rank(cur: mysql.connector.cursor.MySQLCursorDict) -> None:
     cur.execute('''
         SELECT
             `s`.`school_id`,
-            SUM(ROUND(100 / LOG(2, `distinct_school_problems`.accepted+1), 0))
+            -- A problem nobody is counted as solving (e.g. one solved only
+            -- in test runs) has accepted = 0, and 100 / LOG(2, 1) would be
+            -- NULL; it adds nothing instead of nulling the school's score.
+            SUM(IF(`distinct_school_problems`.accepted > 0,
+                   ROUND(100 / LOG(2, `distinct_school_problems`.accepted+1),
+                         0),
+                   0))
             AS `score`
         FROM
             `Schools` AS `s`
