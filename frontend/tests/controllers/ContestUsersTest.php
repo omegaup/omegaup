@@ -574,17 +574,70 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
             )
         );
 
-        $contestDetails = \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
+        $response = \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
             new \OmegaUp\Request([
                 'auth_token' => $userLogin->auth_token,
                 'contest_alias' => $contestData['request']['alias'],
             ])
-        )['templateProperties']['payload'];
+        );
+        $this->assertArrayNotHasKey('inContest', $response);
+        $contestDetails = $response['templateProperties']['payload'];
 
         $this->assertSame(
             $contestData['director']->username,
             $contestDetails['contest']['director']
         );
+    }
+
+    public function testInContestFlagForActiveParticipantsOnly() {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        ['identity' => $participantIdentity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $introIdentity] = \OmegaUp\Test\Factories\User::createUser();
+        \OmegaUp\Test\Factories\Contest::openContest(
+            $contestData['contest'],
+            $participantIdentity
+        );
+
+        $participantLogin = self::login($participantIdentity);
+        $participantResponse = \OmegaUp\Controllers\Contest::getContestDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $participantLogin->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+        $this->assertTrue($participantResponse['inContest']);
+
+        $adminLogin = self::login($contestData['director']);
+        $adminResponse = \OmegaUp\Controllers\Contest::getContestDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+        $this->assertArrayNotHasKey('inContest', $adminResponse);
+
+        $introLogin = self::login($introIdentity);
+        $introResponse = \OmegaUp\Controllers\Contest::getContestDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $introLogin->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+        $this->assertArrayNotHasKey('inContest', $introResponse);
+
+        $contest = \OmegaUp\DAO\Contests::getByAlias(
+            $contestData['request']['alias']
+        );
+        $contest->finish_time = new \OmegaUp\Timestamp(\OmegaUp\Time::get() - 1);
+        \OmegaUp\DAO\Contests::update($contest);
+
+        $finishedResponse = \OmegaUp\Controllers\Contest::getContestDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $participantLogin->auth_token,
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+        $this->assertArrayNotHasKey('inContest', $finishedResponse);
     }
 
     public function testContestPracticeForNonRegisteredUsers() {
