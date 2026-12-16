@@ -175,12 +175,11 @@ describe('SearchBar.vue', () => {
           onlyQualitySeal: true,
         },
       });
-      wrapper
-        .get('[data-problem-keyword-search]')
-        .vm.$emit('update:value', {
-          key: 'c++ & graphs',
-          value: 'c++ & graphs',
-        });
+      const keywordSearch = wrapper.get('[data-problem-keyword-search]');
+      keywordSearch.vm.$emit('update:value', {
+        key: 'c++ & graphs',
+        value: 'c++ & graphs',
+      });
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[data-clear-filters]').attributes('href')).toBe(
         '/problem/?query=c%2B%2B+%26+graphs&order_by=quality&sort_order=desc&rowcount=10',
