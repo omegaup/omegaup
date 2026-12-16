@@ -180,7 +180,7 @@
               v-model="requestsUserInformation"
               data-course-participant-information
               :disabled="readOnly"
-              class="form-control"
+              class="form-control omega-dropdown-select"
             >
               <option value="no">
                 {{ T.wordsNo }}
@@ -207,7 +207,7 @@
               v-model="level"
               :disabled="readOnly"
               data-course-problem-level
-              class="form-control introjs-level"
+              class="form-control introjs-level omega-dropdown-select"
             >
               <option value="" disabled>
                 {{ T.courseNewFormLevelPlaceholder }}
@@ -242,6 +242,11 @@
                 :multiple="true"
                 :placeholder="T.courseNewFormLanguages"
                 :close-on-select="false"
+                :select-label="T.multiselectSelectLabel"
+                :selected-label="T.multiselectSelectedLabel"
+                :deselect-label="T.multiselectDeselectLabel"
+                :no-options="T.multiselectNoOptions"
+                :no-result="T.multiselectNoResult"
                 @select="onSelect"
               >
               </vue-multiselect>
@@ -650,5 +655,4 @@ export default class CourseDetails extends Vue {
 
 <style lang="scss">
 @import '../../../../sass/main.scss';
-@import '../common/omegaup-multiselect';
 </style>

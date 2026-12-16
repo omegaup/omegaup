@@ -1,0 +1,129 @@
+:root {
+  --omega-dropdown-primary-color: var(--header-primary-color, #678dd7);
+  --omega-dropdown-border-color: #ced4da;
+  --omega-dropdown-text-color: #495057;
+  --omega-dropdown-muted-color: #6c757d;
+  --omega-dropdown-focus-shadow: 0 0 0 0.2rem rgba(103, 141, 215, 0.25);
+}
+
+/* Shared styling for native single-select controls */
+select.omega-dropdown-select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  color: var(--omega-dropdown-text-color);
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%236c757d' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m2 5 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.75rem;
+
+  &:focus {
+    border-color: var(--omega-dropdown-primary-color);
+    box-shadow: var(--omega-dropdown-focus-shadow);
+    outline: 0;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background-color: #e9ecef;
+  }
+}
+
+/* RTL support for native selects */
+[dir='rtl'] select.omega-dropdown-select:not([multiple]) {
+  padding-right: 0.75rem;
+  padding-left: 2.25rem;
+  background-position: left 0.75rem center;
+}
+
+/* Shared styling for vue-multiselect and omegaUp Typeahead */
+.omegaup-multiselect,
+.omegaup-typeahead {
+  min-height: 38px;
+
+  .multiselect__tags {
+    min-height: 38px;
+    padding: 0.375rem 2.25rem 0.375rem 0.75rem;
+    border: 1px solid var(--omega-dropdown-border-color);
+    border-radius: 0.25rem;
+    background-color: #fff;
+    color: var(--omega-dropdown-text-color);
+  }
+
+  .multiselect__input,
+  .multiselect__single {
+    color: var(--omega-dropdown-text-color);
+    font-size: inherit;
+  }
+
+  .multiselect__placeholder {
+    color: var(--omega-dropdown-muted-color);
+  }
+
+  .multiselect__select::before {
+    border-color: var(--omega-dropdown-muted-color) transparent transparent;
+  }
+
+  .multiselect__content-wrapper {
+    border-color: var(--omega-dropdown-border-color);
+  }
+
+  .multiselect__option {
+    min-height: 38px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .multiselect__option--highlight,
+  .multiselect__option--highlight::after {
+    background: var(--omega-dropdown-primary-color);
+    color: #fff;
+  }
+
+  .multiselect__tag {
+    background: var(--omega-dropdown-primary-color);
+    color: #fff;
+  }
+
+  .multiselect__tag-icon {
+    &:after {
+      color: #fff;
+    }
+
+    &:focus,
+    &:hover {
+      background: rgba(0, 0, 0, 0.15);
+    }
+
+    &:focus:after,
+    &:hover:after {
+      color: #fff;
+    }
+  }
+
+  &.multiselect--active .multiselect__tags {
+    border-color: var(--omega-dropdown-primary-color);
+    box-shadow: var(--omega-dropdown-focus-shadow);
+  }
+
+  &.multiselect--disabled .multiselect__tags {
+    background-color: var(--typeahead-disabled, #e9ecef);
+  }
+}
+
+@media (forced-colors: active) {
+  select.omega-dropdown-select:not([multiple]) {
+    appearance: auto;
+    -webkit-appearance: auto;
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+    background-image: none;
+
+    &:focus {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+  }
+}

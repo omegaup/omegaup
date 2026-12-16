@@ -344,6 +344,11 @@
                       :close-on-select="false"
                       :allow-empty="true"
                       :disabled="isSubmitting"
+                      :select-label="T.multiselectSelectLabel"
+                      :selected-label="T.multiselectSelectedLabel"
+                      :deselect-label="T.multiselectDeselectLabel"
+                      :no-options="T.multiselectNoOptions"
+                      :no-result="T.multiselectNoResult"
                       @remove="onRemove"
                       @select="onSelect"
                     ></multiselect>
@@ -492,7 +497,7 @@
                   <select
                     v-model="showScoreboardAfter"
                     data-show-scoreboard-at-end
-                    class="form-control"
+                    class="form-control omega-dropdown-select"
                     :disabled="isSubmitting"
                   >
                     <option :value="true">{{ T.wordsYes }}</option>
@@ -610,7 +615,7 @@
                   <select
                     v-model="currentScoreMode"
                     data-score-mode
-                    class="form-control"
+                    class="form-control omega-dropdown-select"
                     :disabled="isSubmitting"
                   >
                     <option :value="ScoreMode.Partial">
@@ -635,7 +640,7 @@
                   </label>
                   <select
                     v-model="feedback"
-                    class="form-control"
+                    class="form-control omega-dropdown-select"
                     :disabled="isSubmitting"
                   >
                     <option value="none">{{ T.wordsNone }}</option>
@@ -701,7 +706,7 @@
                   </label>
                   <select
                     v-model="penaltyType"
-                    class="form-control"
+                    class="form-control omega-dropdown-select"
                     :disabled="isSubmitting"
                   >
                     <option value="none">
@@ -889,7 +894,7 @@
                   <select
                     v-model="requestsUserInformation"
                     data-request-user-information
-                    class="form-control"
+                    class="form-control omega-dropdown-select"
                     :disabled="isSubmitting"
                   >
                     <option value="no">{{ T.wordsNo }}</option>
@@ -1750,5 +1755,4 @@ export default class Form extends Vue {
 
 <style lang="scss">
 @import '../../../../sass/main.scss';
-@import '../common/omegaup-multiselect';
 </style>
