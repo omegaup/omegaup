@@ -1,4 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue, { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 import * as ui from '../../ui';
@@ -125,7 +126,7 @@ describe('Stats.vue', () => {
   };
 
   it('Should handle contest or problem stats', async () => {
-    const wrapper = shallowMount(common_Stats, {
+    const wrapper = shallowMount(common_Stats as ComponentOptions<Vue>, {
       propsData: sampleStats,
     });
 
