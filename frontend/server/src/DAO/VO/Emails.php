@@ -19,6 +19,9 @@ class Emails extends \OmegaUp\DAO\VO\VO {
         'email_id' => true,
         'email' => true,
         'user_id' => true,
+        'verified' => true,
+        'verification_id' => true,
+        'verification_expires_at' => true,
     ];
 
     public function __construct(?array $data = null) {
@@ -46,6 +49,27 @@ class Emails extends \OmegaUp\DAO\VO\VO {
                 $data['user_id']
             );
         }
+        if (isset($data['verified'])) {
+            $this->verified = boolval(
+                $data['verified']
+            );
+        }
+        if (isset($data['verification_id'])) {
+            $this->verification_id = is_scalar(
+                $data['verification_id']
+            ) ? strval($data['verification_id']) : '';
+        }
+        if (isset($data['verification_expires_at'])) {
+            /**
+             * @var \OmegaUp\Timestamp|string|int|float $data['verification_expires_at']
+             * @var \OmegaUp\Timestamp $this->verification_expires_at
+             */
+            $this->verification_expires_at = (
+                \OmegaUp\DAO\DAO::fromMySQLTimestamp(
+                    $data['verification_expires_at']
+                )
+            );
+        }
     }
 
     /**
@@ -70,4 +94,25 @@ class Emails extends \OmegaUp\DAO\VO\VO {
      * @var int|null
      */
     public $user_id = null;
+
+    /**
+     * Indica si el usuario comprobó que tiene acceso a este correo
+     *
+     * @var bool
+     */
+    public $verified = false;
+
+    /**
+     * Token pendiente de verificación de este correo
+     *
+     * @var string|null
+     */
+    public $verification_id = null;
+
+    /**
+     * Fecha límite para usar el token de verificación
+     *
+     * @var \OmegaUp\Timestamp|null
+     */
+    public $verification_expires_at = null;
 }
