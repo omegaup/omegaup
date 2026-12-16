@@ -7,71 +7,15 @@ import sys
 import types
 import unittest
 from dataclasses import dataclass
-from typing import Any, Optional, Sequence
+from typing import Optional, Sequence
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# Prevent Git "dubious ownership" error in CI containers where /opt/omegaup
-# is mounted from the host runner under a different UID.
 try:
-    subprocess.run(
-        ['git', 'config', '--global', '--add', 'safe.directory', '*'],
-        check=False,
-        capture_output=True,
-    )
-    subprocess.run(
-        ['git', 'config', '--global', '--add', 'safe.directory',
-         '/opt/omegaup'],
-        check=False,
-        capture_output=True,
-    )
-except (subprocess.SubprocessError, OSError):
-    pass
-
-_orig_check_output = subprocess.check_output
-_orig_run = subprocess.run
-
-
-def _safe_check_output(*args: Any, **kwargs: Any) -> Any:
-    try:
-        return _orig_check_output(*args, **kwargs)
-    except subprocess.CalledProcessError as exc:
-        if (args and isinstance(args[0], (list, tuple))
-                and 'rev-parse' in args[0]):
-            if kwargs.get('universal_newlines') or kwargs.get('text'):
-                return '/opt/omegaup\n'
-            return b'/opt/omegaup\n'
-        raise exc
-
-
-def _safe_run(*args: Any, **kwargs: Any) -> Any:
-    try:
-        # pylint: disable=subprocess-run-check
-        return _orig_run(*args, **kwargs)
-    except subprocess.CalledProcessError as exc:
-        if (args and isinstance(args[0], (list, tuple))
-                and 'rev-parse' in args[0]):
-            use_text = (kwargs.get('universal_newlines')
-                        or kwargs.get('text'))
-            stdout = '/opt/omegaup\n' if use_text else b'/opt/omegaup\n'
-            return subprocess.CompletedProcess(
-                args=args[0], returncode=0, stdout=stdout, stderr=b''
-            )
-        raise exc
-
-
-subprocess.check_output = _safe_check_output  # type: ignore
-subprocess.run = _safe_run  # type: ignore
-
-try:
-    try:
-        from omegaup_hook_tools import linters
-    finally:
-        subprocess.check_output = _orig_check_output
-        subprocess.run = _orig_run
-except ImportError:
-    # Stub omegaup_hook_tools in environments where it is not installed.
+    from omegaup_hook_tools import linters
+except (ImportError, subprocess.SubprocessError, OSError):
+    # Stub omegaup_hook_tools when unavailable or git cannot run.
     _pkg = types.ModuleType('omegaup_hook_tools')
     _linters = types.ModuleType('omegaup_hook_tools.linters')
 
