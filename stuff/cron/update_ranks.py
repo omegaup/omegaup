@@ -110,7 +110,9 @@ def update_problem_accepted_stats(
         LEFT JOIN (
             SELECT
                 `s`.`problem_id`,
-                COUNT(DISTINCT `s`.`identity_id`) AS `accepted`
+                -- Each user once, whichever of their identities solved it, as
+                -- in update_user_rank. Identities without a user don't count.
+                COUNT(DISTINCT `i`.`user_id`) AS `accepted`
             FROM
                 `Submissions` AS `s`
             INNER JOIN
@@ -121,6 +123,8 @@ def update_problem_accepted_stats(
                 `inner_p`.`problem_id` = `s`.`problem_id`
             WHERE
                 `s`.`verdict` = 'AC'
+                -- Disqualified and test runs are not solves.
+                AND `s`.`type` = 'normal'
                 AND NOT EXISTS (
                     SELECT
                         `pf`.`problem_id`, `pf`.`user_id`
