@@ -9,7 +9,7 @@
 <script lang="ts">
 import { Vue, Component, Emit, Prop, Ref, Watch } from 'vue-property-decorator';
 import { icon } from '@fortawesome/fontawesome-svg-core';
-import { faCopy } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons';
 import * as markdown from '../../markdown';
 import * as ui from '../../ui';
 import { types } from '../../api_types';
@@ -90,11 +90,12 @@ export default class ProblemMarkdown extends Vue {
         button.className = 'clipboard btn btn-sm';
         button.title = T.wordsCopyToClipboard;
         button.setAttribute('aria-label', T.wordsCopyToClipboard);
-        button.appendChild(icon(faCopy).node[0]);
+        const copyIcon = icon(faCopy).node[0];
+        button.appendChild(copyIcon);
 
         const status = document.createElement('span');
+        status.className = 'sr-only';
         status.setAttribute('role', 'status');
-        button.appendChild(status);
         let resetFeedback: number;
         let copying = false;
         button.addEventListener('click', async (event) => {
@@ -102,16 +103,19 @@ export default class ProblemMarkdown extends Vue {
           if (copying) return;
           copying = true;
           window.clearTimeout(resetFeedback);
+          button.replaceChildren(copyIcon);
           status.textContent = '';
           const copied = await ui.copyToClipboard(value);
           copying = false;
           if (!copied) return;
+          button.replaceChildren(icon(faCheck).node[0]);
           status.textContent = T.wordsCopiedToClipboard;
           resetFeedback = window.setTimeout(() => {
+            button.replaceChildren(copyIcon);
             status.textContent = '';
           }, 1500);
         });
-        pre.before(button);
+        pre.before(button, status);
       });
     if (!window.MathJax?.startup) {
       window.MathJax = {
@@ -308,8 +312,8 @@ export default class ProblemMarkdown extends Vue {
     border-color: var(--markdown-button-clipboard-border-color);
     line-height: 1;
 
-    [role='status']:not(:empty) {
-      margin-left: 0.35em;
+    svg {
+      width: 1em;
     }
 
     &:focus-visible {
