@@ -562,12 +562,12 @@ CREATE TABLE `Groups_` (
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `Groups_Identities` (
-  `group_id` int NOT NULL,
-  `identity_id` int NOT NULL COMMENT 'Identidad del usuario',
-  `share_user_information` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta del participante de un curso si está de acuerdo en divulgar su información.',
+  `group_id` int NOT NULL COMMENT 'Id del grupo',
+  `identity_id` int NOT NULL COMMENT 'Id de la identidad miembro del grupo',
+  `share_user_information` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta de la identidad miembro sobre si está de acuerdo en divulgar su información.',
   `privacystatement_consent_id` int DEFAULT NULL COMMENT 'Id del documento con el consentimiento de privacidad',
-  `accept_teacher` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta del participante de un curso si acepta al organizador como su maestro.',
-  `is_invited` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si la identidad ingresará al curso por invitación o le fue compartido el link del curso abierto con registro',
+  `accept_teacher` tinyint(1) DEFAULT NULL COMMENT 'Almacena la respuesta de la identidad miembro sobre si acepta al organizador como su maestro.',
+  `is_invited` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indica si la identidad ingresó al grupo por invitación o mediante registro abierto',
   PRIMARY KEY (`identity_id`,`group_id`),
   KEY `group_id` (`group_id`),
   KEY `identity_id` (`identity_id`),
@@ -634,6 +634,21 @@ CREATE TABLE `Identities` (
   CONSTRAINT `fk_is_state_id` FOREIGN KEY (`country_id`, `state_id`) REFERENCES `States` (`country_id`, `state_id`),
   CONSTRAINT `fk_iu_user_id` FOREIGN KEY (`user_id`) REFERENCES `Users` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Identidades registradas.';
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `Identities_Origins` (
+  `identity_id` int NOT NULL COMMENT 'Id de la identidad cuyo origen se registra',
+  `origin_group_id` int DEFAULT NULL COMMENT 'Id del grupo regular donde se creó originalmente la identidad',
+  `origin_team_group_id` int DEFAULT NULL COMMENT 'Id del grupo de equipos donde se creó originalmente la identidad',
+  PRIMARY KEY (`identity_id`),
+  KEY `idx_identities_origins_group_id` (`origin_group_id`),
+  KEY `idx_identities_origins_team_group_id` (`origin_team_group_id`),
+  CONSTRAINT `fk_io_identity_id` FOREIGN KEY (`identity_id`) REFERENCES `Identities` (`identity_id`),
+  CONSTRAINT `fk_io_origin_group_id` FOREIGN KEY (`origin_group_id`) REFERENCES `Groups_` (`group_id`),
+  CONSTRAINT `fk_io_origin_team_group_id` FOREIGN KEY (`origin_team_group_id`) REFERENCES `Team_Groups` (`team_group_id`),
+  CONSTRAINT `chk_io_single_origin` CHECK (((`origin_group_id` is not null) <> (`origin_team_group_id` is not null)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Registra el grupo o grupo de equipos donde fue creada originalmente una identidad.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
