@@ -338,6 +338,64 @@ class MySQLConnection {
         );
     }
 
+    /**
+     * Records which application code issued a SQL statement.
+     *
+     * This is only enabled in tests (DUMP_MYSQL_SQL_SOURCES) and writes one
+     * JSON object per line to OMEGAUP_MYSQL_SQL_SOURCES_LOG_FILE. It is
+     * called once per Query(), so reconnection retries are not logged twice.
+     * Only the statements that stuff/process_mysql_explain_logs.py analyzes
+     * (SELECT, UPDATE and DELETE) are recorded.
+     */
+    private function DumpMySQLQuerySource(string $query): void {
+        if (
+            preg_match('/^\s*(?:SELECT|UPDATE|DELETE)\b/i', $query) !== 1
+        ) {
+            return;
+        }
+        $frames = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
+        // Frame N describes a call to function N, and its 'file' and 'line'
+        // are the call site. Skip the wrapper frames (Query(), GetAll(),
+        // etc.) so that the call site is the first one outside of this class.
+        $index = 0;
+        $frameCount = count($frames);
+        while (
+            $index < $frameCount &&
+            ($frames[$index]['class'] ?? '') === self::class
+        ) {
+            $index++;
+        }
+        if ($index === 0 || $index >= $frameCount) {
+            return;
+        }
+        $callSite = $frames[$index - 1];
+        $caller = $frames[$index];
+        $file = $callSite['file'] ?? '';
+        $repositoryRoot = dirname(OMEGAUP_ROOT) . '/';
+        if (strpos($file, $repositoryRoot) === 0) {
+            $file = substr($file, strlen($repositoryRoot));
+        }
+        $line = json_encode(
+            [
+                'sql' => $query,
+                'class' => $caller['class'] ?? '',
+                'method' => $caller['function'],
+                'file' => $file,
+                'line' => $callSite['line'] ?? 0,
+            ],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE |
+            JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        if ($line === false) {
+            return;
+        }
+        file_put_contents(
+            OMEGAUP_MYSQL_SQL_SOURCES_LOG_FILE,
+            "{$line}\n",
+            FILE_APPEND | LOCK_EX
+        );
+    }
+
     private static function getTypesLogger(): \Monolog\Logger {
         if (is_null(MySQLConnection::$_typesLogger)) {
             MySQLConnection::$_typesLogger = new \Monolog\Logger('mysqltypes');
@@ -393,6 +451,9 @@ class MySQLConnection {
         int $resultmode
     ): ?\mysqli_result {
         $query = $this->BindQueryParams($sql, $params);
+        if (defined('DUMP_MYSQL_SQL_SOURCES')) {
+            $this->DumpMySQLQuerySource($query);
+        }
         try {
             return $this->QueryAttempt($query, $resultmode);
         } catch (\OmegaUp\Exceptions\DatabaseOperationException $e) {

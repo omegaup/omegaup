@@ -47,7 +47,7 @@
       <form class="contest-form" novalidate @submit.prevent="onSubmit">
         <div class="accordion mb-3">
           <!-- Basic Info Section -->
-          <div class="card">
+          <div class="card basic-info-card">
             <div class="card-header">
               <h2 class="mb-0">
                 <button
@@ -340,6 +340,9 @@
                       :value="languages"
                       :options="Object.keys(allLanguages)"
                       :multiple="true"
+                      :select-label="T.multiselectSelectLabel"
+                      :selected-label="T.multiselectSelectedLabel"
+                      :deselect-label="T.multiselectDeselectLabel"
                       :placeholder="T.contestNewFormLanguages"
                       :close-on-select="false"
                       :allow-empty="true"
@@ -1678,6 +1681,20 @@ export default class Form extends Vue {
   font-size: 0.9rem;
 }
 
+.multiselect__tag {
+  background: var(--multiselect-tag-background-color);
+}
+
+.basic-info-card {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.basic-info-card > .basic-info {
+  overflow: visible;
+}
+
 .spinner-border-sm {
   width: 1rem;
   height: 1rem;
@@ -1743,6 +1760,7 @@ export default class Form extends Vue {
   border-color: var(--secondary) !important;
   z-index: 0;
 }
+
 .btn-group .btn:hover {
   z-index: 0;
 }
