@@ -247,6 +247,7 @@ export namespace omegaup {
     penalty?: number;
     percent?: number;
     points: number;
+    problem_id?: number;
     quality?: number;
     quality_seal?: boolean;
     ratio?: number;
