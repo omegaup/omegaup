@@ -1,3 +1,4 @@
+
 import { v4 as uuid } from 'uuid';
 import { loginPage } from '../support/pageObjects/loginPage';
 import { GroupOptions, TeamGroupOptions } from '../support/types';
@@ -9,6 +10,7 @@ describe('Group Test', () => {
     cy.clearLocalStorage();
     cy.visit('/');
   });
+
   it('Should display an error when reading a team group CSV fails', () => {
     const loginOptions = loginPage.registerMultipleUsers(1);
     const teamGroupOptions: TeamGroupOptions = {
@@ -29,9 +31,7 @@ describe('Group Test', () => {
     cy.window().then((win) => {
       cy.stub(win.FileReader.prototype, 'readAsText').callsFake(
         function (this: FileReader) {
-          const reader = this;
-
-          Object.defineProperty(reader, 'error', {
+          Object.defineProperty(this, 'error', {
             configurable: true,
             value: new win.DOMException(
               'The file could not be read.',
@@ -40,7 +40,7 @@ describe('Group Test', () => {
           });
 
           setTimeout(() => {
-            reader.dispatchEvent(new win.ProgressEvent('error'));
+            this.dispatchEvent(new win.ProgressEvent('error'));
           }, 0);
         },
       );
