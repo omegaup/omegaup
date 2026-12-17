@@ -1,4 +1,3 @@
-
 import { v4 as uuid } from 'uuid';
 import { loginPage } from '../support/pageObjects/loginPage';
 import { GroupOptions, TeamGroupOptions } from '../support/types';
@@ -29,21 +28,21 @@ describe('Group Test', () => {
     cy.get('[href="#upload"]').click();
 
     cy.window().then((win) => {
-      cy.stub(win.FileReader.prototype, 'readAsText').callsFake(
-        function (this: FileReader) {
-          Object.defineProperty(this, 'error', {
-            configurable: true,
-            value: new win.DOMException(
-              'The file could not be read.',
-              'NotReadableError',
-            ),
-          });
+      cy.stub(win.FileReader.prototype, 'readAsText').callsFake(function (
+        this: FileReader,
+      ) {
+        Object.defineProperty(this, 'error', {
+          configurable: true,
+          value: new win.DOMException(
+            'The file could not be read.',
+            'NotReadableError',
+          ),
+        });
 
-          setTimeout(() => {
-            this.dispatchEvent(new win.ProgressEvent('error'));
-          }, 0);
-        },
-      );
+        setTimeout(() => {
+          this.dispatchEvent(new win.ProgressEvent('error'));
+        }, 0);
+      });
     });
 
     cy.get('[name="identities"]').attachFile('team_groups.csv');
