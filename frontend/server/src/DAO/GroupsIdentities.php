@@ -48,7 +48,7 @@ class GroupsIdentities extends \OmegaUp\DAO\Base\GroupsIdentities {
             WHERE
                 gi.group_id = ?;';
 
-        /** @var list<array{classname: string, country: null|string, country_id: null|string, gender: null|string, is_origin: bool, name: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: string}> */
+        /** @var list<array{classname: string, country: null|string, country_id: null|string, gender: null|string, is_origin: int, name: null|string, school: null|string, school_id: int|null, state: null|string, state_id: null|string, username: string}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$group->group_id]
