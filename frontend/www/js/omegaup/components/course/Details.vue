@@ -213,7 +213,7 @@
           </div>
         </div>
         <div
-          class="w-50 mx-auto d-flex justify-content-between align-items-center progress-text"
+          class="w-50 mx-auto d-flex justify-content-between align-items-center course-progress-text"
         >
           <p class="my-0 text-uppercase">
             {{ T.courseDetailsProgress }}
@@ -426,20 +426,17 @@ export default class CourseDetails extends Vue {
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 
-.course-progress-container{
-  .progress{
-     min-height: 1.5rem;
+.course-progress-container {
+  .progress {
+    min-height: 1.5rem;
+  }
 }
 
-.progress-text {
+.course-progress-text {
   font-size: 0.85rem;
   margin-top: 0.5rem;
   gap: 0.75rem;
   flex-wrap: wrap;
-}
-
-.progress-text p{
-   margin-bottom: 0;
 }
 
 .progress-bar {
