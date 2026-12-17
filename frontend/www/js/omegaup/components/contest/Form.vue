@@ -47,7 +47,7 @@
       <form class="contest-form" novalidate @submit.prevent="onSubmit">
         <div class="accordion mb-3">
           <!-- Basic Info Section -->
-          <div class="card">
+          <div class="card basic-info-card">
             <div class="card-header">
               <h2 class="mb-0">
                 <button
@@ -231,35 +231,75 @@
               </div>
               <div class="row">
                 <div class="form-group col-md-6 introjs-description">
-                  <label>
-                    {{ T.contestNewFormDescription }}
-                    <span
-                      class="required-asterisk"
+                  <div class="d-flex align-items-center mb-1">
+                    <label class="mb-0 mr-2">
+                      {{ T.contestNewFormDescription }}
+                      <span
+                        class="required-asterisk"
+                        :class="{
+                          'text-danger':
+                            localErrors[FieldName.Description] ||
+                            invalidParameterName === FieldName.Description,
+                        }"
+                        >*</span
+                      >
+                    </label>
+                    <div class="btn-group btn-group-sm ml-auto">
+                      <button
+                        type="button"
+                        class="btn"
+                        :class="
+                          descriptionEditMode
+                            ? 'btn-primary'
+                            : 'btn-outline-secondary'
+                        "
+                        @click="descriptionEditMode = true"
+                      >
+                        {{ T.wordsEdit }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        :class="
+                          !descriptionEditMode
+                            ? 'btn-primary'
+                            : 'btn-outline-secondary'
+                        "
+                        @click="descriptionEditMode = false"
+                      >
+                        {{ T.wordsPreview }}
+                      </button>
+                    </div>
+                  </div>
+                  <template v-if="descriptionEditMode">
+                    <div
+                      ref="descriptionButtonBar"
+                      class="wmd-button-bar"
+                    ></div>
+                    <textarea
+                      ref="descriptionInput"
+                      v-model="description"
+                      class="form-control wmd-input"
                       :class="{
-                        'text-danger':
-                          localErrors[FieldName.Description] ||
-                          invalidParameterName === FieldName.Description,
+                        'is-invalid':
+                          invalidParameterName === FieldName.Description ||
+                          localErrors[FieldName.Description],
                       }"
-                      >*</span
-                    >
-                  </label>
-                  <textarea
-                    v-model="description"
-                    class="form-control"
-                    :class="{
-                      'is-invalid':
-                        invalidParameterName === FieldName.Description ||
-                        localErrors[FieldName.Description],
-                    }"
-                    data-description
-                    name="description"
-                    rows="10"
-                    required
-                    :disabled="isSubmitting"
-                    :maxlength="MAX_LENGTH.description"
-                    @blur="validateField(FieldName.Description)"
-                    @input="clearFieldError(FieldName.Description)"
-                  ></textarea>
+                      data-description
+                      name="description"
+                      rows="5"
+                      required
+                      :disabled="isSubmitting"
+                      :maxlength="MAX_LENGTH.description"
+                      @blur="validateField(FieldName.Description)"
+                      @input="clearFieldError(FieldName.Description)"
+                    ></textarea>
+                  </template>
+                  <omegaup-markdown
+                    v-else
+                    :markdown="description"
+                    class="wmd-preview border rounded p-2"
+                  ></omegaup-markdown>
                   <small
                     class="character-counter"
                     :class="{ 'text-danger': isExceedingDescription }"
@@ -296,9 +336,13 @@
                     }"
                   >
                     <multiselect
+                      class="omegaup-multiselect"
                       :value="languages"
                       :options="Object.keys(allLanguages)"
                       :multiple="true"
+                      :select-label="T.multiselectSelectLabel"
+                      :selected-label="T.multiselectSelectedLabel"
+                      :deselect-label="T.multiselectDeselectLabel"
                       :placeholder="T.contestNewFormLanguages"
                       :close-on-select="false"
                       :allow-empty="true"
@@ -784,6 +828,11 @@
                   aria-expanded="false"
                 >
                   {{ T.contestNewFormPrivacy }}
+                  <font-awesome-icon
+                    v-if="hasErrorsInSection(SectionName.Privacy)"
+                    icon="exclamation-circle"
+                    class="text-danger ml-2"
+                  />
                 </button>
               </h2>
             </div>
@@ -803,13 +852,33 @@
                       v-model="needsBasicInformation"
                       data-basic-information-required
                       class="form-check-input"
+                      :class="{
+                        'is-invalid': localErrors[FieldName.BasicInformation],
+                      }"
                       type="checkbox"
-                      :disabled="isSubmitting"
+                      :disabled="
+                        isSubmitting ||
+                        (currentContestForTeams && !needsBasicInformation)
+                      "
                     />
                     <label class="form-check-label">
                       {{ T.wordsEnable }}
                     </label>
                   </div>
+                  <div
+                    v-if="localErrors[FieldName.BasicInformation]"
+                    class="invalid-feedback"
+                    data-basic-information-error
+                  >
+                    {{ localErrors[FieldName.BasicInformation] }}
+                  </div>
+                  <small
+                    v-else-if="currentContestForTeams"
+                    class="form-text text-muted"
+                    data-basic-information-teams-warning
+                  >
+                    {{ T.contestNewFormBasicInformationNotForTeams }}
+                  </small>
                 </div>
                 <div class="form-group col-md-6">
                   <label>
@@ -877,7 +946,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { Vue, Component, Prop, Ref, Watch } from 'vue-property-decorator';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import DateTimePicker from '../DateTimePicker.vue';
@@ -900,6 +969,9 @@ import {
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { isValidAlias } from '../../validators';
+import * as Markdown from '@/third_party/js/pagedown/Markdown.Editor.js';
+import * as markdownModule from '../../markdown';
+import omegaup_Markdown from '../Markdown.vue';
 library.add(fas);
 
 Vue.use(VueCookies, { expires: -1 });
@@ -929,12 +1001,14 @@ export enum FieldName {
   WindowLength = 'window_length',
   FinishTime = 'finish_time',
   TeamsGroup = 'teams_group_alias',
+  BasicInformation = 'needs_basic_information',
 }
 
 export enum SectionName {
   Basic = 'basic',
   Logistics = 'logistics',
   Scoring = 'scoring',
+  Privacy = 'privacy',
 }
 
 interface LocalErrors {
@@ -963,6 +1037,7 @@ const SECTION_FIELDS: Record<SectionName, string[]> = {
     FieldName.Penalty,
     FieldName.PointsDecayFactor,
   ],
+  [SectionName.Privacy]: [FieldName.BasicInformation],
 };
 
 /**
@@ -1056,6 +1131,8 @@ const MAX_LENGTH = {
 
 const DANGER_THRESHOLD_PERCENTAGE = 0.8;
 
+const markdownConverter = new markdownModule.Converter({ preview: true });
+
 @Component({
   components: {
     'omegaup-common-typeahead': common_Typeahead,
@@ -1063,6 +1140,7 @@ const DANGER_THRESHOLD_PERCENTAGE = 0.8;
     'font-awesome-icon': FontAwesomeIcon,
     'font-awesome-layers': FontAwesomeLayers,
     'font-awesome-layers-text': FontAwesomeLayersText,
+    'omegaup-markdown': omegaup_Markdown,
     Multiselect,
   },
   directives: {
@@ -1070,6 +1148,9 @@ const DANGER_THRESHOLD_PERCENTAGE = 0.8;
   },
 })
 export default class Form extends Vue {
+  @Ref() readonly descriptionButtonBar!: HTMLDivElement;
+  @Ref() readonly descriptionInput!: HTMLTextAreaElement;
+  markdownEditor: Markdown.Editor | null = null;
   T = T;
   ScoreMode = ScoreMode;
   PresetType = PresetType;
@@ -1135,11 +1216,26 @@ export default class Form extends Vue {
   isSubmitting = false;
   localErrors: LocalErrors = {};
   hasFormChanged = false;
+  descriptionEditMode = true;
   showModal: boolean = false;
   changePresetTo: PresetType | null = null;
   currentPreset: PresetType | null = null;
 
   mounted() {
+    this.markdownEditor = new Markdown.Editor(
+      markdownConverter.converter,
+      '-description',
+      {
+        panels: {
+          buttonBar: this.descriptionButtonBar,
+          preview: null,
+          input: this.descriptionInput,
+        },
+      },
+    );
+    this.markdownEditor.run();
+    this.removeImageButton();
+
     const title = T.createContestInteractiveGuideTitle;
     if (!this.hasVisitedSection) {
       introJs()
@@ -1190,12 +1286,72 @@ export default class Form extends Vue {
     }
   }
 
+  @Watch('currentContestForTeams')
+  onContestForTeamsChange(newValue: boolean): void {
+    // Team identities can't edit their profile, so they could never fill in
+    // the basic information and would be locked out of the contest.
+    if (newValue) {
+      this.needsBasicInformation = false;
+      this.clearFieldError(FieldName.BasicInformation);
+    }
+  }
+
+  @Watch('needsBasicInformation')
+  onNeedsBasicInformationChange(newValue: boolean): void {
+    if (!newValue) {
+      this.clearFieldError(FieldName.BasicInformation);
+    }
+  }
+
   @Watch('windowLengthEnabled')
   onPropertyChange(newValue: boolean): void {
     if (!newValue) {
       this.windowLength = null;
       this.clearFieldError(FieldName.WindowLength);
     }
+  }
+
+  @Watch('descriptionEditMode')
+  onDescriptionEditModeChange(newValue: boolean): void {
+    if (newValue) {
+      this.$nextTick(() => {
+        this.markdownEditor = new Markdown.Editor(
+          markdownConverter.converter,
+          '-description',
+          {
+            panels: {
+              buttonBar: this.descriptionButtonBar,
+              preview: null,
+              input: this.descriptionInput,
+            },
+          },
+        );
+        this.markdownEditor.run();
+        this.removeImageButton();
+      });
+    }
+  }
+
+  removeImageButton(): void {
+    const imageButton = this.descriptionButtonBar.querySelector(
+      '[id^="wmd-image-button"]',
+    );
+    if (imageButton) {
+      imageButton.remove();
+    }
+    this.descriptionInput.addEventListener(
+      'keydown',
+      (event: KeyboardEvent) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === 'g'
+        ) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
   }
 
   @Watch('invalidParameterName')
@@ -1321,6 +1477,11 @@ export default class Form extends Vue {
     if (this.currentContestForTeams && !this.currentTeamsGroupAlias) {
       this.localErrors[FieldName.TeamsGroup] =
         T.contestNewFormTeamsGroupRequired;
+    }
+
+    if (this.currentContestForTeams && this.needsBasicInformation) {
+      this.localErrors[FieldName.BasicInformation] =
+        T.contestNewFormBasicInformationNotForTeams;
     }
 
     return Object.keys(this.localErrors).length === 0;
@@ -1501,9 +1662,37 @@ export default class Form extends Vue {
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 @import '../../../../../../node_modules/vue-multiselect/dist/vue-multiselect.min.css';
+@import '../../../../third_party/js/pagedown/demo/browser/demo.css';
+
+.wmd-button-bar {
+  background-color: var(--wmd-button-bar-background-color);
+}
+
+.wmd-input {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.wmd-preview {
+  background-color: var(--wmd-button-bar-background-color, #f8f9fa);
+  min-height: 120px;
+  max-height: 250px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+}
 
 .multiselect__tag {
   background: var(--multiselect-tag-background-color);
+}
+
+.basic-info-card {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.basic-info-card > .basic-info {
+  overflow: visible;
 }
 
 .spinner-border-sm {
@@ -1571,7 +1760,13 @@ export default class Form extends Vue {
   border-color: var(--secondary) !important;
   z-index: 0;
 }
+
 .btn-group .btn:hover {
   z-index: 0;
 }
+</style>
+
+<style lang="scss">
+@import '../../../../sass/main.scss';
+@import '../common/omegaup-multiselect';
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="omegaup-scoreboard px-2">
+  <div class="omegaup-scoreboard px-2 px-sm-4">
     <slot name="scoreboard-header">
       <div class="text-center mt-4 pt-2">
         <h2 class="mb-4">
@@ -25,30 +25,45 @@
     <div v-else class="bg-white text-center p-4 mb-3">
       {{ T.rankingNoUsers }}
     </div>
-    <label v-if="showInvitedUsersFilter">
-      <input
-        v-model="onlyShowExplicitlyInvited"
-        class="toggle-contestants"
-        type="checkbox"
-      />
-      {{ T.scoreboardShowOnlyInvitedIdentities }}</label
+    <div
+      class="scoreboard-controls d-flex flex-column flex-md-row flex-md-wrap align-items-stretch align-items-md-center justify-content-between mt-3 mb-2"
     >
-    <label class="float-right"
-      >{{ T.scoreboardShowParticipantsNames }}:
-      <select
-        v-model="nameDisplayOptions"
-        class="form-control"
-        data-scoreboard-options
+      <label
+        v-if="showInvitedUsersFilter"
+        class="d-inline-flex align-items-center mb-2 mr-md-3"
       >
-        <option :value="ui.NameDisplayOptions.Name">{{ T.wordsName }}</option>
-        <option :value="ui.NameDisplayOptions.Username">
-          {{ T.scoreboardAccountName }}
-        </option>
-        <option :value="ui.NameDisplayOptions.NameAndUsername">
-          {{ T.scoreboardNameAndAccountName }}
-        </option>
-      </select>
-    </label>
+        <input
+          v-model="onlyShowExplicitlyInvited"
+          class="toggle-contestants mr-2"
+          type="checkbox"
+        />
+        <span>{{ T.scoreboardShowOnlyInvitedIdentities }}</span>
+      </label>
+      <div
+        class="scoreboard-name-filter d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center ml-md-auto mb-2"
+      >
+        <label
+          :for="nameDisplayOptionsId"
+          class="mb-1 mb-sm-0 mr-sm-2 scoreboard-name-label"
+        >
+          {{ T.scoreboardShowParticipantsNames }}:
+        </label>
+        <select
+          :id="nameDisplayOptionsId"
+          v-model="nameDisplayOptions"
+          class="form-control scoreboard-name-select"
+          data-scoreboard-options
+        >
+          <option :value="ui.NameDisplayOptions.Name">{{ T.wordsName }}</option>
+          <option :value="ui.NameDisplayOptions.Username">
+            {{ T.scoreboardAccountName }}
+          </option>
+          <option :value="ui.NameDisplayOptions.NameAndUsername">
+            {{ T.scoreboardNameAndAccountName }}
+          </option>
+        </select>
+      </div>
+    </div>
     <div class="table-responsive">
       <table data-table-scoreboard class="table">
         <thead>
@@ -96,18 +111,24 @@
               </td>
 
               <td
-                v-for="(problem, problemIndex) in user.problems"
+                v-for="problem in problems"
                 :key="problem.alias"
-                :class="problemClass(problem, problems[problemIndex].alias)"
+                :class="problemClassByAlias(user, problem.alias)"
               >
-                <template v-if="problem.runs > 0">
+                <template
+                  v-if="
+                    getUserProblem(user, problem.alias) &&
+                    getUserProblem(user, problem.alias).runs > 0
+                  "
+                >
                   <div class="points">
-                    {{ renderPoints(problem) }}
+                    {{ renderPoints(getUserProblem(user, problem.alias)) }}
                   </div>
                   <div class="penalty">
-                    <span v-if="showPenalty">{{ problem.penalty }}</span> ({{
-                      problem.runs
-                    }})
+                    <span v-if="showPenalty">{{
+                      getUserProblem(user, problem.alias).penalty
+                    }}</span>
+                    ({{ getUserProblem(user, problem.alias).runs }})
                   </div>
                 </template>
                 <template v-else> - </template>
@@ -115,6 +136,34 @@
             </tr>
           </template>
         </tbody>
+        <tfoot v-if="visibleRanking.length">
+          <tr data-table-scoreboard-solve-stats class="solve-stats">
+            <td class="legend"></td>
+            <td></td>
+            <td class="user">{{ T.scoreboardSolvedRowTitle }}</td>
+            <td></td>
+            <td v-for="problem in problems" :key="problem.alias">
+              <div
+                class="points"
+                :title="T.scoreboardSolvedCountTooltip"
+                data-solve-stats-count
+              >
+                {{ solveStats[problem.alias].solved }} /
+                {{ visibleRanking.length }} ·
+                {{ solveStats[problem.alias].percentage }}%
+              </div>
+              <div
+                v-if="solveStats[problem.alias].firstSolver"
+                class="penalty"
+                :title="firstSolverTitle(problem.alias)"
+                data-solve-stats-first-solver
+              >
+                {{ solveStats[problem.alias].firstSolver.username }} @
+                {{ solveStats[problem.alias].firstSolver.time }}
+              </div>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <div class="footer">
@@ -135,6 +184,8 @@ import * as ui from '../../ui';
 import * as time from '../../time';
 import omegaup_Countdown from '../Countdown.vue';
 import { SocketStatus } from '../../arena/events_socket';
+
+let nextScoreboardId = 0;
 
 @Component({
   components: {
@@ -159,6 +210,7 @@ export default class ArenaScoreboard extends Vue {
   T = T;
   ui = ui;
   INF = '∞';
+  readonly nameDisplayOptionsId = `scoreboard-name-display-${++nextScoreboardId}`;
   onlyShowExplicitlyInvited =
     !this.showAllContestants && this.showInvitedUsersFilter;
   nameDisplayOptions: ui.NameDisplayOptions =
@@ -191,6 +243,81 @@ export default class ArenaScoreboard extends Vue {
     return T.socketStatusWaiting;
   }
 
+  get visibleRanking(): types.ScoreboardRankingEntry[] {
+    return (this.ranking ?? []).filter((user) =>
+      this.showUser(user.is_invited),
+    );
+  }
+
+  get solveStats(): {
+    [alias: string]: {
+      solved: number;
+      percentage: number;
+      firstSolver: { username: string; time: string } | null;
+    };
+  } {
+    const stats: {
+      [alias: string]: {
+        solved: number;
+        percentage: number;
+        firstSolver: { username: string; time: string } | null;
+      };
+    } = {};
+    const participants = this.visibleRanking.length;
+    for (const problem of this.problems) {
+      let solved = 0;
+      let firstSolver: { username: string; minutes: number } | null = null;
+      for (const user of this.visibleRanking) {
+        const userProblem = this.getUserProblem(user, problem.alias);
+        if (!userProblem) continue;
+        if (userProblem.percent === 100) {
+          solved++;
+        }
+        if (
+          typeof userProblem.first_solved === 'number' &&
+          (firstSolver === null ||
+            userProblem.first_solved < firstSolver.minutes)
+        ) {
+          firstSolver = {
+            username: user.username,
+            minutes: userProblem.first_solved,
+          };
+        }
+      }
+      stats[problem.alias] = {
+        solved,
+        percentage: participants
+          ? Math.round((solved / participants) * 100)
+          : 0,
+        firstSolver: firstSolver
+          ? {
+              username: firstSolver.username,
+              time: this.formatContestTime(firstSolver.minutes),
+            }
+          : null,
+      };
+    }
+    return stats;
+  }
+
+  formatContestTime(minutes: number): string {
+    const totalMinutes = Math.max(0, Math.floor(minutes));
+    const hours = Math.floor(totalMinutes / 60);
+    const remainingMinutes = totalMinutes % 60;
+    return `${String(hours).padStart(2, '0')}:${String(
+      remainingMinutes,
+    ).padStart(2, '0')}`;
+  }
+
+  firstSolverTitle(alias: string): string {
+    const firstSolver = this.solveStats[alias]?.firstSolver;
+    if (!firstSolver) return '';
+    return ui.formatString(T.scoreboardFirstSolvedTooltip, {
+      username: firstSolver.username,
+      time: firstSolver.time,
+    });
+  }
+
   legendClass(idx: number): string {
     return idx < this.numberOfPositions ? `legend-${idx + 1}` : '';
   }
@@ -218,6 +345,29 @@ export default class ArenaScoreboard extends Vue {
     } else {
       return alias;
     }
+  }
+
+  problemAlias(
+    problemIndex: number,
+    problem: types.ScoreboardRankingProblem,
+  ): string {
+    return this.problems[problemIndex]?.alias || problem.alias || '';
+  }
+
+  getUserProblem(
+    user: types.ScoreboardRankingEntry,
+    alias: string,
+  ): types.ScoreboardRankingProblem | null {
+    return user.problems.find((p) => p.alias === alias) ?? null;
+  }
+
+  problemClassByAlias(
+    user: types.ScoreboardRankingEntry,
+    alias: string,
+  ): string {
+    const p = this.getUserProblem(user, alias);
+    if (!p) return alias;
+    return this.problemClass(p, alias);
   }
 
   showUser(userIsInvited: boolean): boolean {
@@ -269,6 +419,10 @@ export default class ArenaScoreboard extends Vue {
     .penalty {
       font-size: 70%;
     }
+  }
+
+  tfoot td {
+    border-top: 2px solid var(--arena-scoreboard-td-border-color);
   }
 
   .user {
@@ -358,6 +512,16 @@ export default class ArenaScoreboard extends Vue {
   .clock {
     font-size: 3em;
     line-height: 0.4em;
+  }
+
+  @media (min-width: 576px) {
+    .scoreboard-name-label {
+      white-space: nowrap;
+    }
+
+    .scoreboard-name-select {
+      width: auto;
+    }
   }
 }
 </style>

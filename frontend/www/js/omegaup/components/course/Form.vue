@@ -6,7 +6,7 @@
     <div class="card-body px-2 px-sm-4">
       <div class="required-fields-legend">{{ T.wordsRequiredField }}</div>
       <form class="form" data-course-form @submit.prevent="onSubmit">
-        <div class="row">
+        <div class="row course-language-row">
           <div class="form-group col-md-4">
             <label class="font-weight-bold w-100 introjs-course-name">
               <span
@@ -115,9 +115,17 @@
                 :disabled="readOnly"
                 name="end-date"
                 :enabled="!unlimitedDuration"
-                :is-invalid="invalidParameterName === 'finish_time'"
+                :is-invalid="
+                  invalidParameterName === 'finish_time' || invalidDate
+                "
               ></omegaup-datepicker
             ></label>
+            <div
+              v-if="invalidDate"
+              class="invalid-feedback invalid-date-feedback"
+            >
+              {{ T.courseAssignmentEndDateBeforeCourseStartDate }}
+            </div>
           </div>
         </div>
         <div class="row">
@@ -228,9 +236,13 @@
             >
               <vue-multiselect
                 v-model="selectedLanguages"
+                class="omegaup-multiselect"
                 :disabled="readOnly"
                 :options="Object.keys(allLanguages)"
                 :multiple="true"
+                :select-label="T.multiselectSelectLabel"
+                :selected-label="T.multiselectSelectedLabel"
+                :deselect-label="T.multiselectDeselectLabel"
                 :placeholder="T.courseNewFormLanguages"
                 :close-on-select="false"
                 @select="onSelect"
@@ -241,25 +253,28 @@
         </div>
         <div class="row">
           <div class="form-group container-fluid col-md-6">
-            <label class="font-weight-bold w-100 introjs-objective"
-              >{{ T.courseNewFormObjective }}
-              <font-awesome-icon
-                :title="T.courseNewFormObjectiveDesc"
-                icon="info-circle"
-              />
-              <textarea
+            <div class="introjs-objective">
+              <label class="font-weight-bold w-100" for="wmd-input-objective">
+                <span
+                  class="field-required"
+                  :class="{ 'is-complete': isObjectiveComplete }"
+                  >{{ T.courseNewFormObjective }}</span
+                >
+                <font-awesome-icon
+                  :title="T.courseNewFormObjectiveDesc"
+                  icon="info-circle"
+                />
+              </label>
+              <omegaup-markdown-editor
                 v-model="objective"
-                :disabled="readOnly"
-                data-course-objective
-                class="form-control"
-                :class="{
-                  'is-invalid': invalidParameterName === 'objective',
-                }"
-                cols="30"
-                rows="5"
+                id-postfix="-objective"
+                :read-only="readOnly"
+                :invalid="invalidParameterName === 'objective'"
+                required
                 :maxlength="MAX_LENGTH.objective"
-              ></textarea>
-            </label>
+                data-course-objective
+              />
+            </div>
             <small
               class="character-counter"
               :class="{ 'text-danger': isExceedingObjective }"
@@ -267,26 +282,24 @@
             >
           </div>
           <div class="form-group container-fluid col-md-6">
-            <label class="font-weight-bold w-100 introjs-description">
-              <span
-                class="field-required"
-                :class="{ 'is-complete': isDescriptionComplete }"
-                >{{ T.courseNewFormDescription }}</span
-              >
-              <textarea
+            <div class="introjs-description">
+              <label class="font-weight-bold w-100" for="wmd-input-description">
+                <span
+                  class="field-required"
+                  :class="{ 'is-complete': isDescriptionComplete }"
+                  >{{ T.courseNewFormDescription }}</span
+                >
+              </label>
+              <omegaup-markdown-editor
                 v-model="description"
-                :disabled="readOnly"
-                data-course-new-description
-                class="form-control"
-                :class="{
-                  'is-invalid': invalidParameterName === 'description',
-                }"
-                cols="30"
-                rows="5"
-                required="required"
+                id-postfix="-description"
+                :read-only="readOnly"
+                :invalid="invalidParameterName === 'description'"
+                required
                 :maxlength="MAX_LENGTH.description"
-              ></textarea>
-            </label>
+                data-course-new-description
+              />
+            </div>
             <small
               class="character-counter"
               :class="{ 'text-danger': isExceedingDescription }"
@@ -319,6 +332,7 @@ import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
 import { types, messages } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
+import omegaup_MarkdownEditor from '../common/MarkdownEditor.vue';
 import DatePicker from '../DatePicker.vue';
 import omegaup_RadioSwitch from '../RadioSwitch.vue';
 import Multiselect from 'vue-multiselect';
@@ -364,6 +378,7 @@ const DANGER_THRESHOLD_PERCENTAGE = 0.9;
 @Component({
   components: {
     'omegaup-common-typeahead': common_Typeahead,
+    'omegaup-markdown-editor': omegaup_MarkdownEditor,
     'omegaup-datepicker': DatePicker,
     'omegaup-radio-switch': omegaup_RadioSwitch,
     'font-awesome-icon': FontAwesomeIcon,
@@ -417,6 +432,10 @@ export default class CourseDetails extends Vue {
 
   get isDescriptionComplete(): boolean {
     return this.description !== null && this.description.trim().length > 0;
+  }
+
+  get isObjectiveComplete(): boolean {
+    return (this.objective ?? '').trim().length > 0;
   }
 
   // Computed properties for character limit danger thresholds
@@ -555,7 +574,17 @@ export default class CourseDetails extends Vue {
     this.unlimitedDuration = this.course.finish_time === null;
   }
 
+  get invalidDate(): boolean {
+    if (this.unlimitedDuration) return false;
+    if (!this.startTime || !this.finishTime) return false;
+    if (this.finishTime <= this.startTime) return true;
+    return false;
+  }
+
   onSubmit(): void {
+    if (this.invalidDate) {
+      return;
+    }
     if (!this.selectedLanguages || this.selectedLanguages.length === 0) {
       this.$emit('invalid-languages');
       return;
@@ -603,13 +632,19 @@ export default class CourseDetails extends Vue {
   background: var(--multiselect-tag-background-color);
 }
 
+.course-language-row {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
 .is-invalid-wrapper ::v-deep .multiselect__tags {
   border-color: var(--form-input-error-color);
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-.is-invalid-school ::v-deep .tags-input-wrapper-default {
+.is-invalid-school ::v-deep .omegaup-typeahead .multiselect__tags {
   border-color: var(--form-input-error-color);
 }
 
@@ -620,4 +655,13 @@ export default class CourseDetails extends Vue {
   font-size: 0.8rem;
   margin-top: 0.25rem;
 }
+
+.invalid-date-feedback {
+  display: block;
+}
+</style>
+
+<style lang="scss">
+@import '../../../../sass/main.scss';
+@import '../common/omegaup-multiselect';
 </style>

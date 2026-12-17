@@ -29,6 +29,7 @@
     <!-- TODO: Migrar el problem finder a BS4 (solo para eliminar algunos estilos) -->
     <omegaup-problem-finder
       v-show="showFinderWizard"
+      :show="showFinderWizard"
       :possible-tags="wizardTags"
       @close="showFinderWizard = false"
       @search-problems="wizardSearch"
@@ -112,8 +113,16 @@ export default class List extends Vue {
   max-width: 14rem;
 }
 
-.searchbar-width .tags-input-wrapper-default {
-  min-width: 20rem;
+.searchbar-width {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.searchbar-width .omegaup-typeahead,
+.searchbar-width .omegaup-typeahead .multiselect__tags {
+  width: 100%;
+  min-width: 0;
 }
 
 .search-header-sticky-top {

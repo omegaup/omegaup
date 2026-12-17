@@ -293,6 +293,21 @@ import 'bootstrap-vue/dist/bootstrap-vue.css';
 import { ModalPlugin } from 'bootstrap-vue';
 Vue.use(ModalPlugin);
 
+export enum ProblemTab {
+  Edit = 'edit',
+  Markdown = 'markdown',
+  Version = 'version',
+  Solution = 'solution',
+  Admins = 'admins',
+  Tags = 'tags',
+  Download = 'download',
+  Delete = 'delete',
+}
+
+function isProblemTab(value: string): value is ProblemTab {
+  return Object.values<string>(ProblemTab).includes(value);
+}
+
 @Component({
   components: {
     'omegaup-markdown': omegaup_Markdown,
@@ -316,7 +331,9 @@ export default class ProblemEdit extends Vue {
 
   T = T;
   alias = this.data.alias;
-  showTab = this.initialTab;
+  showTab: string = isProblemTab(this.initialTab)
+    ? this.initialTab
+    : ProblemTab.Edit;
   currentStatement: types.ProblemStatement = this.statement;
   currentSolution: types.ProblemStatement =
     this.solution ||
@@ -374,6 +391,15 @@ export default class ProblemEdit extends Vue {
 
   onGotoPrintableVersion(): void {
     window.location.href = `/arena/problem/${this.alias}/print/`;
+  }
+
+  @Watch('initialTab')
+  onInitialTabChanged(newValue: string): void {
+    if (!isProblemTab(newValue)) {
+      this.showTab = ProblemTab.Edit;
+      return;
+    }
+    this.showTab = newValue;
   }
 }
 </script>

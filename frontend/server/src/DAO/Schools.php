@@ -13,6 +13,41 @@ namespace OmegaUp\DAO;
  */
 class Schools extends \OmegaUp\DAO\Base\Schools {
     /**
+     * Exact name and location match; a null location only matches a null one.
+     *
+     * @return \OmegaUp\DAO\VO\Schools|null
+     */
+    public static function findByExactInformation(
+        string $name,
+        ?string $countryId,
+        ?string $stateId
+    ): ?\OmegaUp\DAO\VO\Schools {
+        $sql = '
+            SELECT
+                ' .  \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Schools::FIELD_NAMES,
+            's'
+        ) . '
+            FROM
+                Schools s
+            WHERE
+                s.name = ?
+                AND s.country_id <=> ?
+                AND s.state_id <=> ?
+            ORDER BY
+                s.school_id ASC
+            LIMIT 1';
+        $args = [$name, $countryId, $stateId];
+
+        /** @var array{country_id: null|string, name: string, ranking: int|null, school_id: int, score: float, state_id: null|string}|null $row */
+        $row = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, $args);
+        if (is_null($row)) {
+            return null;
+        }
+        return new \OmegaUp\DAO\VO\Schools($row);
+    }
+
+    /**
      * Finds schools that contains 'name'
      *
      * @param string $name
@@ -244,6 +279,64 @@ class Schools extends \OmegaUp\DAO\Base\Schools {
         return \OmegaUp\MySQLConnection::getInstance()->GetOne(
             $sql,
             [$startTimestamp, $endTimestamp]
+        );
+    }
+
+    /**
+     * Searches schools by ID or name for administrative review.
+     *
+     * @return list<array{school_id: int, name: string, country_id: null|string, state_id: null|string, country_name: null|string, state_name: null|string}>
+     */
+    public static function searchForAdminReview(
+        string $query,
+        int $offset,
+        int $limit
+    ): array {
+        $query = trim($query);
+        if ($query === '') {
+            return [];
+        }
+
+        $numericQuery = ltrim($query, '0');
+        $schoolId = ctype_digit($query) && $numericQuery !== '' &&
+            floatval($numericQuery) <= 2147483647
+            ? intval($numericQuery)
+            : null;
+        // An explicit escape character keeps backslashes in names literal.
+        $escapedQuery = str_replace(
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
+            $query
+        );
+
+        $sql = '
+        SELECT
+            s.school_id,
+            s.name,
+            s.country_id,
+            s.state_id,
+            c.name AS country_name,
+            st.name AS state_name
+        FROM
+            Schools s
+        LEFT JOIN
+            Countries c ON c.country_id = s.country_id
+        LEFT JOIN
+            States st ON st.country_id = s.country_id
+                AND st.state_id = s.state_id
+        WHERE
+            s.school_id = ?
+            OR s.name LIKE CONCAT(\'%\', ?, \'%\') ESCAPE \'!\'
+        ORDER BY
+            CASE WHEN s.school_id = ? THEN 0 ELSE 1 END,
+            s.name,
+            s.school_id
+        LIMIT ?, ?';
+
+        /** @var list<array{country_id: null|string, country_name: null|string, name: string, school_id: int, state_id: null|string, state_name: null|string}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [$schoolId, $escapedQuery, $schoolId, $offset, $limit]
         );
     }
 }

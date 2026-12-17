@@ -1,14 +1,14 @@
 <template>
   <div class="problem-list mr-3 mr-lg-0">
-    <div v-if="inAssignment" class="active" data-breadcrumbs>
-      <span>
-        <a class="breadcrumbs-link" href="/course/">{{ T.navCourses }}</a> >
-        <a class="breadcrumbs-link" :href="urlAssignment">{{ courseName }}</a>
-        <template v-if="currentAssignment">
-          > <span class="breadcrumbs-link">{{ currentAssignment.name }}</span>
-        </template>
-      </span>
-    </div>
+    <b-breadcrumb v-if="inAssignment" data-breadcrumbs>
+      <b-breadcrumb-item href="/course/">{{ T.navCourses }}</b-breadcrumb-item>
+      <b-breadcrumb-item :href="urlAssignment">{{
+        courseName
+      }}</b-breadcrumb-item>
+      <b-breadcrumb-item v-if="currentAssignment" active>
+        {{ currentAssignment.name }}
+      </b-breadcrumb-item>
+    </b-breadcrumb>
     <div class="summary" :class="{ active: !activeProblem }">
       <a
         class="name"
@@ -67,64 +67,85 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { omegaup } from '../../omegaup';
 import { types } from '../../api_types';
 import T from '../../lang';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+import { BBreadcrumb, BBreadcrumbItem } from 'bootstrap-vue';
+
+export default defineComponent({
+  name: 'ArenaNavbarProblems',
   components: {
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
+    'b-breadcrumb': BBreadcrumb,
+    'b-breadcrumb-item': BBreadcrumbItem,
   },
-})
-export default class ArenaNavbarProblems extends Vue {
-  @Prop() problems!: types.NavbarProblemsetProblem[];
-  @Prop() activeProblem!: string | null;
-  @Prop() courseAlias!: string | null;
-  @Prop() courseName!: string | null;
-  @Prop({ default: false }) inAssignment!: boolean;
-  @Prop({ default: 2 }) digitsAfterDecimalPoint!: number;
-  @Prop({ default: null }) currentAssignment!: omegaup.Assignment | null;
-
-  T = T;
-
-  getProblemTypeTitle(acceptsSubmissions: boolean): string {
-    return acceptsSubmissions ? T.wordsProblem : T.wordsLecture;
-  }
-
-  getMaxScoreForProblem(problem: types.NavbarProblemsetProblem): string {
-    const bestScore = problem.myBestScore ?? problem.bestScore;
-    return `(${bestScore.toFixed(
-      this.digitsAfterDecimalPoint,
-    )} / ${problem.maxScore.toFixed(this.digitsAfterDecimalPoint)})`;
-  }
-
-  get urlAssignment(): string {
-    return `/course/${this.courseAlias}/`;
-  }
-
-  onNavigateToProblem(problem: types.NavbarProblemsetProblem) {
-    this.$emit('navigate-to-problem', problem);
-  }
-}
+  props: {
+    problems: {
+      type: Array as PropType<types.NavbarProblemsetProblem[]>,
+      default: () => [],
+    },
+    activeProblem: {
+      type: String as PropType<string | null>,
+      default: null,
+    },
+    courseAlias: {
+      type: String as PropType<string | null>,
+      default: null,
+    },
+    courseName: {
+      type: String as PropType<string | null>,
+      default: null,
+    },
+    inAssignment: {
+      type: Boolean,
+      default: false,
+    },
+    digitsAfterDecimalPoint: {
+      type: Number,
+      default: 2,
+    },
+    currentAssignment: {
+      type: Object as PropType<omegaup.Assignment | null>,
+      default: null,
+    },
+  },
+  emits: ['disable-active-problem', 'navigate-to-problem'],
+  data() {
+    return {
+      T,
+    };
+  },
+  computed: {
+    urlAssignment(): string {
+      return `/course/${this.courseAlias}/`;
+    },
+  },
+  methods: {
+    getProblemTypeTitle(acceptsSubmissions: boolean): string {
+      return acceptsSubmissions ? T.wordsProblem : T.wordsLecture;
+    },
+    getMaxScoreForProblem(problem: types.NavbarProblemsetProblem): string {
+      const bestScore = problem.myBestScore ?? problem.bestScore;
+      return `(${bestScore.toFixed(
+        this.digitsAfterDecimalPoint,
+      )} / ${problem.maxScore.toFixed(this.digitsAfterDecimalPoint)})`;
+    },
+    onNavigateToProblem(problem: types.NavbarProblemsetProblem) {
+      this.$emit('navigate-to-problem', problem);
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
-.problem-list .breadcrumbs-link {
-  display: inherit;
-}
 
 .problem-list > div {
   width: 19em;

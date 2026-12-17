@@ -1,5 +1,8 @@
 <template>
-  <b-card class="mb-2 h-100 shadow-sm contest-card-vertical">
+  <b-card
+    class="shadow-sm contest-card-vertical w-100 h-100"
+    body-class="d-flex flex-column"
+  >
     <div class="d-flex justify-content-between align-items-start mb-2">
       <h5
         class="m-0 font-weight-bold text-truncate w-100"
@@ -131,7 +134,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Prop, Component } from 'vue-property-decorator';
+import Vue, { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
 import * as time from '../../time';
 import * as ui from '../../ui';
@@ -151,40 +154,46 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'ContestCardv2',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class ContestCardv2 extends Vue {
-  @Prop({ required: true }) contest!: types.ContestListItem;
-
-  T = T;
-  ui = ui;
-
-  get contestDuration(): string {
-    return time.formatContestDuration(
-      this.contest.start_time,
-      this.contest.finish_time,
-    );
-  }
-
-  getContestURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/`;
-  }
-
-  getContestScoreboardURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/#ranking`;
-  }
-
-  getVirtualContestURL(alias: string): string {
-    return `/contest/${encodeURIComponent(alias)}/virtual/`;
-  }
-
-  getPracticeContestURL(alias: string): string {
-    return `/arena/${encodeURIComponent(alias)}/practice/`;
-  }
-}
+  props: {
+    contest: {
+      type: Object as PropType<types.ContestListItem>,
+      required: true,
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+    };
+  },
+  computed: {
+    contestDuration(): string {
+      return time.formatContestDurationHumanReadable(
+        this.contest.start_time,
+        this.contest.finish_time,
+      );
+    },
+  },
+  methods: {
+    getContestURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/`;
+    },
+    getContestScoreboardURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/#ranking`;
+    },
+    getVirtualContestURL(alias: string): string {
+      return `/contest/${encodeURIComponent(alias)}/virtual/`;
+    },
+    getPracticeContestURL(alias: string): string {
+      return `/arena/${encodeURIComponent(alias)}/practice/`;
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
@@ -192,6 +201,7 @@ export default class ContestCardv2 extends Vue {
 .contest-card-vertical {
   transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
   border: 1px solid var(--contest-card-border-color);
+  height: 100% !important;
 
   &:hover {
     transform: translateY(-5px);
