@@ -733,15 +733,37 @@ class Identity extends \OmegaUp\Controllers\Controller {
         // Prepare DAOs
         $state = null;
         $countryId = $r->ensureOptionalString('country_id');
-        $stateId = $r->ensureOptionalString('state_id');
+        $stateId = $r->ensureOptionalString('state_id') ?: null;
+        if (
+            !is_null($countryId)
+            && is_null(\OmegaUp\DAO\Countries::getByPK($countryId))
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'country_id'
+            );
+        }
+        if (!is_null($stateId) && is_null($countryId)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalidStateNeedsToBelongToCountry',
+                'state_id'
+            );
+        }
         if (!is_null($countryId) && !is_null($stateId)) {
             $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
+            if (is_null($state)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalidStateDoesNotBelongToCountry',
+                    'state_id'
+                );
+            }
         }
         self::validateIdentityTeam($username, $name, $gender, $groupAlias);
         $identity = self::updateIdentity(
             $username,
             $name,
-            $state,
+            $countryId,
+            $stateId,
             $gender,
             $groupAlias,
             $originalIdentity
@@ -844,7 +866,8 @@ class Identity extends \OmegaUp\Controllers\Controller {
     private static function updateIdentity(
         ?string $username,
         ?string $name,
-        ?\OmegaUp\DAO\VO\States $state,
+        ?string $countryId,
+        ?string $stateId,
         ?string $gender,
         string $aliasGroup,
         \OmegaUp\DAO\VO\Identities $originalIdentity
@@ -852,12 +875,10 @@ class Identity extends \OmegaUp\Controllers\Controller {
         return new \OmegaUp\DAO\VO\Identities([
             'username' => $username,
             'name' => $name ?? $originalIdentity->name,
-            'country_id' => !is_null(
-                $state
-            ) ? $state->country_id : $originalIdentity->country_id,
+            'country_id' => $countryId ?? $originalIdentity->country_id,
             'state_id' => !is_null(
-                $state
-            ) ? $state->state_id : $originalIdentity->state_id,
+                $countryId
+            ) ? $stateId : $originalIdentity->state_id,
             'gender' => $gender ?? $originalIdentity->gender,
             'current_identity_school_id' => $originalIdentity->current_identity_school_id,
             'password' => $originalIdentity->password,
@@ -1036,15 +1057,37 @@ class Identity extends \OmegaUp\Controllers\Controller {
         // Prepare DAOs
         $state = null;
         $countryId = $r->ensureOptionalString('country_id');
-        $stateId = $r->ensureOptionalString('state_id');
+        $stateId = $r->ensureOptionalString('state_id') ?: null;
+        if (
+            !is_null($countryId)
+            && is_null(\OmegaUp\DAO\Countries::getByPK($countryId))
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'country_id'
+            );
+        }
+        if (!is_null($stateId) && is_null($countryId)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalidStateNeedsToBelongToCountry',
+                'state_id'
+            );
+        }
         if (!is_null($countryId) && !is_null($stateId)) {
             $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
+            if (is_null($state)) {
+                throw new \OmegaUp\Exceptions\InvalidParameterException(
+                    'parameterInvalidStateDoesNotBelongToCountry',
+                    'state_id'
+                );
+            }
         }
         self::validateIdentity($username, $name, $gender, $groupAlias);
         $identity = self::updateIdentity(
             $username,
             $name,
-            $state,
+            $countryId,
+            $stateId,
             $gender,
             $groupAlias,
             $originalIdentity

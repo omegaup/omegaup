@@ -142,4 +142,25 @@ describe('Edit.vue', () => {
     expect(vm.selectedIdentity.username).toBe('group:updated');
     expect(vm.selectedIdentity.name).toBe('Updated Name');
   });
+
+  it('Should clear the state when the country changes', async () => {
+    const wrapper = shallowMount(Edit, {
+      propsData: {
+        identity: {
+          username: 'group:hello',
+          country_id: 'MX',
+          state_id: 'AGU',
+        } as types.Identity,
+        countries: [
+          { country_id: 'MX', name: 'Mexico' },
+          { country_id: 'US', name: 'United States' },
+        ] as dao.Countries[],
+        searchResultSchools: [],
+      },
+    });
+
+    await wrapper.findAll('select').at(1).setValue('US');
+
+    expect((wrapper.vm as any).selectedIdentity.state_id).toBe('');
+  });
 });

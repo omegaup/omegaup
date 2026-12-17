@@ -75,6 +75,55 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * Updating a country without a state should clear the previous state.
+     */
+    public function testUpdateIdentityCountryWithoutState() {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        $group = \OmegaUp\Test\Factories\Groups::createGroup(
+            $creatorIdentity,
+            null,
+            null,
+            null,
+            $creatorLogin
+        );
+
+        $identityName = substr(\OmegaUp\Test\Utils::createRandomString(), -10);
+        $username = "{$group['group']->alias}:{$identityName}";
+        \OmegaUp\Controllers\Identity::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'username' => $username,
+            'name' => $identityName,
+            'password' => \OmegaUp\Test\Utils::createRandomString(),
+            'country_id' => 'MX',
+            'state_id' => 'AGU',
+            'gender' => 'male',
+            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'group_alias' => $group['group']->alias,
+        ]));
+
+        \OmegaUp\Controllers\Identity::apiUpdate(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'username' => $username,
+            'original_username' => $username,
+            'name' => $identityName,
+            'country_id' => 'US',
+            'state_id' => '',
+            'gender' => 'male',
+            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'group_alias' => $group['group']->alias,
+        ]));
+
+        $updatedIdentity = \OmegaUp\Controllers\Identity::resolveIdentity(
+            $username
+        );
+        $this->assertSame('US', $updatedIdentity->country_id);
+        $this->assertNull($updatedIdentity->state_id);
+    }
+
+    /**
      * Test for updating IdentitySchool on IdentityUpdate
      */
     public function testIdentitySchoolUpdate() {
