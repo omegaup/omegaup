@@ -374,13 +374,42 @@ export function mergeRankings({
     dataRanking.push(ranking);
   }
 
-  // Re-sort rank
+  // Sort by points descending, penalty ascending, then username ascending.
   dataRanking.sort((rank1, rank2) => {
-    return rank2.total.points - rank1.total.points;
+    if (rank1.total.points !== rank2.total.points) {
+      return rank2.total.points - rank1.total.points;
+    }
+    if (rank1.total.penalty !== rank2.total.penalty) {
+      return rank1.total.penalty - rank2.total.penalty;
+    }
+    const username1 = rank1.username.toLowerCase();
+    const username2 = rank2.username.toLowerCase();
+    if (username1 < username2) return -1;
+    if (username1 > username2) return 1;
+    return 0;
   });
 
-  // Override ranking
-  dataRanking.forEach((rank, index) => (rank.place = index + 1));
+  let currentPoints: number | null = null;
+  let currentPenalty: number | null = null;
+  let place = 1;
+  let draws = 1;
+  for (const rank of dataRanking) {
+    if (currentPoints === null || currentPenalty === null) {
+      currentPoints = rank.total.points;
+      currentPenalty = rank.total.penalty;
+    } else if (
+      rank.total.points !== currentPoints ||
+      rank.total.penalty !== currentPenalty
+    ) {
+      currentPoints = rank.total.points;
+      currentPenalty = rank.total.penalty;
+      place += draws;
+      draws = 1;
+    } else {
+      draws++;
+    }
+    rank.place = place;
+  }
   const mergedScoreboard = data;
   mergedScoreboard.ranking = dataRanking;
   return { mergedScoreboard, originalContestEvents };
