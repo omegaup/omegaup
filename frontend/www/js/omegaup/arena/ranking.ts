@@ -389,6 +389,7 @@ export function mergeRankings({
 export function onVirtualRankingChanged({
   scoreboard,
   scoreboardEvents,
+  originalScoreboardEvents = [],
   problems,
   startTime,
   finishTime,
@@ -397,6 +398,7 @@ export function onVirtualRankingChanged({
 }: {
   scoreboard: types.Scoreboard;
   scoreboardEvents: types.ScoreboardEvent[];
+  originalScoreboardEvents?: types.ScoreboardEvent[];
   problems: types.NavbarProblemsetProblem[];
   startTime: Date;
   finishTime?: Date;
@@ -406,7 +408,7 @@ export function onVirtualRankingChanged({
   let rankingChartOptions: Highcharts.Options | null = null;
   const { mergedScoreboard, originalContestEvents } = mergeRankings({
     scoreboard,
-    originalScoreboardEvents: scoreboardEvents,
+    originalScoreboardEvents,
     navbarProblems: problems,
   });
   const rankingInfo = onRankingChanged({
