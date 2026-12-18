@@ -14,7 +14,7 @@ namespace OmegaUp\Controllers;
  * @psalm-type AssociatedIdentity=array{username: string, default: bool}
  * @psalm-type ContestListItem=array{admission_mode: string, alias: string, contest_id: int, contestants: int, description: string, duration_minutes: int|null, finish_time: \OmegaUp\Timestamp, last_updated: \OmegaUp\Timestamp, organizer: string, original_finish_time: \OmegaUp\Timestamp, participating: bool, problemset_id: int, recommended: bool, rerun_id: int|null, score_mode?: string, scoreboard_url?: string, scoreboard_url_admin?: string, start_time: \OmegaUp\Timestamp, title: string, window_length: int|null}
  * @psalm-type MaintenanceMessage=array{message: string, type: string}
- * @psalm-type CommonPayload=array{associatedIdentities: list<AssociatedIdentity>, currentEmail: string, currentName: null|string, currentUsername: string, ephemeralGraderEnabled: bool, gravatarURL128: string, gravatarURL51: string, isAdmin: bool, isSupportTeamMember: bool, mentorCanChooseCoder: bool, isUnder13User: bool, userVerificationDeadline: \OmegaUp\Timestamp|null, inContest: bool, isLoggedIn: bool, isMainUserIdentity: bool, isReviewer: bool, lockDownImage: string, navbarSection: string, omegaUpLockDown: bool, profileProgress: float, userClassname: string, userCountry: string, userTypes: list<string>, apiTokens: list<ApiToken>, nextRegisteredContestForUser: ContestListItem|null, preferredLanguage: string, maintenanceMessage: MaintenanceMessage|null}
+ * @psalm-type CommonPayload=array{associatedIdentities: list<AssociatedIdentity>, currentEmail: string, currentName: null|string, currentStreak: int, currentUsername: string, ephemeralGraderEnabled: bool, gravatarURL128: string, gravatarURL51: string, isAdmin: bool, isSupportTeamMember: bool, mentorCanChooseCoder: bool, isUnder13User: bool, userVerificationDeadline: \OmegaUp\Timestamp|null, inContest: bool, isLoggedIn: bool, isMainUserIdentity: bool, isReviewer: bool, lockDownImage: string, navbarSection: string, omegaUpLockDown: bool, profileProgress: float, userClassname: string, userCountry: string, userTypes: list<string>, apiTokens: list<ApiToken>, nextRegisteredContestForUser: ContestListItem|null, preferredLanguage: string, maintenanceMessage: MaintenanceMessage|null}
  * @psalm-type UserRankInfo=array{name: string, problems_solved: int, rank: int, author_ranking: int|null}
  * @psalm-type UserRank=array{rank: list<array{classname: string, country_id: null|string, name: null|string, problems_solved: int, ranking: null|int, score: float, timestamp: \OmegaUp\Timestamp|null, user_id: int, username: string}>, total: int}
  * @psalm-type Problem=array{title: string, alias: string, submissions: int, accepted: int, difficulty: float, quality_seal: bool}
@@ -94,6 +94,9 @@ class User extends \OmegaUp\Controllers\Controller {
     ];
 
     const SENDY_SUCCESS = '1';
+
+    public const STREAK_COUNT_ONLY_ACCEPTED = true;
+    public const STREAK_CHUNK_DAYS = 90;
 
     // Languages
     const LANGUAGE_ES = 1;
@@ -1567,6 +1570,62 @@ class User extends \OmegaUp\Controllers\Controller {
             'locale' => !is_null($profile['locale']) ? 1 : 0,
         ];
         return (array_sum($fields) / count($fields)) * 100;
+    }
+
+    /**
+     * Computes the current consecutive UTC-day streak for an identity.
+     *
+     * A day counts when the identity has at least one finished normal
+     * submission (accepted only when STREAK_COUNT_ONLY_ACCEPTED is true).
+     * If today has no submission yet, the streak ending yesterday is preserved.
+     */
+    public static function getCurrentStreak(
+        ?\OmegaUp\DAO\VO\Identities $identity
+    ): int {
+        if (is_null($identity) || is_null($identity->identity_id)) {
+            return 0;
+        }
+
+        $utc = new \DateTimeZone('UTC');
+        $today = (new \DateTimeImmutable('@' . \OmegaUp\Time::get()))
+            ->setTimezone($utc)
+            ->setTime(0, 0, 0);
+        $oneDay = new \DateInterval('P1D');
+        $chunkInterval = new \DateInterval('P' . self::STREAK_CHUNK_DAYS . 'D');
+
+        $chunkEnd = $today->add($oneDay);
+        $cursor = $today;
+        $streak = 0;
+        $checkedToday = false;
+
+        while ($chunkEnd->getTimestamp() > 0) {
+            $chunkStart = $chunkEnd->sub($chunkInterval);
+            $dates = \OmegaUp\DAO\Submissions::getDistinctSubmissionDatesInRange(
+                $identity->identity_id,
+                $chunkStart->getTimestamp(),
+                $chunkEnd->getTimestamp(),
+                self::STREAK_COUNT_ONLY_ACCEPTED
+            );
+            $dateSet = array_flip($dates);
+
+            while ($cursor >= $chunkStart) {
+                if (!isset($dateSet[$cursor->format('Y-m-d')])) {
+                    if (!$checkedToday) {
+                        $checkedToday = true;
+                        $cursor = $cursor->sub($oneDay);
+                        continue;
+                    }
+                    return $streak;
+                }
+                $checkedToday = true;
+                $streak++;
+                $cursor = $cursor->sub($oneDay);
+            }
+
+            $chunkEnd = $chunkStart;
+        }
+
+        return $streak;
     }
 
     /**
