@@ -135,6 +135,7 @@ class I18nLinter(linters.Linter):
                         raise Exception(f'Invalid line {row.strip()!r}')
                     strings[key][lang] = match.group(1).replace(r'\"', '"')
                 except Exception as exc:  # pylint: disable=broad-except
+                    row = line.decode('utf-8', errors='replace')
                     diagnostics.append(
                         linters.Diagnostic(str(exc),
                                            filename=filename,
