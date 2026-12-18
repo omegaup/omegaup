@@ -3630,6 +3630,7 @@ List of public and user's private problems
 | `only_quality_seal`     | `bool\|null`                                                                                                                       |             |          |
 | `order_by`              | `''\|'accepted'\|'creation_date'\|'difficulty'\|'points'\|'problem_id'\|'quality'\|'ratio'\|'score'\|'submissions'\|'title'\|null` |             |          |
 | `page`                  | `int\|null`                                                                                                                        |             |          |
+| `problem_id_cursor`     | `int\|null`                                                                                                                        |             |          |
 | `programming_languages` | `null\|string`                                                                                                                     |             |          |
 | `query`                 | `null\|string`                                                                                                                     |             |          |
 | `require_all_tags`      | `bool\|null`                                                                                                                       |             |          |
@@ -3642,6 +3643,7 @@ List of public and user's private problems
 
 | Name      | Type                          |
 | --------- | ----------------------------- |
+| `hasMore` | `boolean`                     |
 | `results` | `List[types.ProblemListItem]` |
 | `total`   | `number`                      |
 

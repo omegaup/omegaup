@@ -2894,13 +2894,15 @@ class User extends \OmegaUp\Controllers\Controller {
         ?\OmegaUp\DAO\VO\Identities $loggedIdentity,
         string $filteredBy,
         int $offset,
-        int $rowCount
+        int $rowCount,
+        ?int $rankingCursor = null,
+        ?int $rankingUserIdCursor = null
     ): array {
         $selectedFilter = self::getSelectedFilter(
             $loggedIdentity,
             $filteredBy
         );
-        $rankCacheName = "{$offset}-{$rowCount}-{$filteredBy}-{$selectedFilter['value']}";
+        $rankCacheName = "{$offset}-{$rowCount}-{$filteredBy}-{$selectedFilter['value']}-{$rankingCursor}-{$rankingUserIdCursor}";
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::PROBLEMS_SOLVED_RANK,
             $rankCacheName,
@@ -2911,7 +2913,9 @@ class User extends \OmegaUp\Controllers\Controller {
                 $loggedIdentity,
                 $filteredBy,
                 $offset,
-                $rowCount
+                $rowCount,
+                $rankingCursor,
+                $rankingUserIdCursor
             ): array {
                 $selectedFilter = self::getSelectedFilter(
                     $loggedIdentity,
@@ -2923,7 +2927,9 @@ class User extends \OmegaUp\Controllers\Controller {
                     'ranking',
                     'ASC',
                     $selectedFilter['filteredBy'],
-                    $selectedFilter['value']
+                    $selectedFilter['value'],
+                    $rankingCursor,
+                    $rankingUserIdCursor
                 );
             },
             APC_USER_CACHE_USER_RANK_TIMEOUT
@@ -2937,14 +2943,16 @@ class User extends \OmegaUp\Controllers\Controller {
      */
     public static function getAuthorsRank(
         int $offset,
-        int $rowCount
+        int $rowCount,
+        ?int $authorRankingCursor = null
     ): array {
         return \OmegaUp\Cache::getFromCacheOrSet(
             \OmegaUp\Cache::AUTHORS_RANK,
-            "{$offset}-{$rowCount}",
+            "{$offset}-{$rowCount}-{$authorRankingCursor}",
             fn() => \OmegaUp\DAO\UserRank::getAuthorsRank(
                 $offset,
-                $rowCount
+                $rowCount,
+                $authorRankingCursor
             ),
             APC_USER_CACHE_USER_RANK_TIMEOUT
         );
@@ -2961,13 +2969,17 @@ class User extends \OmegaUp\Controllers\Controller {
         string $filteredBy,
         int $offset,
         int $rowCount,
-        array $params
+        array $params,
+        ?int $rankingCursor = null,
+        ?int $rankingUserIdCursor = null
     ) {
         $ranking = self::getRankByProblemsSolved(
             $loggedIdentity,
             filteredBy: $filteredBy,
             offset: $offset,
-            rowCount: $rowCount
+            rowCount: $rowCount,
+            rankingCursor: $rankingCursor,
+            rankingUserIdCursor: $rankingUserIdCursor
         );
         $pager = \OmegaUp\Pager::paginateWithUrl(
             $ranking['total'],
@@ -3012,14 +3024,17 @@ class User extends \OmegaUp\Controllers\Controller {
      *
      * @omegaup-request-param int|null $length
      * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $authorRankingCursor
      */
     public static function getAuthorRankForTypeScript(\OmegaUp\Request $r) {
         $page = $r->ensureOptionalInt('page') ?? 1;
         $length = $r->ensureOptionalInt('length') ?? 100;
+        $authorRankingCursor = $r->ensureOptionalInt('authorRankingCursor');
 
         $authorsRanking = self::getAuthorsRank(
             $page,
-            $length
+            $length,
+            $authorRankingCursor
         );
         return [
             'templateProperties' => [
@@ -4301,10 +4316,14 @@ class User extends \OmegaUp\Controllers\Controller {
      * @omegaup-request-param null|string $filter
      * @omegaup-request-param int|null $length
      * @omegaup-request-param int|null $page
+     * @omegaup-request-param int|null $rankingCursor
+     * @omegaup-request-param int|null $rankingUserIdCursor
      */
     public static function getRankForTypeScript(\OmegaUp\Request $r) {
         $page = $r->ensureOptionalInt('page') ?? 1;
         $length = $r->ensureOptionalInt('length') ?? 100;
+        $rankingCursor = $r->ensureOptionalInt('rankingCursor');
+        $rankingUserIdCursor = $r->ensureOptionalInt('rankingUserIdCursor');
         $filter = $r->ensureOptionalEnum(
             'filter',
             [
@@ -4331,6 +4350,8 @@ class User extends \OmegaUp\Controllers\Controller {
             return self::getRankToLoggedOutUser(
                 offset: $page,
                 rowCount: $length,
+                rankingCursor: $rankingCursor,
+                rankingUserIdCursor: $rankingUserIdCursor,
             );
         }
         return self::getRankToLoggedInUser(
@@ -4339,6 +4360,8 @@ class User extends \OmegaUp\Controllers\Controller {
             offset: $page,
             rowCount: $length,
             params: $params,
+            rankingCursor: $rankingCursor,
+            rankingUserIdCursor: $rankingUserIdCursor,
         );
     }
 
@@ -4352,6 +4375,8 @@ class User extends \OmegaUp\Controllers\Controller {
     public static function getRankToLoggedOutUser(
         int $offset,
         int $rowCount,
+        ?int $rankingCursor = null,
+        ?int $rankingUserIdCursor = null,
     ) {
         [
             'ranking' => $ranking,
@@ -4362,6 +4387,8 @@ class User extends \OmegaUp\Controllers\Controller {
             offset: $offset,
             rowCount: $rowCount,
             params: [],
+            rankingCursor: $rankingCursor,
+            rankingUserIdCursor: $rankingUserIdCursor,
         );
         return [
             'templateProperties' => [
@@ -4393,7 +4420,9 @@ class User extends \OmegaUp\Controllers\Controller {
         string $filteredBy,
         int $offset,
         int $rowCount,
-        array $params
+        array $params,
+        ?int $rankingCursor = null,
+        ?int $rankingUserIdCursor = null
     ) {
         $availableFilters = [];
         if (!is_null($loggedIdentity->country_id)) {
@@ -4434,6 +4463,8 @@ class User extends \OmegaUp\Controllers\Controller {
             offset: $offset,
             rowCount: $rowCount,
             params: $params,
+            rankingCursor: $rankingCursor,
+            rankingUserIdCursor: $rankingUserIdCursor,
         );
 
         return [

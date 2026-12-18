@@ -26,6 +26,7 @@ OmegaUp.on('ready', () => {
     classname: user.classname,
     score: user.score,
     problems_solved: user.problems_solved,
+    userId: user.user_id,
   }));
   new Vue({
     el: '#main-container',
