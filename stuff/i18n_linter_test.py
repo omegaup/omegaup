@@ -1,15 +1,101 @@
 #!/usr/bin/env python3
 '''Unit tests for placeholder validation and autofixes in i18n_linter.'''
 
+from __future__ import annotations
+
+from dataclasses import dataclass
+import importlib
 import json
 import os
 from pathlib import Path
-from typing import Dict, Mapping, Optional
+import subprocess
+import sys
+import types
+from typing import (TYPE_CHECKING, Any, Callable, Dict, Mapping, NamedTuple,
+                    Optional, Sequence)
 
 import pytest
-from omegaup_hook_tools import linters
 
-from i18n_linter import I18nLinter
+if TYPE_CHECKING:
+    from omegaup_hook_tools import linters
+
+
+def _install_hook_tools_fallback() -> Any:
+    '''Provides minimal omegaup_hook_tools stubs if git_tools fails.'''
+    # pylint: disable=too-many-statements
+    for name in list(sys.modules):
+        if (name == 'omegaup_hook_tools'
+                or name.startswith('omegaup_hook_tools.')):
+            del sys.modules[name]
+
+    pkg = types.ModuleType('omegaup_hook_tools')
+    linters_mod = types.ModuleType('omegaup_hook_tools.linters')
+    git_tools_mod = types.ModuleType('omegaup_hook_tools.git_tools')
+
+    @dataclass
+    class _Diagnostic:
+        message: str
+        filename: str
+        line: Optional[str] = None
+        lineno: Optional[int] = None
+        col: Optional[int] = None
+        col_end: Optional[int] = None
+        level: str = 'error'
+
+    class _LinterException(Exception):
+        def __init__(
+            self,
+            message: str,
+            fixable: bool = True,
+            diagnostics: Sequence[_Diagnostic] = (),
+        ) -> None:
+            super().__init__(message)
+            self.message = message
+            self.fixable = fixable
+            self.diagnostics = diagnostics
+
+    class _MultipleResults(NamedTuple):
+        new_contents: Mapping[str, bytes]
+        original_contents: Mapping[str, bytes]
+        violations: Sequence[str] = ()
+
+    class _Linter:
+        pass
+
+    class _Colors:
+        OKGREEN = ''
+        FAIL = ''
+        NORMAL = ''
+        HEADER = ''
+
+    setattr(linters_mod, 'ContentsCallback', Callable[[str], bytes])
+    setattr(linters_mod, 'Diagnostic', _Diagnostic)
+    setattr(linters_mod, 'LinterException', _LinterException)
+    setattr(linters_mod, 'MultipleResults', _MultipleResults)
+    setattr(linters_mod, 'Linter', _Linter)
+    setattr(linters_mod, 'Options', Mapping[str, Any])
+    setattr(git_tools_mod, 'COLORS', _Colors)
+    setattr(pkg, 'linters', linters_mod)
+    setattr(pkg, 'git_tools', git_tools_mod)
+    sys.modules['omegaup_hook_tools'] = pkg
+    sys.modules['omegaup_hook_tools.linters'] = linters_mod
+    sys.modules['omegaup_hook_tools.git_tools'] = git_tools_mod
+    return linters_mod
+
+
+def _load_linters_module() -> Any:
+    '''Imports omegaup_hook_tools.linters with a container-safe fallback.'''
+    try:
+        return importlib.import_module('omegaup_hook_tools.linters')
+    except subprocess.CalledProcessError:
+        # omegaup_hook_tools.lint runs git rev-parse at import time, which
+        # fails inside Docker CI when workspace UID differs from container UID.
+        return _install_hook_tools_fallback()
+
+
+_LINTERS = _load_linters_module()
+LinterException = _LINTERS.LinterException
+from i18n_linter import I18nLinter  # noqa: E402
 
 
 def _make_linter(
@@ -34,8 +120,9 @@ def _run_expecting_failure(
 ) -> linters.LinterException:
     try:
         linter.run_all([], callback)
-    except linters.LinterException as exc:
-        return exc
+    except LinterException as exc:
+        assert isinstance(exc, LinterException)
+        return exc  # type: ignore[no-any-return]
     raise AssertionError('Expected linters.LinterException to be raised')
 
 
