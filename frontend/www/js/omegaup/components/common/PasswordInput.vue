@@ -27,7 +27,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import T from '../../lang';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
@@ -35,28 +35,55 @@ import { library } from '@fortawesome/fontawesome-svg-core';
 
 library.add(faEye, faEyeSlash);
 
-@Component({
-  inheritAttrs: false,
+export default defineComponent({
+  name: 'PasswordInput',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class PasswordInput extends Vue {
-  @Prop({ required: true }) value!: string;
-  @Prop({ default: '' }) name!: string;
-  @Prop({ default: '' }) inputClass!: string;
-  @Prop({ default: null }) tabindex!: number | null;
-  @Prop({ default: 'current-password' }) autocomplete!: string;
-  @Prop({ default: null }) size!: number | null;
-  @Prop({ default: false }) required!: boolean;
-
-  T = T;
-  showPassword = false;
-
-  togglePasswordVisibility(): void {
-    this.showPassword = !this.showPassword;
-  }
-}
+  inheritAttrs: false,
+  props: {
+    value: {
+      type: String,
+      required: true,
+    },
+    name: {
+      type: String,
+      default: '',
+    },
+    inputClass: {
+      type: String,
+      default: '',
+    },
+    tabindex: {
+      type: Number as PropType<number | null>,
+      default: null,
+    },
+    autocomplete: {
+      type: String,
+      default: 'current-password',
+    },
+    size: {
+      type: Number as PropType<number | null>,
+      default: null,
+    },
+    required: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  emits: ['input'],
+  data() {
+    return {
+      T,
+      showPassword: false,
+    };
+  },
+  methods: {
+    togglePasswordVisibility(): void {
+      this.showPassword = !this.showPassword;
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>
