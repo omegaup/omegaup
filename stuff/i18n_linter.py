@@ -3,20 +3,108 @@
 '''The omegaUp i18n linter.'''
 
 import collections
+import dataclasses
 import json
 import os
 import re
 import sys
 
-from typing import (DefaultDict, Dict, List, Mapping, Optional, Set, Sequence,
-                    Tuple)
+from typing import (DefaultDict, Dict, List, Mapping, Match, Optional, Set,
+                    Sequence, Tuple)
 
 from omegaup_hook_tools import linters, git_tools
+
+_PLACEHOLDER_RE = re.compile(r'%\([^\s()]+\)')
+_OPENING_PLACEHOLDER_RE = re.compile(r'%\s*\(')
+_PLACEHOLDER_AT_START_RE = re.compile(r'^%\([^\s()]+\)')
+_WHITESPACE_PLACEHOLDER_TYPO_RE = re.compile(r'%\s+\(([^\s()]+)\)')
+
+
+@dataclasses.dataclass(frozen=True)
+class _TranslationSource:
+    '''Origin metadata for a translation entry diagnostic.'''
+
+    filename: str
+    lineno: Optional[int] = None
+    line: Optional[str] = None
+    field: Optional[str] = None
 
 
 def _unescape(s: str) -> str:
     '''Returns a version of the string without escaped entities.'''
     return s.replace('\\"', '"').replace('\\n', '\n')
+
+
+def _extract_placeholders(value: str) -> List[str]:
+    '''Returns all %(name) placeholders in a translation string.'''
+    return _PLACEHOLDER_RE.findall(value)
+
+
+def _find_malformed_placeholders(value: str) -> List[str]:
+    '''Returns snippets of malformed %(...) sequences in a translation.'''
+    malformed: List[str] = []
+    for match in _OPENING_PLACEHOLDER_RE.finditer(value):
+        rest = value[match.start():]
+        if not _PLACEHOLDER_AT_START_RE.match(rest):
+            malformed.append(rest[:40])
+    return malformed
+
+
+def _format_placeholder_counts(
+        counts: Mapping[str, int],
+) -> str:
+    '''Formats placeholder counts deterministically for diagnostics.'''
+    items: List[str] = []
+    for placeholder in sorted(counts):
+        items.extend([placeholder] * counts[placeholder])
+    return ', '.join(items)
+
+
+def _autofix_translation_placeholders(
+        en_value: str,
+        translated_value: str,
+) -> str:
+    '''Applies unambiguous whitespace and single-target case autofixes.'''
+    expected_counts = collections.Counter(_extract_placeholders(en_value))
+    actual_counts = collections.Counter(
+        _extract_placeholders(translated_value))
+    if (actual_counts == expected_counts
+            and not _find_malformed_placeholders(translated_value)):
+        return translated_value
+
+    expected_by_lower: DefaultDict[str, List[str]] = collections.defaultdict(
+        list)
+    for placeholder in expected_counts:
+        expected_by_lower[placeholder.lower()].append(placeholder)
+
+    def _replace_whitespace_typo(match: Match[str]) -> str:
+        placeholder = f'%({match.group(1)})'
+        if placeholder in expected_counts:
+            return placeholder
+        matches = expected_by_lower.get(placeholder.lower(), [])
+        if len(matches) == 1:
+            return matches[0]
+        return match.group(0)
+
+    def _replace_case_mismatch(match: Match[str]) -> str:
+        token = match.group(0)
+        if token in expected_counts:
+            return token
+        matches = expected_by_lower.get(token.lower(), [])
+        if len(matches) == 1:
+            return matches[0]
+        return token
+
+    candidate = _WHITESPACE_PLACEHOLDER_TYPO_RE.sub(_replace_whitespace_typo,
+                                                    translated_value)
+    candidate = _PLACEHOLDER_RE.sub(_replace_case_mismatch, candidate)
+
+    if (candidate != translated_value
+            and not _find_malformed_placeholders(candidate) and
+            collections.Counter(_extract_placeholders(candidate))
+            == expected_counts):
+        return candidate
+    return translated_value
 
 
 class I18nLinter(linters.Linter):
@@ -94,14 +182,18 @@ class I18nLinter(linters.Linter):
         return f'({"".join(tokens)})'
 
     def _add_badges_entries(
-            self,
-            contents_callback: linters.ContentsCallback,
-    ) -> DefaultDict[str, DefaultDict[str, str]]:
+        self,
+        contents_callback: linters.ContentsCallback,
+    ) -> Tuple[
+        DefaultDict[str, DefaultDict[str, str]],
+        Dict[Tuple[str, str], _TranslationSource],
+    ]:
         '''Adds badges name and description entries to .lang files'''
         aliases = [f.name for f in os.scandir(self._BADGES_PATH) if f.is_dir()]
         strings: DefaultDict[str,
                              DefaultDict[str, str]] = collections.defaultdict(
                                  lambda: collections.defaultdict(str))
+        sources: Dict[Tuple[str, str], _TranslationSource] = {}
         for alias in aliases:
             key_name = f'badge_{alias}_name'
             key_desc = f'badge_{alias}_description'
@@ -111,13 +203,23 @@ class I18nLinter(linters.Linter):
             for lang in self._LANGS:
                 strings[key_name][lang] = contents[lang]['name']
                 strings[key_desc][lang] = contents[lang]['description']
-        return strings
+                sources[(key_name, lang)] = _TranslationSource(
+                    filename=filename,
+                    field='name',
+                )
+                sources[(key_desc, lang)] = _TranslationSource(
+                    filename=filename,
+                    field='description',
+                )
+        return strings, sources
 
     def _get_translated_strings(
             self,
             contents_callback: linters.ContentsCallback,
-    ) -> Dict[str, Dict[str, str]]:
-        strings: Dict[str, DefaultDict[str, str]] = {}
+    ) -> Tuple[Dict[str, Dict[str, str]], Dict[Tuple[str, str],
+                                               _TranslationSource]]:
+        strings: Dict[str, Dict[str, str]] = {}
+        sources: Dict[Tuple[str, str], _TranslationSource] = {}
         languages: Set[str] = set()
         diagnostics: List[linters.Diagnostic] = []
         for lang in self._LANGS:
@@ -134,6 +236,11 @@ class I18nLinter(linters.Linter):
                     if match is None:
                         raise Exception(f'Invalid line {row.strip()!r}')
                     strings[key][lang] = match.group(1).replace(r'\"', '"')
+                    sources[(key, lang)] = _TranslationSource(
+                        filename=filename,
+                        lineno=lineno + 1,
+                        line=row.strip(),
+                    )
                 except Exception as exc:  # pylint: disable=broad-except
                     diagnostics.append(
                         linters.Diagnostic(str(exc),
@@ -146,7 +253,16 @@ class I18nLinter(linters.Linter):
                                           diagnostics=diagnostics)
 
         # Removing badges entries
-        return {k: v for k, v in strings.items() if not k.startswith('badge_')}
+        filtered_strings = {
+            k: v
+            for k, v in strings.items() if not k.startswith('badge_')
+        }
+        filtered_sources = {
+            (key, lang): source
+            for (key, lang), source in sources.items()
+            if not key.startswith('badge_')
+        }
+        return filtered_strings, filtered_sources
 
     def _check_missing_entries(
             self,
@@ -218,15 +334,147 @@ class I18nLinter(linters.Linter):
 
         return new_contents, original_contents
 
+    @staticmethod
+    def _build_placeholder_diagnostic(
+            message: str,
+            key: str,
+            lang: str,
+            source: Optional[_TranslationSource],
+            fallback_filename: str,
+    ) -> linters.Diagnostic:
+        if source and source.field is not None:
+            context = f'{key!r} (locale {lang!r}, field {source.field!r})'
+        else:
+            context = f'{key!r} ({lang})'
+        return linters.Diagnostic(
+            f'{message} in {context}',
+            filename=source.filename if source else fallback_filename,
+            lineno=source.lineno if source else None,
+            line=source.line if source else None,
+        )
+
+    @staticmethod
+    def _describe_mismatch(
+            expected_counts: Mapping[str, int],
+            actual_counts: Mapping[str, int],
+    ) -> str:
+        missing: List[str] = []
+        unexpected: List[str] = []
+        repeated: List[str] = []
+        for placeholder in sorted(
+                set(expected_counts) | set(actual_counts)):
+            expected = expected_counts.get(placeholder, 0)
+            actual = actual_counts.get(placeholder, 0)
+            if actual < expected:
+                if actual == 0 and expected == 1:
+                    missing.append(placeholder)
+                else:
+                    missing.append(
+                        f'{placeholder} (expected {expected}, got {actual})')
+            elif actual > expected:
+                if expected == 0:
+                    unexpected.append(placeholder)
+                else:
+                    repeated.append(
+                        f'{placeholder} (expected {expected}, got {actual})')
+
+        parts: List[str] = []
+        if missing:
+            parts.append(f'missing [{", ".join(missing)}]')
+        if unexpected:
+            parts.append(f'unexpected [{", ".join(unexpected)}]')
+        if repeated:
+            parts.append(f'repeated [{", ".join(repeated)}]')
+        summary = '; '.join(parts)
+        expected_str = _format_placeholder_counts(expected_counts)
+        actual_str = _format_placeholder_counts(actual_counts)
+        return (
+            f'Placeholder mismatch ({summary}'
+            f' - expected [{expected_str}], got [{actual_str}])'
+        )
+
+    def _validate_and_autofix_placeholders(
+            self,
+            strings: Dict[str, Dict[str, str]],
+            sources: Mapping[Tuple[str, str], _TranslationSource],
+    ) -> None:
+        diagnostics: List[linters.Diagnostic] = []
+        for key in sorted(strings):
+            values = strings[key]
+            en_value = values['en']
+            en_malformed = _find_malformed_placeholders(en_value)
+            if en_malformed:
+                diagnostics.append(
+                    self._build_placeholder_diagnostic(
+                        f'Malformed placeholder(s) {en_malformed}',
+                        key,
+                        'en',
+                        sources.get((key, 'en')),
+                        os.path.join(self._TEMPLATES_PATH, 'en.lang'),
+                    ))
+                continue
+
+            expected_counts = collections.Counter(
+                _extract_placeholders(en_value))
+            for lang in self._LANGS:
+                if lang == 'en':
+                    continue
+                source = sources.get((key, lang))
+                current = values[lang]
+                if source is None or source.field is None:
+                    current = _autofix_translation_placeholders(
+                        en_value, current)
+                    values[lang] = current
+
+                malformed = _find_malformed_placeholders(current)
+                if malformed:
+                    diagnostics.append(
+                        self._build_placeholder_diagnostic(
+                            f'Malformed placeholder(s) {malformed}',
+                            key,
+                            lang,
+                            source,
+                            os.path.join(self._TEMPLATES_PATH,
+                                         f'{lang}.lang'),
+                        ))
+                    continue
+
+                actual_counts = collections.Counter(
+                    _extract_placeholders(current))
+                if actual_counts != expected_counts:
+                    diagnostics.append(
+                        self._build_placeholder_diagnostic(
+                            self._describe_mismatch(
+                                expected_counts,
+                                actual_counts,
+                            ),
+                            key,
+                            lang,
+                            source,
+                            os.path.join(self._TEMPLATES_PATH,
+                                         f'{lang}.lang'),
+                        ))
+
+        if diagnostics:
+            raise linters.LinterException(
+                'Invalid translation placeholders',
+                fixable=False,
+                diagnostics=diagnostics,
+            )
+
     def run_all(
             self, filenames: Sequence[str],
             contents_callback: linters.ContentsCallback
     ) -> linters.MultipleResults:
         '''Runs the linter against a subset of files.'''
         # pylint: disable=unused-argument
-        strings = self._get_translated_strings(contents_callback)
-        strings.update(self._add_badges_entries(contents_callback))
+        strings, sources = self._get_translated_strings(contents_callback)
+        badge_strings, badge_sources = self._add_badges_entries(
+            contents_callback)
+        strings.update(badge_strings)
+        sources.update(badge_sources)
         self._check_missing_entries(strings, set(self._LANGS))
+        self._validate_and_autofix_placeholders(strings, sources)
 
         new_contents, original_contents = self._generate_new_contents(
             strings, contents_callback)
