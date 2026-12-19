@@ -14,6 +14,7 @@
   * @psalm-type CronRun=array{run_id: int, name: string, hostname: null|string, status: string, started_at: \OmegaUp\Timestamp|null, finished_at: \OmegaUp\Timestamp|null, duration_seconds: float|null, rows_affected: int|null, phases: list<CronRunPhase>, error_text: null|string}
   * @psalm-type ProblemHealthFinding=array{problem_id: int, alias: string, title: string, check_type: string, severity: string, detail: null|string, first_detected_at: \OmegaUp\Timestamp}
   * @psalm-type RecommendationModelRun=array{model_run_id: int, map_score: float, dataset_size: int, rng_seed: int|null, output_path: null|string, published: bool, skip_reason: null|string, created_at: \OmegaUp\Timestamp}
+  * @psalm-type CertificateSignerHistoryEntry=array{effectiveFrom: int, name: string, recordedAt: int, recordedBy: int}
   * @psalm-type CronsDetailsPayload=array{jobs: list<CronJob>, runs: list<CronRun>, problemHealthFindings: list<ProblemHealthFinding>, recommendationModelRuns: list<RecommendationModelRun>}
   * @psalm-type OperationsDashboardPayload=array{accessLevel: string, maintenanceMode: MaintenanceModeStatus, maintenancePredefinedTemplates: list<PredefinedTemplate>}
   * @psalm-type RoleSummary=array{role_id: int, name: string, description: string, users_count: int, groups_count: int, permissions_count: int}
@@ -29,6 +30,7 @@ class Admin extends \OmegaUp\Controllers\Controller {
     const MAINTENANCE_MESSAGE_PT_KEY = 'maintenance_message_pt';
     const MAINTENANCE_ENABLED_KEY = 'maintenance_enabled';
     const MAINTENANCE_MESSAGE_TYPE_KEY = 'maintenance_message_type';
+    const CERTIFICATE_SIGNER_HISTORY_KEY = 'certificate_signer_history';
 
     const INFO = 0;
     const WARNING = 1;
@@ -362,9 +364,51 @@ class Admin extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * @return list<CertificateSignerHistoryEntry>
+     */
+    private static function getCertificateSignerHistory(): array {
+        $history = json_decode(
+            \OmegaUp\DAO\SystemSettings::getStringSetting(
+                self::CERTIFICATE_SIGNER_HISTORY_KEY,
+                '{"version":1,"entries":[]}'
+            ),
+            associative: true
+        );
+        if (
+            !is_array($history) ||
+            ($history['version'] ?? null) !== 1 ||
+            !isset($history['entries']) ||
+            !is_array($history['entries']) ||
+            !array_is_list($history['entries'])
+        ) {
+            return [];
+        }
+
+        $entries = [];
+        foreach ($history['entries'] as $entry) {
+            if (
+                !is_array($entry) ||
+                !is_int($entry['effectiveFrom'] ?? null) ||
+                !is_string($entry['name'] ?? null) ||
+                !is_int($entry['recordedAt'] ?? null) ||
+                !is_int($entry['recordedBy'] ?? null)
+            ) {
+                return [];
+            }
+            $entries[] = [
+                'effectiveFrom' => intval($entry['effectiveFrom']),
+                'name' => strval($entry['name']),
+                'recordedAt' => intval($entry['recordedAt']),
+                'recordedBy' => intval($entry['recordedBy']),
+            ];
+        }
+        return $entries;
+    }
+
+    /**
      * Gets the current system settings. Only available to system admins.
      *
-     * @return array{settings: array{ephemeralGraderEnabled: bool}, status: string}
+     * @return array{settings: array{certificateSignerHistory: list<CertificateSignerHistoryEntry>, ephemeralGraderEnabled: bool}, status: string}
      */
     public static function apiGetSystemSettings(\OmegaUp\Request $r): array {
         $r->ensureMainUserIdentity();
@@ -375,6 +419,7 @@ class Admin extends \OmegaUp\Controllers\Controller {
         return [
             'status' => 'ok',
             'settings' => [
+                'certificateSignerHistory' => self::getCertificateSignerHistory(),
                 'ephemeralGraderEnabled' => \OmegaUp\DAO\SystemSettings::getBooleanSetting(
                     'ephemeral_grader_enabled',
                     true
