@@ -1,26 +1,29 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue, { ComponentOptions } from 'vue';
 import T from '../../lang';
 import * as ui from '../../ui';
 import each from 'jest-each';
 import user_ObjectivesQuestions from './ObjectivesQuestions.vue';
 
+const UserObjectivesQuestions = user_ObjectivesQuestions as ComponentOptions<Vue>;
+
 describe('ObjectivesQuestions.vue', () => {
   it('Should only display next modal page button', async () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     const buttonNext = wrapper.find('button.btn-primary');
     expect(buttonNext.exists()).toBe(true);
     expect(buttonNext.text()).toBe(T.userObjectivesModalButtonNext);
   });
 
   it('Should only display submit button', async () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     await wrapper.find('input[type="radio"][value="none"]').setChecked();
     expect(wrapper.find('button.btn-primary').exists()).toBe(true);
     expect(wrapper.find('button.btn-next-previous').exists()).toBe(false);
   });
 
   it('Should display previous modal page and submit buttons', async () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     await wrapper.find('input[type="radio"][value="learning"]').setChecked();
 
     const buttonNext = wrapper.find('button.btn-primary');
@@ -34,7 +37,7 @@ describe('ObjectivesQuestions.vue', () => {
   });
 
   it('Should display 2 as the last modal page counter', () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     expect(wrapper.text()).toContain(
       ui.formatString(T.userObjectivesModalPageCounter, {
         current: 1,
@@ -44,7 +47,7 @@ describe('ObjectivesQuestions.vue', () => {
   });
 
   it('Should display 1 as the last modal page counter', async () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     await wrapper.find('input[type="radio"][value="none"]').setChecked();
     expect(wrapper.text()).toContain(
       ui.formatString(T.userObjectivesModalPageCounter, {
@@ -70,7 +73,7 @@ describe('ObjectivesQuestions.vue', () => {
   ]).test(
     'Should display correct description when "$objective" radio button is checked',
     async ({ objective, description }) => {
-      const wrapper = shallowMount(user_ObjectivesQuestions);
+      const wrapper = shallowMount(UserObjectivesQuestions);
       expect(wrapper.text()).toContain(T.userObjectivesModalDescriptionUsage);
       await wrapper
         .find(`input[type="radio"][value="${objective}"]`)
@@ -189,7 +192,7 @@ describe('ObjectivesQuestions.vue', () => {
       valueScholar,
       valueTeaching,
     }) => {
-      const wrapper = shallowMount(user_ObjectivesQuestions);
+      const wrapper = shallowMount(UserObjectivesQuestions);
       await wrapper
         .find(`input[type="radio"][value="${objectiveA}"]`)
         .setChecked();
@@ -198,30 +201,32 @@ describe('ObjectivesQuestions.vue', () => {
         .find(`input[type="radio"][value="${objectiveB}"]`)
         .setChecked();
       await wrapper.find('button.btn-primary').trigger('click');
-      expect(wrapper.emitted('submit')).toBeDefined();
-      expect(wrapper.emitted('submit')?.[0]).toEqual([
-        {
-          hasCompetitiveObjective: valueCompetitive,
-          hasLearningObjective: valueLearning,
-          hasScholarObjective: valueScholar,
-          hasTeachingObjective: valueTeaching,
-        },
+      expect(wrapper.emitted('submit')).toEqual([
+        [
+          {
+            hasCompetitiveObjective: valueCompetitive,
+            hasLearningObjective: valueLearning,
+            hasScholarObjective: valueScholar,
+            hasTeachingObjective: valueTeaching,
+          },
+        ],
       ]);
     },
   );
 
   it('Should emit correct objectives values when "none" radio button is checked', async () => {
-    const wrapper = shallowMount(user_ObjectivesQuestions);
+    const wrapper = shallowMount(UserObjectivesQuestions);
     await wrapper.find(`input[type="radio"][value="none"]`).setChecked();
     await wrapper.find('button.btn-primary').trigger('click');
-    expect(wrapper.emitted('submit')).toBeDefined();
-    expect(wrapper.emitted('submit')?.[0]).toEqual([
-      {
-        hasCompetitiveObjective: false,
-        hasLearningObjective: false,
-        hasScholarObjective: false,
-        hasTeachingObjective: false,
-      },
+    expect(wrapper.emitted('submit')).toEqual([
+      [
+        {
+          hasCompetitiveObjective: false,
+          hasLearningObjective: false,
+          hasScholarObjective: false,
+          hasTeachingObjective: false,
+        },
+      ],
     ]);
   });
 });
