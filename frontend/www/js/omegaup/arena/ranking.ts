@@ -307,11 +307,13 @@ export function mergeRankings({
   for (const rank of dataRanking) rank.virtual = true;
 
   const problemOrder: { [problemAlias: string]: number } = {};
+  const problemMaxScore: { [problemAlias: string]: number } = {};
   const problems: { order: number; alias: string }[] = [];
   const initialProblems: types.ScoreboardRankingProblem[] = [];
 
   for (const problem of Object.values(navbarProblems)) {
     problemOrder[problem.alias] = problems.length;
+    problemMaxScore[problem.alias] = problem.maxScore;
     initialProblems.push({
       alias: problem.alias,
       penalty: 0,
@@ -356,13 +358,18 @@ export function mergeRankings({
       return;
     }
     originalContestEvents.push(evt);
+    const maxScore = problemMaxScore[evt.problem.alias] ?? 0;
+    const percent =
+      maxScore > 0
+        ? Math.round(((evt.problem.points * 100) / maxScore) * 100) / 100
+        : 0;
     const problem =
       originalContestRanking[key].problems[problemOrder[evt.problem.alias]];
     originalContestRanking[key].problems[problemOrder[evt.problem.alias]] = {
       alias: evt.problem.alias,
       penalty: evt.problem.penalty,
       points: evt.problem.points,
-      percent: evt.problem.points,
+      percent,
       // If problem appeared in event for than one, it means a problem has
       // been solved multiple times
       runs: problem ? problem.runs + 1 : 1,
