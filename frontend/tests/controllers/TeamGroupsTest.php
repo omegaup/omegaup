@@ -1036,7 +1036,7 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
                     'username' => $teamIdentity['username'],
                     'name' => $newIdentityName,
                     'country_id' => 'US',
-                    'state_id' => 'CA',
+                    'state_id' => '',
                     'gender' => 'other',
                     'school_name' => \OmegaUp\Test\Utils::createRandomString(),
                     'group_alias' => $teamGroup->alias,
@@ -1048,6 +1048,8 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
                 $teamIdentity['username']
             );
             $this->assertSame($updatedIdentity->name, $newIdentityName);
+            $this->assertSame('US', $updatedIdentity->country_id);
+            $this->assertNull($updatedIdentity->state_id);
         }
     }
 
