@@ -105,6 +105,8 @@
           "
           @invalid-languages="$emit('invalid-languages')"
           @clear-language-error="$emit('clear-language-error')"
+          @empty-school="$emit('empty-school')"
+          @clear-school-error="$emit('clear-school-error')"
         ></omegaup-course-form>
       </div>
 
