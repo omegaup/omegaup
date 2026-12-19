@@ -45,16 +45,27 @@ def send_contest_message_to_client(
         channel=channel
     )
 
-    contestants = get_contests_from_db(
+    contests = get_contests_from_db(
         cur=cur,
         date_lower_limit=date_lower_limit,
         date_upper_limit=date_upper_limit,
         client=client
     )
 
-    for data in contestants:
-        message = json.dumps(data._asdict())
-        contest_producer.send_message(message)
+    failed_contests: List[int] = []
+
+    for contest in contests:
+        message = json.dumps(contest._asdict())
+        try:
+            contest_producer.send_message(message)
+        except rabbitmq_producer.MessageNotConfirmedError:
+            logging.exception(
+                'Contest %s was not confirmed by the broker',
+                contest.contest_id)
+            failed_contests.append(contest.contest_id)
+
+    if failed_contests:
+        raise rabbitmq_producer.UnconfirmedPublicationsError(failed_contests)
 
 
 def get_contests_from_db(
@@ -117,9 +128,9 @@ def main() -> None:
                 date_lower_limit=args.date_lower_limit,
                 date_upper_limit=args.date_upper_limit,
                 client=client)
+        logging.info('Done')
     finally:
         dbconn.conn.close()
-        logging.info('Done')
 
 
 if __name__ == '__main__':

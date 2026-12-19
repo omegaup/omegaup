@@ -229,7 +229,13 @@
                 ></omegaup-common-empty-state>
               </td>
             </tr>
-            <tr v-for="run in filteredRuns" :key="run.guid">
+            <tr
+              v-for="run in filteredRuns"
+              :key="run.guid"
+              :class="{
+                'run-loading': run.status !== 'ready',
+              }"
+            >
               <td>{{ time.formatDateLocalHHMM(run.time) }}</td>
               <td>
                 <acronym :title="run.guid" data-run-guid>
@@ -293,6 +299,12 @@
                 data-run-status
                 class="text-center opacity-4 font-weight-bold"
               >
+                <font-awesome-icon
+                  v-if="run.status !== 'ready'"
+                  :icon="['fas', 'spinner']"
+                  spin
+                  class="mr-1"
+                />
                 <span class="mr-1">{{ status(run) }}</span>
                 <button
                   v-if="!!statusHelp(run)"
@@ -341,12 +353,15 @@
                     class="btn btn-secondary dropdown-toggle"
                     type="button"
                     data-toggle="dropdown"
+                    data-boundary="window"
                     aria-haspopup="true"
                     aria-expanded="false"
                   >
                     {{ T.arenaRunsActions }}
                   </button>
-                  <div class="dropdown-menu">
+                  <div
+                    class="dropdown-menu dropdown-menu-right runs-actions-menu"
+                  >
                     <button
                       v-if="showDetails"
                       data-runs-show-details-button
@@ -471,6 +486,7 @@ import {
   faSearchPlus,
   faExternalLinkAlt,
   faTimes,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 library.add(faQuestionCircle);
 library.add(faRedoAlt);
@@ -478,6 +494,7 @@ library.add(faBan);
 library.add(faSearchPlus);
 library.add(faExternalLinkAlt);
 library.add(faTimes);
+library.add(faSpinner);
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1032,5 +1049,38 @@ export default class Runs extends Vue {
       --arena-submissions-list-skeletonloader-initial-background-color
     );
   }
+}
+tr.run-loading td {
+  animation: run-loading-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes run-loading-pulse {
+  0% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+  50% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-final-background-color
+    );
+  }
+  100% {
+    background-color: var(
+      --arena-submissions-list-skeletonloader-initial-background-color
+    );
+  }
+}
+
+.dropdown-menu.dropdown-menu-right.runs-actions-menu {
+  top: 0;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.runs-actions-menu .dropdown-item {
+  white-space: normal;
 }
 </style>
