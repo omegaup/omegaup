@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { types } from '../../api_types';
 import T from '../../lang';
-import { PracticeBookmarkProblem } from '../../linkable_resource';
 import user_ViewProfile from './ViewProfile.vue';
 
 const profile: types.UserProfileInfo = {
@@ -236,7 +235,7 @@ describe('Profilev2.vue', () => {
 
   it('Should display bookmarked problems with their solve status', async () => {
     const badgeAlias = 'contestManager';
-    const bookmarkedProblems: PracticeBookmarkProblem[] = [
+    const bookmarkedProblems: types.BookmarkProblem[] = [
       {
         alias: 'solved-problem',
         attempted: true,
@@ -282,7 +281,7 @@ describe('Profilev2.vue', () => {
 
   it('Should display practice badge and link for bookmarked contest problem', async () => {
     const badgeAlias = 'contestManager';
-    const bookmarkedProblems: PracticeBookmarkProblem[] = [
+    const bookmarkedProblems: types.BookmarkProblem[] = [
       {
         alias: 'contest-problem',
         attempted: false,
@@ -319,7 +318,7 @@ describe('Profilev2.vue', () => {
 
   it('Should route problem link to practice arena for private problems with practice access', async () => {
     const badgeAlias = 'contestManager';
-    const bookmarkedProblems: PracticeBookmarkProblem[] = [
+    const bookmarkedProblems: types.BookmarkProblem[] = [
       {
         alias: 'private-contest-problem',
         attempted: false,
@@ -358,7 +357,7 @@ describe('Profilev2.vue', () => {
 
   it('Should not display bookmarked problems when viewing another user profile', async () => {
     const badgeAlias = 'contestManager';
-    const bookmarkedProblems: PracticeBookmarkProblem[] = [
+    const bookmarkedProblems: types.BookmarkProblem[] = [
       {
         alias: 'some-problem',
         attempted: false,
