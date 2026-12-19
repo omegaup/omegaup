@@ -43,10 +43,11 @@ export function onRankingEvents({
   series: (SeriesLineOptions & { rank: number })[];
   navigatorData: number[][];
 } {
-  const dataInSeries: { [name: string]: number[][] } = {};
+  // Points are grouped by username, since several users can share a name.
+  const dataInSeries: { [username: string]: number[][] } = {};
   const navigatorData: number[][] = [[startTimestamp, 0]];
   const series: (SeriesLineOptions & { rank: number })[] = [];
-  const usernames: { [name: string]: string } = {};
+  const names: { [username: string]: string } = {};
 
   // Don't trust input data (data might not be sorted)
   events.sort((a, b) => a.delta - b.delta);
@@ -56,13 +57,11 @@ export function onRankingEvents({
     // limit chart to top n users
     if (currentRanking[curr.username] > placesToShowInChart) continue;
 
-    const name = curr.name ?? curr.username;
-
-    if (!dataInSeries[name]) {
-      dataInSeries[name] = [[startTimestamp, 0]];
-      usernames[name] = curr.username;
+    if (!dataInSeries[curr.username]) {
+      dataInSeries[curr.username] = [[startTimestamp, 0]];
+      names[curr.username] = curr.name ?? curr.username;
     }
-    dataInSeries[name].push([
+    dataInSeries[curr.username].push([
       startTimestamp + curr.delta * 60 * 1000,
       curr.total.points,
     ]);
@@ -77,16 +76,16 @@ export function onRankingEvents({
   }
 
   // convert data to series
-  for (const name of Object.keys(dataInSeries)) {
-    dataInSeries[name].push([
+  for (const username of Object.keys(dataInSeries)) {
+    dataInSeries[username].push([
       finishTimestamp,
-      dataInSeries[name][dataInSeries[name].length - 1][1],
+      dataInSeries[username][dataInSeries[username].length - 1][1],
     ]);
     series.push({
       type: 'line',
-      name: name,
-      rank: currentRanking[usernames[name]],
-      data: dataInSeries[name],
+      name: names[username],
+      rank: currentRanking[username],
+      data: dataInSeries[username],
       step: 'right',
     });
   }
