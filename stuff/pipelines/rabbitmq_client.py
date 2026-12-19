@@ -6,6 +6,12 @@ import logging
 from typing import Callable, cast
 import pika
 
+import rabbitmq_connection
+
+
+MAX_RETRIES = 5
+RETRY_COUNT_HEADER = 'x-retry-count'
+
 
 ClientCallback = Callable[
     [
@@ -22,6 +28,31 @@ class UnrecoverableMessageError(Exception):
 
 class TransientMessageError(Exception):
     '''Raised when a message fails temporarily and may be retried.'''
+
+
+def _retry_count(properties: pika.spec.BasicProperties) -> int:
+    '''Returns a valid retry count.'''
+    try:
+        return max(0, int((properties.headers or {}).get(
+            RETRY_COUNT_HEADER, 0)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _retry(
+        channel: pika.adapters.blocking_connection.BlockingChannel,
+        body: bytes,
+        properties: pika.spec.BasicProperties,
+        count: int) -> None:
+    '''Publishes a persistent retry.'''
+    headers = dict(properties.headers or {})
+    headers[RETRY_COUNT_HEADER] = count
+    channel.basic_publish(
+        exchange=rabbitmq_connection.CERTIFICATES_EXCHANGE,
+        routing_key=rabbitmq_connection.RETRY_ROUTING_KEY,
+        body=body,
+        mandatory=True,
+        properties=pika.BasicProperties(delivery_mode=2, headers=headers))
 
 
 def _process_and_ack(
@@ -42,14 +73,18 @@ def _process_and_ack(
                 delivery_tag=cast(int, method.delivery_tag),
                 requeue=False)
         return
-    except:  # noqa: bare-except pylint: disable=bare-except
-        logging.exception(
-            'Failed to process message, nacking and requeueing it'
-        )
-        if channel.is_open:
+    except TransientMessageError:
+        if not channel.is_open:
+            return
+        count = _retry_count(properties)
+        if count >= MAX_RETRIES:
+            logging.exception('Max retries reached, routing to the DLQ')
             channel.basic_nack(
-                delivery_tag=cast(int, method.delivery_tag),
-                requeue=True)
+                delivery_tag=cast(int, method.delivery_tag), requeue=False)
+            return
+        logging.exception('Scheduling retry %d of %d', count + 1, MAX_RETRIES)
+        _retry(channel, body, properties, count + 1)
+        channel.basic_ack(delivery_tag=cast(int, method.delivery_tag))
         return
     if channel.is_open:
         channel.basic_ack(delivery_tag=cast(int, method.delivery_tag))
@@ -71,6 +106,8 @@ def receive_messages(
     channel.queue_bind(exchange=exchange,
                        queue=queue,
                        routing_key=routing_key)
+    channel.confirm_delivery()
+    channel.basic_qos(prefetch_count=1)
     if stop_after_message:
         method, properties, body = channel.basic_get(
             queue=queue,
