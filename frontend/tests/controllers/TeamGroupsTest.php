@@ -740,6 +740,118 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
+    /**
+     * A state that doesn't belong to the team's country should be rejected
+     * with an invalid-parameter error instead of an internal error.
+     */
+    public function testUploadCsvFileWithInvalidState() {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_identities' => \OmegaUp\Test\Factories\Identity::getCsvData(
+                        'team_identities_with_invalid_state.csv',
+                        $teamGroup->alias,
+                        forTeams: true,
+                    ),
+                    'team_group_alias' => $teamGroup->alias,
+                ])
+            );
+            $this->fail('Should have failed because the state is invalid');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame(
+                'parameterInvalidStateDoesNotBelongToCountry',
+                $e->getMessage()
+            );
+        }
+    }
+
+    /**
+     * A CSV without a members column sends an empty member list for each team.
+     * That used to build `IN ()` and fail with an internal SQL syntax error.
+     */
+    public function testUploadTeamsWithEmptyMemberList() {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        $teamIdentities = json_decode(
+            \OmegaUp\Test\Factories\Identity::getCsvData(
+                'team_identities_with_padded_state.csv',
+                $teamGroup->alias,
+                forTeams: true,
+            ),
+            associative: true
+        );
+        $teamIdentities[0]['usernames'] = json_encode([]);
+
+        $response = \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+            new \OmegaUp\Request([
+                'auth_token' => $creatorLogin->auth_token,
+                'team_identities' => json_encode($teamIdentities),
+                'team_group_alias' => $teamGroup->alias,
+            ])
+        );
+        $this->assertSame('ok', $response['status']);
+        $this->assertNotNull(
+            \OmegaUp\DAO\Identities::findByUsername(
+                "teams:{$teamGroup->alias}:team_1"
+            )
+        );
+    }
+
+    /**
+     * Surrounding whitespace in the state from the CSV should be ignored.
+     */
+    public function testUploadCsvFileWithPaddedState() {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+            new \OmegaUp\Request([
+                'auth_token' => $creatorLogin->auth_token,
+                'team_identities' => \OmegaUp\Test\Factories\Identity::getCsvData(
+                    'team_identities_with_padded_state.csv',
+                    $teamGroup->alias,
+                    forTeams: true,
+                ),
+                'team_group_alias' => $teamGroup->alias,
+            ])
+        );
+
+        $identity = \OmegaUp\DAO\Identities::findByUsername(
+            "teams:{$teamGroup->alias}:team_1"
+        );
+        $this->assertNotNull($identity);
+        $this->assertSame('AGU', $identity->state_id);
+    }
+
     public function testUploadCsvFileWithDuplicatedTeamUsername() {
         // Identity creator group member will upload csv file
         [

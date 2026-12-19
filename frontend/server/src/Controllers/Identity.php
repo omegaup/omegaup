@@ -501,16 +501,11 @@ class Identity extends \OmegaUp\Controllers\Controller {
 
             foreach ($teamIdentities as $teamIdentity) {
                 // Prepare DAOs
-                $countryId = empty(
-                    $teamIdentity['country_id']
-                ) ? null : strval(
-                    $teamIdentity['country_id']
-                );
-                $stateId = empty(
-                    $teamIdentity['state_id']
-                ) ? null : strval(
-                    $teamIdentity['state_id']
-                );
+                // CSV cells often carry stray whitespace, e.g. `AGU `.
+                $countryId = trim(strval($teamIdentity['country_id'] ?? ''));
+                $countryId = $countryId === '' ? null : $countryId;
+                $stateId = trim(strval($teamIdentity['state_id'] ?? ''));
+                $stateId = $stateId === '' ? null : $stateId;
                 if (!array_key_exists('gender', $teamIdentity)) {
                     throw new \OmegaUp\Exceptions\InvalidParameterException(
                         'parameterEmpty',
