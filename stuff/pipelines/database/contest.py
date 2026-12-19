@@ -3,7 +3,7 @@
 '''Mysql queries to generate messages for contests'''
 
 import datetime
-from typing import Dict, List, NamedTuple
+from typing import Dict, List, NamedTuple, Optional
 
 import mysql.connector
 import mysql.connector.cursor
@@ -132,8 +132,11 @@ def get_contests(
 def get_users_ids(
     cur: mysql.connector.cursor.MySQLCursorDict,
     usernames: List[str]
-) -> List[int]:
-    '''Returns a list of ids of the contestants.'''
+) -> List[Optional[int]]:
+    '''Returns the user id of each contestant, in the order of usernames.
+
+    The id is None for an identity that is not linked to a user.
+    '''
     if not usernames:
         return []
     placeholders = ', '.join(['%s'] * len(usernames))
