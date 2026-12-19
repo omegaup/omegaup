@@ -216,15 +216,29 @@ export class EventsSocket {
     scoreboard: types.Scoreboard;
   }): void {
     if (this.isVirtual) {
-      api.Problemset.scoreboardEvents({
-        problemset_id: this.originalProblemsetId,
-        token: this.scoreboardToken,
-      })
-        .then((response) => {
+      const originalEventsPromise: Promise<{
+        events: types.ScoreboardEvent[];
+      }> =
+        this.originalProblemsetId != null
+          ? api.Problemset.scoreboardEvents({
+              problemset_id: this.originalProblemsetId,
+              token: this.scoreboardToken,
+            })
+          : Promise.resolve({ events: [] });
+
+      Promise.all([
+        api.Problemset.scoreboardEvents({
+          problemset_id: this.problemsetId,
+          token: this.scoreboardToken,
+        }),
+        originalEventsPromise,
+      ])
+        .then(([virtualEventsResponse, originalEventsResponse]) => {
           onVirtualRankingChanged({
             scoreboard,
             currentUsername: this.currentUsername,
-            scoreboardEvents: response.events,
+            scoreboardEvents: virtualEventsResponse.events,
+            originalScoreboardEvents: originalEventsResponse.events,
             problems: this.navbarProblems,
             startTime: this.startTime,
             finishTime: this.finishTime,
