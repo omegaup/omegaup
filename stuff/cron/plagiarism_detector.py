@@ -217,7 +217,7 @@ def run_copy_detect(dbconn: lib.db.Connection, dirname: str, contest_id: int,
     for problem in os.listdir(dirname):
         detector = copydetect.CopyDetector(
             test_dirs=[os.path.join(dirname, problem)],
-            extensions=["cpp", "py", "py3", "java"],
+            extensions=["cpp", "py", "py2", "py3", "java"],
             display_t=0.9,
             autoopen=False,
             disable_filtering=True)
