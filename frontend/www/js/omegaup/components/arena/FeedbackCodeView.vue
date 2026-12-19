@@ -8,14 +8,50 @@
       ></textarea>
     </div>
     <div v-if="!readonly" class="container-fluid text-right py-2">
+      <span data-pending-comments class="badge badge-secondary mx-2">
+        {{
+          ui.formatString(T.runDetailsPendingComments, {
+            count: pendingFeedbackList.length,
+          })
+        }}
+      </span>
       <button
-        data-button-send-feedback
+        data-button-finish-review
         class="btn btn-primary mx-2"
-        :disabled="!numberOfComments"
-        @click.prevent="saveFeedbackList"
+        @click.prevent="showReviewPanel = !showReviewPanel"
       >
-        {{ T.submissionSendFeedback }}
+        {{ T.runDetailsFinishReview }}
       </button>
+    </div>
+    <div
+      v-if="!readonly && showReviewPanel"
+      class="container-fluid pb-3 text-left"
+    >
+      <textarea
+        v-model="reviewSummary"
+        data-review-summary
+        class="form-control"
+        rows="3"
+        maxlength="1000"
+        :placeholder="T.runDetailsReviewSummaryPlaceholder"
+      ></textarea>
+      <div class="text-right mt-2">
+        <button
+          data-button-submit-review
+          class="btn btn-primary mx-2"
+          :disabled="!canSubmitReview"
+          @click.prevent="saveFeedbackList"
+        >
+          {{ T.runDetailsSubmitReview }}
+        </button>
+        <button
+          data-button-cancel-review
+          class="btn btn-secondary mx-2"
+          @click.prevent="cancelReview"
+        >
+          {{ T.runDetailsFeedbackCancel }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -25,6 +61,7 @@
 // admin or teaching assistant.
 import Vue, { ComponentOptions, defineComponent, PropType } from 'vue';
 import T from '../../lang';
+import * as ui from '../../ui';
 import CodeMirror from 'codemirror';
 import { EditorOptions, languageModeMap, modeList } from './CodeView.vue';
 import Feedback, { ArenaCourseFeedback, FeedbackStatus } from './Feedback.vue';
@@ -77,8 +114,12 @@ export default defineComponent({
   data() {
     return {
       T,
+      ui,
       mode: languageModeMap[this.language] ?? languageModeMap['cpp17-gcc'],
       mapChangeTracker: 1,
+      showReviewPanel: false,
+      reviewSummary: '',
+      reviewAwaitingRefresh: false,
     };
   },
   computed: {
@@ -88,8 +129,16 @@ export default defineComponent({
       }
       return Array.from(this.feedbackMap.values());
     },
-    numberOfComments(): number {
-      return this.feedbackList.length;
+    pendingFeedbackList(): ArenaCourseFeedback[] {
+      return this.feedbackList.filter(
+        (feedback) => feedback.status !== FeedbackStatus.Saved,
+      );
+    },
+    canSubmitReview(): boolean {
+      const hasPendingComment = this.pendingFeedbackList.some((feedback) =>
+        feedback.text?.trim(),
+      );
+      return hasPendingComment || this.reviewSummary.trim() !== '';
     },
     editorOptions(): EditorOptions {
       return {
@@ -112,6 +161,16 @@ export default defineComponent({
       set(): void {
         // No-op for v-model binding
       },
+    },
+  },
+  watch: {
+    feedbackMap(): void {
+      // course.ts has no success callback. It refreshes feedbackMap after
+      // setFeedbackList resolves; a failed request leaves this map alone.
+      if (!this.reviewAwaitingRefresh) {
+        return;
+      }
+      this.cancelReview();
     },
   },
   mounted() {
@@ -277,14 +336,23 @@ export default defineComponent({
       this.feedbackMap.delete(lineNumber);
       this.mapChangeTracker++;
     },
+    cancelReview(): void {
+      this.reviewSummary = '';
+      this.showReviewPanel = false;
+      this.reviewAwaitingRefresh = false;
+    },
     saveFeedbackList(): void {
-      this.$emit(
-        'save-feedback-list',
-        this.feedbackList.map((feedback) => ({
-          lineNumber: feedback.lineNumber,
-          feedback: feedback.text,
-        })),
-      );
+      const generalFeedback = this.reviewSummary.trim();
+      this.reviewAwaitingRefresh = true;
+      this.$emit('save-feedback-list', {
+        feedbackList: this.pendingFeedbackList.flatMap((feedback) => {
+          if (!feedback.text?.trim()) {
+            return [];
+          }
+          return [{ lineNumber: feedback.lineNumber, feedback: feedback.text }];
+        }),
+        generalFeedback: generalFeedback || null,
+      });
     },
   },
 });
