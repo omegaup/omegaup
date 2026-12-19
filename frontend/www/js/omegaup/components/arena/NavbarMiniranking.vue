@@ -9,7 +9,7 @@
       </tr>
     </thead>
     <tbody class="user-list-template">
-      <tr v-for="user in users">
+      <tr v-for="user in users" :key="user.username">
         <td class="position">{{ user.position }}</td>
         <td class="user">
           <omegaup-user-username
