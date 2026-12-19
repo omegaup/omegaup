@@ -16,8 +16,8 @@ import operator
 import os
 import sys
 import time
-from typing import (DefaultDict, Dict, Mapping, NamedTuple, Optional, Sequence,
-                    Tuple, Set)
+from typing import (Any, DefaultDict, Dict, Mapping, NamedTuple, Optional,
+                    Sequence, Tuple, Set)
 
 from mysql.connector import errorcode
 
@@ -135,6 +135,18 @@ def get_weighting_factor(score: Optional[float],
     return weighting_factors['user-rank-unranked']
 
 
+def _is_valid_vote(value: Any) -> bool:
+    '''Returns whether a quality/difficulty vote can be aggregated.
+
+    Votes come from user-supplied JSON, so they are not guaranteed to be
+    integers. Anything that is not an int in [0, VOTES_NUM) (e.g. "3", 2.5,
+    True or None) is skipped so that a single malformed row cannot crash the
+    whole cron run or skew the global average.
+    '''
+    return (isinstance(value, int) and not isinstance(value, bool) and
+            0 <= value < VOTES_NUM)
+
+
 def get_global_quality_and_difficulty_average(
         dbconn: lib.db.Connection,
         rank_cutoffs: Sequence[RankCutoff]
@@ -163,11 +175,10 @@ def get_global_quality_and_difficulty_average(
                 user_score, rank_cutoffs,
                 WEIGHTING_FACTORS if not before_ac else
                 BEFORE_AC_WEIGHTING_FACTORS)
-            if 'quality' in contents and contents['quality'] is not None:
+            if _is_valid_vote(contents.get('quality')):
                 quality_sum += weighting_factor * contents['quality']
                 quality_n += weighting_factor
-            if ('difficulty' in contents and
-                    contents['difficulty'] is not None):
+            if _is_valid_vote(contents.get('difficulty')):
                 difficulty_sum += weighting_factor * contents['difficulty']
                 difficulty_n += weighting_factor
 
@@ -207,18 +218,14 @@ def get_problem_aggregates(
                 user_score, rank_cutoffs,
                 WEIGHTING_FACTORS if not before_ac else
                 BEFORE_AC_WEIGHTING_FACTORS)
-            if ('quality' in contents and
-                    isinstance(contents['quality'], int) and
-                    0 <= contents['quality'] < VOTES_NUM):
+            if _is_valid_vote(contents.get('quality')):
                 # TODO: This is just provisional until
                 # obtaining the before_ac weighting factors
                 quality_votes[contents['quality']].count += (
                     1 if not before_ac else 0)
                 quality_votes[contents['quality']].weighted_sum += (
                     weighting_factor)
-            if ('difficulty' in contents and
-                    isinstance(contents['difficulty'], int) and
-                    0 <= contents['difficulty'] < VOTES_NUM):
+            if _is_valid_vote(contents.get('difficulty')):
                 difficulty_votes[contents['difficulty']].count += (
                     1 if not before_ac else 0)
                 difficulty_votes[contents['difficulty']].weighted_sum += (

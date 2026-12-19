@@ -6,7 +6,7 @@ being processed.
 '''
 
 import unittest
-from typing import Any, List, Tuple, cast
+from typing import Any, List, Optional, Tuple, cast
 
 from cron import aggregate_feedback
 
@@ -173,6 +173,81 @@ class AggregateReviewersFeedbackTest(unittest.TestCase):
         self.assertEqual(dbconn.rollback_calls, 1)
         # Two commits for the two successful problems.
         self.assertEqual(dbconn.commit_calls, 2)
+
+
+class _FakeSuggestionsCursor:
+    '''Cursor stub that returns fixed (contents, user_score) rows.'''
+
+    def __init__(self, rows: List[Tuple[str, Optional[float]]]) -> None:
+        self._rows = rows
+
+    def execute(self, query: str, params: Any = None) -> None:
+        '''Executes a fake SQL query without touching a real database.'''
+        del query, params
+
+    def fetchall(self) -> List[Tuple[str, Optional[float]]]:
+        '''Returns the configured suggestion rows.'''
+        return self._rows
+
+    def __enter__(self) -> "_FakeSuggestionsCursor":
+        return self
+
+    def __exit__(
+            self,
+            exc_type: Any,
+            exc_val: Any,
+            exc_tb: Any) -> None:
+        del exc_type, exc_val, exc_tb
+
+
+class _FakeSuggestionsDBConnection:
+    '''Db connection stub whose cursors return fixed suggestion rows.'''
+
+    def __init__(self, rows: List[Tuple[str, Optional[float]]]) -> None:
+        self._rows = rows
+
+    def cursor(self) -> _FakeSuggestionsCursor:
+        '''Creates a new fake cursor over the configured rows.'''
+        return _FakeSuggestionsCursor(self._rows)
+
+
+# Rows with malformed votes, as they can be stored when the API receives
+# non-integer JSON values. Only the first row is valid.
+_MALFORMED_SUGGESTION_ROWS: List[Tuple[str, Optional[float]]] = [
+    ('{"quality": 4, "difficulty": 2}', None),
+    ('{"quality": "3", "difficulty": "1"}', None),
+    ('{"quality": 2.5, "difficulty": 3.5}', None),
+    ('{"quality": true, "difficulty": false}', None),
+    ('{"quality": 7, "difficulty": -1}', None),
+    ('{"quality": null, "difficulty": null}', None),
+]
+
+
+class MalformedVotesTest(unittest.TestCase):
+    '''Malformed quality/difficulty votes must be skipped, not crash.'''
+
+    def test_global_average_skips_malformed_votes(self) -> None:
+        '''The global average only counts integer votes in range.'''
+        dbconn = _FakeSuggestionsDBConnection(_MALFORMED_SUGGESTION_ROWS)
+
+        quality, difficulty = (
+            aggregate_feedback.get_global_quality_and_difficulty_average(
+                cast(Any, dbconn), []))
+
+        self.assertEqual(quality, 4.0)
+        self.assertEqual(difficulty, 2.0)
+
+    def test_problem_aggregates_skip_malformed_votes(self) -> None:
+        '''Per-problem votes only count integer votes in range.'''
+        dbconn = _FakeSuggestionsDBConnection(_MALFORMED_SUGGESTION_ROWS)
+
+        quality_votes, difficulty_votes, _, _ = (
+            aggregate_feedback.get_problem_aggregates(
+                cast(Any, dbconn), 1, []))
+
+        self.assertEqual([v.count for v in quality_votes], [0, 0, 0, 0, 1])
+        self.assertEqual([v.count for v in difficulty_votes],
+                         [0, 0, 1, 0, 0])
 
 
 if __name__ == '__main__':
