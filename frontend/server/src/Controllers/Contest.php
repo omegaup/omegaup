@@ -967,7 +967,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
     /**
      * Get all the properties for TypeScript.
      *
-     * @return array{entrypoint: string, templateProperties: array{fullWidth: bool, payload: ContestDetailsPayload, title: \OmegaUp\TranslationString}}|array{entrypoint: string, templateProperties: array{payload: ContestIntroPayload, title: \OmegaUp\TranslationString}}
+     * @return array{entrypoint: string, inContest?: true, templateProperties: array{fullWidth: bool, payload: ContestDetailsPayload, title: \OmegaUp\TranslationString}}|array{entrypoint: string, inContest?: true, templateProperties: array{payload: ContestIntroPayload, title: \OmegaUp\TranslationString}}
      *
      * @omegaup-request-param null|string $auth_token
      * @omegaup-request-param string $contest_alias
@@ -1041,6 +1041,9 @@ class Contest extends \OmegaUp\Controllers\Controller {
                 throw new \OmegaUp\Exceptions\NotFoundException(
                     'contestNotFound'
                 );
+            }
+            if (!$contestAdmin && self::isContestActive($contest)) {
+                $result['inContest'] = true;
             }
             $shouldShowFirstAssociatedIdentityRunWarning = (
                 !is_null($r->identity) &&
