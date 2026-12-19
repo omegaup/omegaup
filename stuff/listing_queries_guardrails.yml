@@ -1,0 +1,33 @@
+# Guardrails for /rank/ and /problem/collection/ listing performance.
+# Consumed by stuff/benchmark_listing_queries.py (CRITICAL_QUERY_IDS) and
+# referenced from CI docs. Keep IDs in sync with the Python catalog.
+version: 1
+endpoints:
+  - path: /rank/
+    critical_query_ids:
+      - rank_offset_deep
+      - rank_keyset
+    metrics:
+      - name: frontend.rank.p95_ms
+        description: p95 latency for User::getRankForTypeScript
+      - name: cache.problems_solved_rank.hit_ratio
+        description: Hit ratio for PROBLEMS_SOLVED_RANK cache prefix
+  - path: /problem/collection/
+    critical_query_ids:
+      - collection_anonymous_quality
+      - collection_level_join
+      - collection_solved_exists
+    metrics:
+      - name: frontend.problem_collection.p95_ms
+        description: p95 latency for collection list entrypoints
+      - name: cache.problems_list.hit_ratio
+        description: Hit ratio for PROBLEMS_LIST collection-* keys
+checks:
+  - id: ranking_cursor_accepted
+    description: GET /rank/?length=20&rankingCursor=100 returns 200
+  - id: problem_id_cursor_accepted
+    description: GET /api/problem/list/?rowcount=5&problem_id_cursor=999999999 returns 200
+  - id: explain_baseline
+    description: >
+      python3 stuff/benchmark_listing_queries.py --list-only must list every
+      critical_query_id above; run against MySQL in CI/nightly with synthetic data.
