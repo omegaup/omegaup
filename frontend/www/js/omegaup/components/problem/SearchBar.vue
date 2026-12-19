@@ -71,6 +71,15 @@
           <font-awesome-icon :icon="['fas', 'search']" class="mr-2" />
           {{ T.wordsSearch }}
         </button>
+        <a
+          v-if="hasActiveFilters"
+          data-clear-filters
+          class="btn btn-outline-secondary text-nowrap"
+          :href="clearFiltersUrl"
+        >
+          <font-awesome-icon :icon="['fas', 'trash']" class="mr-2" />
+          {{ T.problemSearchClearAll }}
+        </a>
       </div>
 
       <!-- Selected tags row -->
@@ -99,11 +108,6 @@
               </a>
             </span>
           </div>
-
-          <a class="remove-all-tags btn btn-link p-0" href="/problem/">
-            <font-awesome-icon :icon="['fas', 'trash']" class="mr-2" />
-            {{ T.problemSearchClearAll }}
-          </a>
         </div>
       </div>
     </form>
@@ -156,6 +160,37 @@ export default class ProblemSearchBar extends Vue {
 
   get currentKeywordValue(): null | string {
     return this.currentKeyword?.value ?? null;
+  }
+
+  get hasActiveFilters(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    return (
+      this.tags.length > 0 ||
+      [this.language, this.currentLanguage].some(
+        (language) => !!language && language !== 'all',
+      ) ||
+      this.onlyQualitySeal ||
+      this.currentOnlyQualitySeal ||
+      !!params.get('programming_languages') ||
+      ['true', '1'].includes(params.get('only_karel') ?? '') ||
+      (params.get('difficulty_range') || '0,4') !== '0,4' ||
+      (params.get('solved_status') || 'all') !== 'all' ||
+      params.getAll('author[]').some(Boolean)
+    );
+  }
+
+  get clearFiltersUrl(): string {
+    const current = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams();
+    if (this.currentKeywordValue) {
+      params.set('query', this.currentKeywordValue);
+    }
+    for (const key of ['order_by', 'sort_order', 'rowcount']) {
+      const value = current.get(key);
+      if (value) params.set(key, value);
+    }
+    const query = params.toString();
+    return query ? `/problem/?${query}` : '/problem/';
   }
 
   removeTagUrl(tag: string): string {
@@ -315,13 +350,6 @@ export default class ProblemSearchBar extends Vue {
   text-decoration: none;
 }
 
-.remove-all-tags {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  white-space: nowrap;
-}
-
 .card-header {
   border: 1px solid var(--header-problem-card-color);
   border-bottom: none;
@@ -351,10 +379,6 @@ export default class ProblemSearchBar extends Vue {
 @media (max-width: 576px) {
   .selected-tags-row {
     align-items: flex-start;
-  }
-
-  .remove-all-tags {
-    margin-left: 0;
   }
 }
 </style>
