@@ -2,7 +2,6 @@
 
 '''test client contest module.'''
 
-import dataclasses
 import datetime
 import json
 import os
@@ -142,7 +141,7 @@ def _build_contest_message(
             place=f'{position.place}')._asdict()
         for position in scoreboard.ranking
     ]
-    message = contest_callback.ContestCertificate(
+    message = database.contest.ContestCertificate(
         contest_id=row['contest_id'],
         certificate_cutoff=(
             row['certificate_cutoff']
@@ -151,7 +150,7 @@ def _build_contest_message(
         scoreboard_url=row['scoreboard_url'],
         ranking=ranking,
     )
-    return json.dumps(dataclasses.asdict(message))
+    return json.dumps(message._asdict())
 
 
 def _assert_certificates(
