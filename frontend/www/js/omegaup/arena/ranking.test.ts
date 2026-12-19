@@ -343,6 +343,121 @@ describe('ranking', () => {
       ]);
       expect(store.state.rankingChartOptions.series).toBeTruthy();
     });
+
+    it('Should calculate percent relative to problem maxScore', () => {
+      const customProblems: types.NavbarProblemsetProblem[] = [
+        {
+          acceptsSubmissions: true,
+          alias: 'prob_50',
+          bestScore: 0,
+          hasRuns: false,
+          maxScore: 50,
+          text: 'A. 50pt',
+        },
+        {
+          acceptsSubmissions: true,
+          alias: 'prob_200',
+          bestScore: 0,
+          hasRuns: false,
+          maxScore: 200,
+          text: 'B. 200pt',
+        },
+        {
+          acceptsSubmissions: true,
+          alias: 'prob_30',
+          bestScore: 0,
+          hasRuns: false,
+          maxScore: 30,
+          text: 'C. 30pt',
+        },
+        {
+          acceptsSubmissions: true,
+          alias: 'prob_zero',
+          bestScore: 0,
+          hasRuns: false,
+          maxScore: 0,
+          text: 'D. 0pt',
+        },
+      ];
+      const events: types.ScoreboardEvent[] = [
+        {
+          classname: 'user-rank-unranked',
+          username: 'alice',
+          country: 'MX',
+          delta: 0.1,
+          is_invited: true,
+          problem: { alias: 'prob_50', points: 50, penalty: 1 },
+          total: { points: 50, penalty: 1 },
+        },
+        {
+          classname: 'user-rank-unranked',
+          username: 'alice',
+          country: 'MX',
+          delta: 0.2,
+          is_invited: true,
+          problem: { alias: 'prob_200', points: 100, penalty: 2 },
+          total: { points: 150, penalty: 3 },
+        },
+        {
+          classname: 'user-rank-unranked',
+          username: 'alice',
+          country: 'MX',
+          delta: 0.3,
+          is_invited: true,
+          problem: { alias: 'prob_30', points: 10, penalty: 3 },
+          total: { points: 160, penalty: 6 },
+        },
+        {
+          classname: 'user-rank-unranked',
+          username: 'alice',
+          country: 'MX',
+          delta: 0.4,
+          is_invited: true,
+          problem: { alias: 'prob_zero', points: 0, penalty: 4 },
+          total: { points: 160, penalty: 10 },
+        },
+      ];
+
+      const { mergedScoreboard } = mergeRankings({
+        scoreboard,
+        originalScoreboardEvents: events,
+        navbarProblems: customProblems,
+      });
+
+      const alice = mergedScoreboard.ranking.find(
+        (entry) => entry.username === 'alice',
+      );
+      expect(alice?.problems).toEqual([
+        {
+          alias: 'prob_50',
+          penalty: 1,
+          percent: 100,
+          points: 50,
+          runs: 1,
+        },
+        {
+          alias: 'prob_200',
+          penalty: 2,
+          percent: 50,
+          points: 100,
+          runs: 1,
+        },
+        {
+          alias: 'prob_30',
+          penalty: 3,
+          percent: 33.33,
+          points: 10,
+          runs: 1,
+        },
+        {
+          alias: 'prob_zero',
+          penalty: 4,
+          percent: 0,
+          points: 0,
+          runs: 1,
+        },
+      ]);
+    });
   });
 
   describe('updateProblemScore', () => {
