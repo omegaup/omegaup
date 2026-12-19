@@ -72,4 +72,54 @@ describe('RoleCatalog.vue', () => {
     expect(wrapper.findAll('[data-role-row]').length).toBe(0);
     expect(wrapper.text()).toContain('0');
   });
+
+  it('Should emit select-role with the name of the role', async () => {
+    const wrapper = mountCatalog();
+
+    await wrapper.findAll('[data-role-details]').at(1).trigger('click');
+
+    expect(wrapper.emitted('select-role')).toEqual([['Support']]);
+  });
+
+  it('Should show the details of the selected role', () => {
+    const wrapper = mount(admin_RoleCatalog, {
+      propsData: {
+        accessLevel: AccessLevel.Admin,
+        roles,
+        selectedRole: 'Admin',
+        details: { role: roles[0], permissions: [] },
+      },
+    });
+
+    expect(wrapper.find('[data-role-name]').text()).toBe('Admin');
+    expect(wrapper.findAll('[data-role-row]').length).toBe(0);
+  });
+
+  it('Should show a loading state while the details are fetched', () => {
+    const wrapper = mount(admin_RoleCatalog, {
+      propsData: {
+        accessLevel: AccessLevel.Admin,
+        roles,
+        selectedRole: 'Admin',
+        detailsLoading: true,
+      },
+    });
+
+    expect(wrapper.find('[data-details-loading]').exists()).toBe(true);
+  });
+
+  it('Should emit clear-role when going back from the details', async () => {
+    const wrapper = mount(admin_RoleCatalog, {
+      propsData: {
+        accessLevel: AccessLevel.Admin,
+        roles,
+        selectedRole: 'Admin',
+        details: { role: roles[0], permissions: [] },
+      },
+    });
+
+    await wrapper.find('[data-role-back]').trigger('click');
+
+    expect(wrapper.emitted('clear-role')).toEqual([[]]);
+  });
 });
