@@ -75,38 +75,47 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import { types } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'GroupTeachingAssistants',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class GroupTeachingAssistants extends Vue {
-  @Prop() groupTeachingAssistants!: types.ContestGroupAdmin[];
-  @Prop() searchResultGroups!: types.ListItem[];
-
-  T = T;
-  group: null | types.ListItem = null;
-
-  @Watch('groupTeachingAssistants')
-  onGroupTeachingAssistantsChanged(): void {
-    this.group = null;
-  }
-}
+  props: {
+    groupTeachingAssistants: {
+      type: Array as PropType<types.ContestGroupAdmin[]>,
+      default: () => [],
+    },
+    searchResultGroups: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: [
+    'add-group-teaching-assistant',
+    'update-search-result-groups',
+    'remove-group-teaching-assistant',
+  ],
+  data() {
+    return {
+      T,
+      group: null as null | types.ListItem,
+    };
+  },
+  watch: {
+    groupTeachingAssistants() {
+      this.group = null;
+    },
+  },
+});
 </script>

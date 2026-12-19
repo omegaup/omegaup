@@ -1,8 +1,11 @@
 import { shallowMount, mount } from '@vue/test-utils';
+import Vue, { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 
 import common_GroupTeachingAssistants from './GroupTeachingAssistants.vue';
+
+const CommonGroupTeachingAssistants = common_GroupTeachingAssistants as ComponentOptions<Vue>;
 
 describe('GroupTeachingAssistants.vue', () => {
   beforeEach(() => {
@@ -19,7 +22,7 @@ describe('GroupTeachingAssistants.vue', () => {
   });
 
   it('Should handle empty group teachig assistants list', () => {
-    const wrapper = shallowMount(common_GroupTeachingAssistants, {
+    const wrapper = shallowMount(CommonGroupTeachingAssistants, {
       propsData: {
         groupTeachingAssistants: [],
         searchResultGroups: [],
@@ -32,7 +35,7 @@ describe('GroupTeachingAssistants.vue', () => {
   });
 
   it('Should handle group teaching assistants list', async () => {
-    const wrapper = shallowMount(common_GroupTeachingAssistants, {
+    const wrapper = shallowMount(CommonGroupTeachingAssistants, {
       propsData: {
         groupTeachingAssistants: [
           {
@@ -51,7 +54,7 @@ describe('GroupTeachingAssistants.vue', () => {
   });
 
   it('Should handle group teaching assistants list when is updated', async () => {
-    const wrapper = mount(common_GroupTeachingAssistants, {
+    const wrapper = mount(CommonGroupTeachingAssistants, {
       propsData: {
         groupTeachingAssistants: [
           {
@@ -103,7 +106,7 @@ describe('GroupTeachingAssistants.vue', () => {
   });
 
   it('Should handle onRemove event', async () => {
-    const wrapper = shallowMount(common_GroupTeachingAssistants, {
+    const wrapper = shallowMount(CommonGroupTeachingAssistants, {
       propsData: {
         groupTeachingAssistants: [
           {

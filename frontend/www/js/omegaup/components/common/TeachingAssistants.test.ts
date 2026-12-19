@@ -1,9 +1,12 @@
 import { types } from '../../api_types';
 import { shallowMount, mount } from '@vue/test-utils';
+import Vue, { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 
 import common_TeachingAssistants from './TeachingAssistants.vue';
+
+const CommonTeachingAssistants = common_TeachingAssistants as ComponentOptions<Vue>;
 
 describe('TeachingAssistants.vue', () => {
   beforeEach(() => {
@@ -20,7 +23,7 @@ describe('TeachingAssistants.vue', () => {
   });
 
   it('Should handle empty teaching assistants list', () => {
-    const wrapper = shallowMount(common_TeachingAssistants, {
+    const wrapper = shallowMount(CommonTeachingAssistants, {
       propsData: {
         teachingAssistants: [],
         searchResultUsers: [],
@@ -33,7 +36,7 @@ describe('TeachingAssistants.vue', () => {
   });
 
   it('Should handle teaching assistants list', async () => {
-    const wrapper = shallowMount(common_TeachingAssistants, {
+    const wrapper = shallowMount(CommonTeachingAssistants, {
       propsData: {
         teachingAssistants: [
           { role: 'teaching_assistant', user_id: 1, username: 'test_user_1' },
@@ -46,7 +49,7 @@ describe('TeachingAssistants.vue', () => {
   });
 
   it('Should handle teaching assistants list when is updated', async () => {
-    const wrapper = mount(common_TeachingAssistants, {
+    const wrapper = mount(CommonTeachingAssistants, {
       propsData: {
         teachingAssistants: [
           { role: 'teaching_assistant', user_id: 1, username: 'test_user_1' },
@@ -70,7 +73,7 @@ describe('TeachingAssistants.vue', () => {
   });
 
   it('Should handle onSubmit event', async () => {
-    const wrapper = mount(common_TeachingAssistants, {
+    const wrapper = mount(CommonTeachingAssistants, {
       propsData: {
         attachTo: '#root',
         teachingAssistants: [
@@ -83,7 +86,7 @@ describe('TeachingAssistants.vue', () => {
         ] as types.ListItem[],
       },
     });
-    await wrapper.setData({ username: wrapper.vm.searchResultUsers[0] });
+    await wrapper.setData({ username: wrapper.props('searchResultUsers')[0] });
     const button = wrapper.find('button[type="submit"]');
     await button.trigger('submit');
     expect(wrapper.emitted('add-teaching-assistant')).toEqual([
@@ -93,7 +96,7 @@ describe('TeachingAssistants.vue', () => {
   });
 
   it('Should handle onRemove event', async () => {
-    const wrapper = shallowMount(common_TeachingAssistants, {
+    const wrapper = shallowMount(CommonTeachingAssistants, {
       propsData: {
         teachingAssistants: [
           { role: 'teaching_assistant', user_id: 1, username: 'test_user_1' },
