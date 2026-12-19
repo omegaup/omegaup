@@ -177,7 +177,10 @@
                     :username="user.username"
                   ></omegaup-user-username>
                 </span>
-                <span v-if="user.name && length !== 5" class="coder-name">
+                <span
+                  v-if="user.name && length !== 5"
+                  class="coder-name d-none d-sm-inline"
+                >
                   {{ user.name }}
                 </span>
               </div>
