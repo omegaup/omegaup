@@ -19,13 +19,13 @@
     height: 16px;
     line-height: 12px;
     border-radius: 3px;
-    color: #fff;
+    color: var(--omegaup-multiselect-tag-remove-icon-color);
     vertical-align: middle;
   }
 
   .multiselect__tag-icon:focus::after,
   .multiselect__tag-icon:hover::after {
     background: var(--omegaup-multiselect-tag-remove-hover-background-color);
-    color: #fff;
+    color: var(--omegaup-multiselect-tag-remove-icon-color);
   }
 }
