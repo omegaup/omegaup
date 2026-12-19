@@ -1,5 +1,6 @@
 jest.mock('../../../../third_party/js/diff_match_patch.js');
 
+import Vue, { ComponentOptions } from 'vue';
 import { mount, shallowMount } from '@vue/test-utils';
 import { SocketStatus } from '../../arena/events_socket';
 import T from '../../lang';
@@ -79,7 +80,7 @@ const baseScoreboardProps = {
 
 describe('Scoreboard.vue', () => {
   it('Should handle scoreboard in a contest', async () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign(
         {
           showInvitedUsersFilter: true,
@@ -110,7 +111,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should handle scoreboard in a course', () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign(
         {
           showInvitedUsersFilter: false,
@@ -133,7 +134,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should handle scoreboard with limited finishTime', () => {
-    const wrapper = mount(arena_Scoreboard, {
+    const wrapper = mount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: baseScoreboardProps,
     });
 
@@ -141,7 +142,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should handle scoreboard with unlimited finishTime', () => {
-    const wrapper = mount(arena_Scoreboard, {
+    const wrapper = mount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: { ...baseScoreboardProps, ...{ finishTime: null } },
     });
 
@@ -149,7 +150,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should show the per-problem solve statistics row', () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign(
         {
           showInvitedUsersFilter: false,
@@ -166,7 +167,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should compute solve statistics only for visible contestants', () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign(
         {
           showInvitedUsersFilter: true,
@@ -182,7 +183,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should show the first contestant that solved each problem', () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign({}, baseScoreboardProps, {
         showInvitedUsersFilter: false,
         ranking: [
@@ -239,7 +240,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should handle the solve statistics row when nobody has solved a problem', () => {
-    const wrapper = shallowMount(arena_Scoreboard, {
+    const wrapper = shallowMount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: Object.assign({}, baseScoreboardProps, {
         showInvitedUsersFilter: false,
         ranking: [
@@ -268,7 +269,7 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should handle scoreboard when socket status changes', async () => {
-    const wrapper = mount(arena_Scoreboard, {
+    const wrapper = mount(arena_Scoreboard as ComponentOptions<Vue>, {
       propsData: baseScoreboardProps,
     });
 
@@ -294,19 +295,22 @@ describe('Scoreboard.vue', () => {
   });
 
   it('Should render responsive scoreboard filter controls without float-right in contests and courses', async () => {
-    const contestWrapper = shallowMount(arena_Scoreboard, {
-      propsData: {
-        ...baseScoreboardProps,
-        ranking: [
-          baseScoreboardProps.ranking[0],
-          {
-            ...baseScoreboardProps.ranking[1],
-            name: 'Test User One',
-          },
-        ],
-        showInvitedUsersFilter: true,
+    const contestWrapper = shallowMount(
+      arena_Scoreboard as ComponentOptions<Vue>,
+      {
+        propsData: {
+          ...baseScoreboardProps,
+          ranking: [
+            baseScoreboardProps.ranking[0],
+            {
+              ...baseScoreboardProps.ranking[1],
+              name: 'Test User One',
+            },
+          ],
+          showInvitedUsersFilter: true,
+        },
       },
-    });
+    );
 
     const contestControls = contestWrapper.find('.scoreboard-controls');
     expect(contestControls.exists()).toBe(true);
@@ -334,12 +338,15 @@ describe('Scoreboard.vue', () => {
       contestWrapper.find('.omegaup-scoreboard table tbody').text(),
     ).not.toContain('Test User One');
 
-    const courseWrapper = shallowMount(arena_Scoreboard, {
-      propsData: {
-        ...baseScoreboardProps,
-        showInvitedUsersFilter: false,
+    const courseWrapper = shallowMount(
+      arena_Scoreboard as ComponentOptions<Vue>,
+      {
+        propsData: {
+          ...baseScoreboardProps,
+          showInvitedUsersFilter: false,
+        },
       },
-    });
+    );
 
     const courseControls = courseWrapper.find('.scoreboard-controls');
     expect(courseControls.exists()).toBe(true);
