@@ -69,6 +69,7 @@ arenaContestNotOpened = "(Y0u n33d 70 0p3n 7h3 pr0b13m537 in n0n-admin m0d3 70 m
 arenaContestOrganizer = "(Organiz3r)"
 arenaContestPracticeOriginalRunsText = "(T0 533 7h3 run5 fr0m 7h3 0rigina1 c0n7357, c1ick [h3r3](/ar3na/%(contestAlias)/#run5))"
 arenaContestPracticeOriginalScoreboardText = "(T0 533 7h3 0rigina1 5c0r3b0ard, c1ick [h3r3](/ar3na/%(contestAlias)/#ranking))"
+arenaContestPracticeScoreTooltip = "(Prac7ic3 5c0r35 d0 n07 c0un7 70ward 7h3 0fficia1 c0n7357 5c0r3.)"
 arenaContestProblemAdded = "(Pr0b13m **%(problemAlias)** wa5 **add3d**.)"
 arenaContestProblemChangeLog = "(Pr0b13m Chang3 L0g)"
 arenaContestProblemModified = "(Pr0b13m **%(problemAlias)** wa5 **upda73d**.)"
