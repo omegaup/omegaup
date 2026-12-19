@@ -203,3 +203,65 @@ describe('ui', () => {
     });
   });
 });
+
+describe('copyToClipboard', () => {
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const secure = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+  const exec = Object.getOwnPropertyDescriptor(document, 'execCommand');
+  const writeText = jest.fn();
+  const execCommand = jest.fn();
+  beforeEach(() => {
+    writeText.mockReset();
+    execCommand.mockReset();
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value: true,
+    });
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommand,
+    });
+  });
+  afterEach(() => {
+    for (const [obj, key, descriptor] of [
+      [navigator, 'clipboard', clipboard],
+      [window, 'isSecureContext', secure],
+      [document, 'execCommand', exec],
+    ] as const) {
+      if (descriptor) Object.defineProperty(obj, key, descriptor);
+      else Reflect.deleteProperty(obj, key);
+    }
+  });
+  it('awaits a successful clipboard write', async () => {
+    writeText.mockResolvedValue(undefined);
+    expect(await ui.copyToClipboard('a\n b')).toBe(true);
+    expect(writeText).toHaveBeenCalledWith('a\n b');
+    expect(execCommand).not.toHaveBeenCalled();
+  });
+  it.each([true, false])(
+    'returns the fallback result (%s) when permission is denied',
+    async (result) => {
+      writeText.mockRejectedValue(new Error('denied'));
+      execCommand.mockImplementation(() => {
+        expect(document.querySelector('textarea')?.value).toBe('a\n b');
+        return result;
+      });
+      expect(await ui.copyToClipboard('a\n b')).toBe(result);
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(document.querySelector('textarea')).toBeNull();
+    },
+  );
+  it('cleans up when the fallback throws in an insecure context', async () => {
+    Object.defineProperty(window, 'isSecureContext', { value: false });
+    execCommand.mockImplementation(() => {
+      throw new Error('unsupported');
+    });
+    expect(await ui.copyToClipboard('a')).toBe(false);
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+});

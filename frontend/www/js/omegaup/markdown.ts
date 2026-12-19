@@ -260,16 +260,31 @@ export class Converter {
       );
       return text;
     });
+    const sampleTable = /^( {0,3}\|\| *(?:input|examplefile) *\n[\s\S]*?)^ {0,3}\|\| *end *(?=\n|$)/gm;
+    const inlineSample = /^( {0,3}\|\| *(?:input|output) *\n)([\s\S]*?)(?=^ {0,3}\|\| *(?:input|output|examplefile|description|end) *$)/gm;
+    // PageDown expands tabs and strips whitespace-only lines before postNormalization.
+    // Keep sample text literal while it normalizes the surrounding Markdown.
+    const samples = new Map<string, string>();
+    this._converter.hooks.chain('preConversion', (text: string): string => {
+      samples.clear();
+      return text.replace(/\r\n?/g, '\n').replace(sampleTable, (table) =>
+        table.replace(inlineSample, (_, header: string, contents: string) => {
+          const key = 'sample:' + samples.size + '\n';
+          samples.set(key, contents.replace(/\n$/, ''));
+          return header + key;
+        }),
+      );
+    });
     this._converter.hooks.chain(
       'postNormalization',
       (text: string, blockGamut: (text: string) => string): string => {
         // Sample I/O table.
         const settings = this._settings;
         return text.replace(
-          /^( {0,3}\|\| *(?:input|examplefile) *\n(?:.|\n)+?\n) {0,3}\|\| *end *\n/gm,
+          sampleTable,
           (whole: string, inner: string): string => {
             const matches = inner.split(
-              / {0,3}\|\| *(examplefile|input|output|description) *\n/,
+              /^ {0,3}\|\| *(examplefile|input|output|description) *\n/gm,
             );
             let result = '';
             let description_column = false;
@@ -294,8 +309,9 @@ export class Converter {
               doNotEscapeTildeAndDollar: boolean = false,
             ): string =>
               escapeCharacters(
+                // HTML ignores the first newline immediately after <pre>.
                 contents
-                  .replace(/\s+$/, '')
+                  .replace(/^\n/, '\n\n')
                   .replace(/&/g, '&amp;')
                   .replace(/</g, '&lt;')
                   .replace(/>/g, '&gt;'),
@@ -341,12 +357,14 @@ export class Converter {
                 )}</pre></td>`;
                 columns += 2;
               } else {
-                // Since the match has already gone through escaping, we need
-                // to unescape its contents.
-                result += `<td><pre>${escapeSample(
-                  matches[i + 1],
-                  /*doNotEscapeTildeAndDollar=*/ true,
-                )}</pre></td>`;
+                const value = matches[i + 1];
+                const literal = samples.get(value);
+                result +=
+                  '<td><pre>' +
+                  (literal !== undefined
+                    ? escapeSample(literal)
+                    : escapeSample(value.replace(/\n$/, ''), true)) +
+                  '</pre></td>';
                 columns++;
               }
             }
