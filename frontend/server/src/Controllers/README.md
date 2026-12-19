@@ -10,6 +10,7 @@
   - [`/api/admin/getSystemSettings/`](#apiadmingetsystemsettings)
   - [`/api/admin/platformReportStats/`](#apiadminplatformreportstats)
   - [`/api/admin/rerunCron/`](#apiadminreruncron)
+  - [`/api/admin/searchSchoolsForReview/`](#apiadminsearchschoolsforreview)
   - [`/api/admin/setCronJobEnabled/`](#apiadminsetcronjobenabled)
   - [`/api/admin/setMaintenanceMode/`](#apiadminsetmaintenancemode)
   - [`/api/admin/updateSystemSettings/`](#apiadminupdatesystemsettings)
@@ -481,6 +482,26 @@ Queues a manual rerun of a registered cron job for a worker to pick up.
 | Name     | Type      |
 | -------- | --------- |
 | `queued` | `boolean` |
+
+## `/api/admin/searchSchoolsForReview/`
+
+### Description
+
+Searches schools by ID or name for administrative review.
+
+### Parameters
+
+| Name     | Type        | Description | Required |
+| -------- | ----------- | ----------- | -------- |
+| `query`  | `string`    |             | ✓        |
+| `limit`  | `int\|null` |             |          |
+| `offset` | `int\|null` |             |          |
+
+### Returns
+
+| Name      | Type                                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `schools` | `List[{ country_id: string; country_name: string; name: string; school_id: number; state_id: string; state_name: string; }]` |
 
 ## `/api/admin/setCronJobEnabled/`
 
