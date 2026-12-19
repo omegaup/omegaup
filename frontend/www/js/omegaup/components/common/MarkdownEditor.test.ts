@@ -85,4 +85,22 @@ describe('MarkdownEditor.vue', () => {
     expect(wrapper.find('textarea[data-course-objective]').exists()).toBe(true);
     wrapper.destroy();
   });
+  it('emits blur when the textarea loses focus', async () => {
+    const wrapper = mount(MarkdownEditor, {
+      propsData: { value: '', idPostfix: '-test' },
+      attachTo: document.body,
+    });
+    await wrapper.find('textarea').trigger('blur');
+    expect(wrapper.emitted('blur')).toHaveLength(1);
+    wrapper.destroy();
+  });
+
+  it('disables the textarea when disabled', () => {
+    const wrapper = mount(MarkdownEditor, {
+      propsData: { value: '', idPostfix: '-test', disabled: true },
+      attachTo: document.body,
+    });
+    expect(wrapper.find('textarea').attributes('disabled')).toBeDefined();
+    wrapper.destroy();
+  });
 });
