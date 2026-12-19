@@ -6842,7 +6842,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'keyword' => $keyword,
             'mode' => $sortOrder,
             'column' => $orderBy,
-            'language' => $language,
+            'language' => $language ?: 'all',
             'languages' => array_merge(
                 ['all'],
                 \OmegaUp\Controllers\Problem::VALID_LANGUAGES

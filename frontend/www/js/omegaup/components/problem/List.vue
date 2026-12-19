@@ -113,8 +113,16 @@ export default class List extends Vue {
   max-width: 14rem;
 }
 
+.searchbar-width {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.searchbar-width .omegaup-typeahead,
 .searchbar-width .omegaup-typeahead .multiselect__tags {
-  min-width: 20rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .search-header-sticky-top {
