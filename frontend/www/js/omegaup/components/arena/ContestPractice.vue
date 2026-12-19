@@ -130,7 +130,10 @@ import arena_NavbarProblems from './NavbarProblems.vue';
 import arena_Summary from './Summary.vue';
 import omegaup_Markdown from '../Markdown.vue';
 import problem_Details, { PopupDisplayed } from '../problem/Details.vue';
-import { ContestClarificationType } from '../../arena/clarifications';
+import {
+  ClarificationUpdate,
+  ContestClarificationType,
+} from '../../arena/clarifications';
 import { SubmissionRequest } from '../../arena/submissions';
 
 @Component({
@@ -201,7 +204,7 @@ export default class ArenaContestPractice extends Vue {
     });
   }
 
-  onClarificationResponse(response: types.Clarification): void {
+  onClarificationResponse(response: ClarificationUpdate): void {
     this.$emit('clarification-response', {
       contestAlias: this.contest.alias,
       clarification: response,
