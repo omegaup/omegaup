@@ -723,6 +723,19 @@ class Authorization {
             return true;
         }
 
+        // Members of a group the admin added to the contest don't need to
+        // register, the same as in private contests.
+        if (
+            \OmegaUp\Authorization::canSubmitToProblemset(
+                $identity,
+                \OmegaUp\DAO\Problemsets::getByPK(
+                    intval($contest->problemset_id)
+                )
+            )
+        ) {
+            return true;
+        }
+
         $req = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
             $identity->identity_id,
             $contest->problemset_id
