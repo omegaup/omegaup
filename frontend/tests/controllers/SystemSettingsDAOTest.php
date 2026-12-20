@@ -7,7 +7,8 @@ class SystemSettingsDAOTest extends \OmegaUp\Test\ControllerTestCase {
     public function setUp(): void {
         parent::setUp();
         \OmegaUp\DAO\SystemSettings::invalidateCache(
-            'ephemeral_grader_enabled'
+            'ephemeral_grader_enabled',
+            'certificate_signer'
         );
     }
 
@@ -19,6 +20,21 @@ class SystemSettingsDAOTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNotNull($setting);
         $this->assertSame('ephemeral_grader_enabled', $setting->setting_key);
         $this->assertSame('1', $setting->setting_value);
+    }
+
+    public function testGetCertificateSignerSeed() {
+        $setting = \OmegaUp\DAO\SystemSettings::getByKey(
+            'certificate_signer'
+        );
+
+        $this->assertNotNull($setting);
+        $this->assertSame('Sergio Márquez', $setting->setting_value);
+        $this->assertSame(
+            'Sergio Márquez',
+            \OmegaUp\DAO\SystemSettings::getStringSetting(
+                'certificate_signer'
+            )
+        );
     }
 
     public function testGetByKeyReturnsNullForUnknownKey() {
