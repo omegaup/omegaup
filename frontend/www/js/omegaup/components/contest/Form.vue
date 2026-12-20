@@ -230,7 +230,14 @@
                 </div>
               </div>
               <div class="row">
-                <div class="form-group col-md-6 introjs-description">
+                <div
+                  class="form-group col-md-6 introjs-description"
+                  :class="{
+                    'is-invalid':
+                      invalidParameterName === FieldName.Description ||
+                      !!localErrors[FieldName.Description],
+                  }"
+                >
                   <label class="mb-1" for="wmd-input-description">
                     {{ T.contestNewFormDescription }}
                     <span
@@ -1087,6 +1094,22 @@ const MAX_LENGTH = {
 
 const DANGER_THRESHOLD_PERCENTAGE = 0.8;
 
+/**
+ * An element is visible when neither it nor any of its ancestors is
+ * `display: none` (for example, the description textarea while the Markdown
+ * editor is in Preview mode).
+ */
+function isElementVisible(element: Element): boolean {
+  let current: Element | null = element;
+  while (current) {
+    if (window.getComputedStyle(current).display === 'none') {
+      return false;
+    }
+    current = current.parentElement;
+  }
+  return true;
+}
+
 @Component({
   components: {
     'omegaup-common-typeahead': common_Typeahead,
@@ -1253,11 +1276,20 @@ export default class Form extends Vue {
       return;
     }
     this.$nextTick(() => {
-      const invalidElement = document.querySelector('.is-invalid');
-      if (invalidElement) {
-        invalidElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      this.scrollToFirstInvalidElement();
     });
+  }
+
+  scrollToFirstInvalidElement(): void {
+    const firstVisibleInvalid = Array.from(
+      this.$el.querySelectorAll('.is-invalid'),
+    ).find((element) => isElementVisible(element));
+    if (firstVisibleInvalid) {
+      firstVisibleInvalid.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
   }
 
   hasErrorsInSection(section: SectionName): boolean {
@@ -1424,10 +1456,7 @@ export default class Form extends Vue {
       ui.error(`**${T.formValidationSummaryTitle}**<ul>${errorsList}</ul>`);
 
       this.$nextTick(() => {
-        const firstInvalid = document.querySelector('.is-invalid');
-        if (firstInvalid) {
-          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+        this.scrollToFirstInvalidElement();
       });
       return;
     }

@@ -7,6 +7,7 @@ import contest_Form from './Form.vue';
 import { Multiselect } from 'vue-multiselect';
 
 import { types } from '../../api_types';
+import MarkdownEditor from '../common/MarkdownEditor.vue';
 
 describe('Form.vue', () => {
   beforeAll(() => {
@@ -239,6 +240,43 @@ describe('Form.vue', () => {
     await basicInformation.setChecked(false);
     expect(wrapper.find('[data-basic-information-error]').exists()).toBe(false);
     expect(wrapper.vm.validateForm()).toBe(true);
+    wrapper.destroy();
+  });
+  it('Should scroll to a visible error when submitting from Preview', async () => {
+    const scrolledElements: Element[] = [];
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledElements.push(this);
+    };
+
+    const startTime = new Date();
+    const finishTime = new Date(startTime.getTime() + 60 * 60 * 1000);
+    const wrapper = shallowMount(contest_Form, {
+      propsData: {
+        update: false,
+        allLanguages: { py2: 'Python 2', py3: 'Python 3' },
+        initialLanguages: ['py2'],
+        initialFinishTime: finishTime,
+        initialStartTime: startTime,
+        initialSubmissionsGap: 1,
+        initialTitle: 'Contest Title',
+        initialAlias: 'contestalias',
+        initialDescription: '',
+        initialScoreboard: 150,
+      },
+      stubs: { 'omegaup-markdown-editor': MarkdownEditor },
+      attachTo: document.body,
+    });
+
+    await wrapper.find('[data-markdown-editor-preview]').trigger('click');
+    await wrapper.find('form').trigger('submit');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('textarea[data-description]').isVisible()).toBe(false);
+    expect(scrolledElements).toHaveLength(1);
+    expect(scrolledElements[0]).toHaveClass('introjs-description');
+
+    Element.prototype.scrollIntoView = originalScrollIntoView;
     wrapper.destroy();
   });
 });
