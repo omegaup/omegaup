@@ -1,24 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
 import problem_BaseList from '../components/problem/BaseList.vue';
 import problem_List from '../components/problem/List.vue';
-import { SafeSessionStorage } from '../safe_storage';
-import {
-  getProblemNavigation,
-  problemUrl,
-  saveProblemList,
-} from './listNavigation';
+import { getProblemNavigation, problemUrl } from './listNavigation';
 
 describe('problem list navigation', () => {
-  afterEach(() => {
-    sessionStorage.clear();
-    jest.restoreAllMocks();
-  });
-
-  it('does not save navigation for an empty result page', () => {
-    expect(saveProblemList([])).toBeNull();
-    expect(sessionStorage.length).toBe(0);
-  });
-
   it('navigates between the rendered links in result order and stops at the page boundaries', async () => {
     const problems = ['trees', 'arrays', 'graphs'].map((alias, i) => ({
       alias,
@@ -41,6 +26,7 @@ describe('problem list navigation', () => {
       (link) => new URL(link.href),
     );
     const [first, middle, last] = links;
+    expect(middle.searchParams.get('problem_list')).toBe('trees,arrays,graphs');
     expect(links.map((link) => link.pathname)).toEqual([
       '/arena/problem/trees/',
       '/arena/problem/arrays/',
@@ -72,29 +58,19 @@ describe('problem list navigation', () => {
     );
   });
 
-  it('hides navigation for direct links, missing contexts and corrupt storage', () => {
-    const context = saveProblemList(['graphs']);
-    expect(getProblemNavigation('graphs', '')).toBeNull();
-    expect(getProblemNavigation('graphs', '?problem_list=missing')).toBeNull();
-    const search = new URL(
-      problemUrl('graphs', context),
-      window.location.origin,
-    ).search;
-    for (const value of [
-      'invalid json',
-      '{}',
-      '["graphs",null]',
-      '["graphs",".."]',
-    ]) {
-      jest.spyOn(SafeSessionStorage, 'getItem').mockReturnValue(value);
-      expect(getProblemNavigation('graphs', search)).toBeNull();
-    }
+  it.each([
+    '',
+    '?problem_list=',
+    '?problem_list=other',
+    '?problem_list=graphs,,trees',
+    '?problem_list=graphs,graphs',
+    '?problem_list=graphs,%2Ftrees',
+    '?problem_list=graphs&problem_list=trees',
+  ])('hides navigation for a missing or invalid context (%s)', (search) => {
+    expect(getProblemNavigation('graphs', search)).toBeNull();
   });
 
-  it('uses the ordinary standalone problem URL when storage is unavailable', () => {
-    jest.spyOn(SafeSessionStorage, 'setItem').mockReturnValue(false);
-    expect(problemUrl('graphs', saveProblemList(['graphs']))).toBe(
-      '/arena/problem/graphs/',
-    );
+  it('uses the ordinary standalone URL without list context', () => {
+    expect(problemUrl('graphs', null)).toBe('/arena/problem/graphs/');
   });
 });

@@ -198,7 +198,7 @@ Here we can add code.
     });
     const selector = 'nav[aria-label]';
     expect(wrapper.find(selector).exists()).toBe(false);
-    const next = '/arena/problem/next/?problem_list=example';
+    const next = '/arena/problem/next/?problem_list=example%2Cnext';
     await wrapper.setProps({ navigation: { previous: null, next } });
     expect(wrapper.get(selector).get('button:disabled').text()).toBe(
       T.problemNavigationPrevious,

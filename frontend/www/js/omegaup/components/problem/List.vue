@@ -62,11 +62,10 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { Vue, Component, Prop } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
-import { saveProblemList } from '../../problem/listNavigation';
 
 import problem_FinderWizard from './FinderWizard.vue';
 import problem_SearchBar from './SearchBar.vue';
@@ -103,13 +102,9 @@ export default class List extends Vue {
   T = T;
   omegaup = omegaup;
   showFinderWizard = false;
-  navigationContext: string | null = null;
 
-  @Watch('problems', { immediate: true })
-  onProblemsChanged(problems: omegaup.Problem[]): void {
-    this.navigationContext = saveProblemList(
-      problems.map((problem) => problem.alias),
-    );
+  get navigationContext(): string {
+    return this.problems.map((problem) => problem.alias).join(',');
   }
 
   wizardSearch(queryParameters: omegaup.QueryParameters): void {
