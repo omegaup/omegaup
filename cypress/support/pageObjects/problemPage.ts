@@ -24,7 +24,8 @@ export class ProblemPage {
   }
 
   openProblem(problemAlias: string): void {
-    cy.get(`a[href="/arena/problem/${problemAlias}/"]`).click();
+    cy.contains('[data-problem-title-list]', problemAlias).click();
+    cy.location('pathname').should('eq', `/arena/problem/${problemAlias}/`);
   }
 
   createRun(runOptions: RunOptions): void {
