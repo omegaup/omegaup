@@ -8,6 +8,70 @@ import course_Edit from '../components/course/Edit.vue';
 import { AdmissionMode } from '../components/common/Publish.vue';
 import Sortable from 'sortablejs';
 
+type ProblemSearchApi = (
+  params: messages.ProblemListForTypeaheadRequest,
+) => Promise<messages.ProblemListForTypeaheadResponse>;
+
+function normalizeProblemSearchValue(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export function prioritizeExactProblemResults(
+  results: types.ListItem[],
+  query: string,
+): types.ListItem[] {
+  const normalizedQuery = normalizeProblemSearchValue(query);
+  return results
+    .map((problem, index) => ({
+      problem,
+      index,
+      exact:
+        normalizeProblemSearchValue(problem.key) === normalizedQuery ||
+        normalizeProblemSearchValue(problem.value) === normalizedQuery,
+    }))
+    .sort(
+      (left, right) =>
+        Number(right.exact) - Number(left.exact) || left.index - right.index,
+    )
+    .map(({ problem }) => problem);
+}
+
+export function createProblemSearchHandler(
+  listProblems: ProblemSearchApi,
+  getAddedProblemAliases: () => string[],
+  setSearchResults: (results: types.ListItem[]) => void,
+  onError: typeof ui.apiError,
+): (query: string) => void {
+  let latestRequest = 0;
+
+  return (query: string): void => {
+    const request = ++latestRequest;
+    listProblems({ query, search_type: 'all' })
+      .then((data) => {
+        if (request !== latestRequest) return;
+
+        const addedProblems = new Set(getAddedProblemAliases());
+        setSearchResults(
+          prioritizeExactProblemResults(
+            data.results.filter((problem) => !addedProblems.has(problem.key)),
+            query,
+          ).map(({ key, value }, index) => ({
+            key,
+            value: `${String(index + 1).padStart(2, '0')}.- ${ui.escape(
+              value,
+            )} (<strong>${ui.escape(key)}</strong>)`,
+          })),
+        );
+      })
+      .catch((error) => {
+        if (request === latestRequest) onError(error);
+      });
+  };
+}
+
 Vue.directive('Sortable', {
   inserted: (el: HTMLElement, binding) => {
     new Sortable(el, binding.value || {});
@@ -25,6 +89,8 @@ OmegaUp.on('ready', () => {
       value: payload.course.school_name,
     });
   }
+
+  let updateProblemSearchResults: (query: string) => void = () => {};
 
   const courseEdit = new Vue({
     el: '#main-container',
@@ -144,26 +210,7 @@ OmegaUp.on('ready', () => {
               .catch(ui.apiError);
           },
           'update-search-result-problems': (query: string) => {
-            api.Problem.listForTypeahead({
-              query,
-              search_type: 'all',
-            })
-              .then((data) => {
-                // Problems previously added into the assignment should not be
-                // shown in the dropdown
-                const addedProblems = new Set(
-                  component.assignmentProblems.map((problem) => problem.alias),
-                );
-                this.searchResultProblems = data.results
-                  .filter((problem) => !addedProblems.has(problem.key))
-                  .map(({ key, value }, index) => ({
-                    key,
-                    value: `${String(index + 1).padStart(2, '0')}.- ${ui.escape(
-                      value,
-                    )} (<strong>${ui.escape(key)}</strong>)`,
-                  }));
-              })
-              .catch(ui.apiError);
+            updateProblemSearchResults(query);
           },
           'submit-edit-course': (request: messages.CourseUpdateRequest) => {
             new Promise<number | null>((accept) => {
@@ -646,6 +693,14 @@ OmegaUp.on('ready', () => {
     },
   });
   const component = courseEdit.$refs.component as course_Edit;
+  updateProblemSearchResults = createProblemSearchHandler(
+    api.Problem.listForTypeahead,
+    () => component.assignmentProblems.map((problem) => problem.alias),
+    (results) => {
+      courseEdit.$data.searchResultProblems = results;
+    },
+    ui.apiError,
+  );
 
   // Handle browser back/forward navigation for hash-based tabs
   const onHashChange = () => {
