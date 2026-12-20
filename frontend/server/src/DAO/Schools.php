@@ -339,4 +339,72 @@ class Schools extends \OmegaUp\DAO\Base\Schools {
             [$schoolId, $escapedQuery, $schoolId, $offset, $limit]
         );
     }
+
+    /**
+     * Gets a school and counts records that directly reference it.
+     *
+     * @return array{school_id: int, name: string, country_id: null|string, country_name: null|string, state_id: null|string, state_name: null|string, usage: array{identities_schools: int, courses: int, user_rank: int, submissions: int, coder_of_the_month: int, school_of_the_month: int, schools_problems_solved_per_month: int}}|null
+     */
+    public static function getForAdminReview(int $schoolId): ?array {
+        $sql = '
+            SELECT
+                s.school_id,
+                s.name,
+                s.country_id,
+                c.name AS country_name,
+                s.state_id,
+                st.name AS state_name,
+                (SELECT COUNT(*) FROM Identities_Schools i
+                    WHERE i.school_id = s.school_id) AS identities_schools,
+                (SELECT COUNT(*) FROM Courses co
+                    WHERE co.school_id = s.school_id) AS courses,
+                (SELECT COUNT(*) FROM User_Rank ur
+                    WHERE ur.school_id = s.school_id) AS user_rank,
+                (SELECT COUNT(*) FROM Submissions su
+                    WHERE su.school_id = s.school_id) AS submissions,
+                (SELECT COUNT(*) FROM Coder_Of_The_Month cm
+                    WHERE cm.school_id = s.school_id) AS coder_of_the_month,
+                (SELECT COUNT(*) FROM School_Of_The_Month sm
+                    WHERE sm.school_id = s.school_id) AS school_of_the_month,
+                (SELECT COUNT(*) FROM Schools_Problems_Solved_Per_Month pm
+                    WHERE pm.school_id = s.school_id) AS schools_problems_solved_per_month
+            FROM
+                Schools s
+            LEFT JOIN
+                Countries c ON c.country_id = s.country_id
+            LEFT JOIN
+                States st ON st.country_id = s.country_id
+                    AND st.state_id = s.state_id
+            WHERE
+                s.school_id = ?
+            LIMIT 1';
+
+        /** @var array{coder_of_the_month: int|null, country_id: null|string, country_name: null|string, courses: int|null, identities_schools: int|null, name: null|string, school_id: int|null, school_of_the_month: int|null, schools_problems_solved_per_month: int|null, state_id: null|string, state_name: null|string, submissions: int|null, user_rank: int|null}|null $row */
+        $row = \OmegaUp\MySQLConnection::getInstance()->GetRow(
+            $sql,
+            [$schoolId]
+        );
+        if (is_null($row)) {
+            return null;
+        }
+
+        return [
+            'school_id' => intval($row['school_id']),
+            'name' => strval($row['name']),
+            'country_id' => $row['country_id'],
+            'country_name' => $row['country_name'],
+            'state_id' => $row['state_id'],
+            'state_name' => $row['state_name'],
+            'usage' => [
+                'identities_schools' => intval($row['identities_schools']),
+                'courses' => intval($row['courses']),
+                'user_rank' => intval($row['user_rank']),
+                'submissions' => intval($row['submissions']),
+                'coder_of_the_month' => intval($row['coder_of_the_month']),
+                'school_of_the_month' => intval($row['school_of_the_month']),
+                'schools_problems_solved_per_month' =>
+                    intval($row['schools_problems_solved_per_month']),
+            ],
+        ];
+    }
 }
