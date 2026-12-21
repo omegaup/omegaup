@@ -141,10 +141,12 @@ export default class ProblemHistogram extends Vue {
 }
 
 .omegaup-histogram {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: 1fr 2fr;
   margin: 0 auto;
-  width: 320px;
+  width: 100%;
+  max-width: 320px;
   height: 150px;
 }
 
@@ -163,6 +165,16 @@ export default class ProblemHistogram extends Vue {
   justify-content: center;
   align-items: center;
   font-size: 70px;
+}
+
+@container (max-width: 280px) {
+  .omegaup-histogram-1 {
+    padding: 8px;
+  }
+
+  .omegaup-histogram-score {
+    font-size: 56px;
+  }
 }
 
 .omegaup-histogram-2 {
