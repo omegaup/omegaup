@@ -84,6 +84,7 @@
                       type="button"
                       class="btn btn-sm btn-outline-primary"
                       data-role-details
+                      :disabled="role.permissions_count === 0"
                       @click="$emit('select-role', role.name)"
                     >
                       {{ T.roleCatalogViewDetails }}
@@ -102,54 +103,73 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
 import T from '../../lang';
 import * as ui from '../../ui';
-import { types } from '../../api_types';
+import type { types } from '../../api_types';
 import admin_AdminLayout from './AdminLayout.vue';
 import admin_RoleDetails from './RoleDetails.vue';
 import { AccessLevel } from '../../admin/operations_modules';
 
-@Component({
+export default defineComponent({
+  name: 'AdminRoleCatalog',
   components: {
     'omegaup-admin-layout': admin_AdminLayout,
     'omegaup-admin-role-details': admin_RoleDetails,
   },
-})
-export default class RoleCatalog extends Vue {
-  @Prop({ default: AccessLevel.Support }) accessLevel!: AccessLevel;
-  @Prop({ default: () => [] }) roles!: types.RoleSummary[];
-  @Prop({ default: '' }) selectedRole!: string;
-  @Prop({ default: null }) details!: types.RoleDetails | null;
-  @Prop({ default: false }) detailsLoading!: boolean;
-
-  T = T;
-  filter = '';
-
-  get currentModuleLabel(): string {
-    return this.selectedRole
-      ? `${T.omegaupTitleAdminRoles} / ${this.selectedRole}`
-      : T.omegaupTitleAdminRoles;
-  }
-
-  get filteredRoles(): types.RoleSummary[] {
-    const query = this.filter.trim().toLowerCase();
-    if (!query) {
-      return this.roles;
-    }
-    return this.roles.filter(
-      (role) =>
-        role.name.toLowerCase().includes(query) ||
-        role.description.toLowerCase().includes(query),
-    );
-  }
-
-  get rolesCountLabel(): string {
-    return ui.formatString(T.roleCatalogRolesCount, {
-      count: this.filteredRoles.length,
-    });
-  }
-}
+  props: {
+    accessLevel: {
+      type: String as PropType<AccessLevel>,
+      default: AccessLevel.Support,
+    },
+    roles: {
+      type: Array as PropType<types.RoleSummary[]>,
+      default: () => [],
+    },
+    selectedRole: {
+      type: String,
+      default: '',
+    },
+    details: {
+      type: Object as PropType<types.RoleDetails | null>,
+      default: null,
+    },
+    detailsLoading: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  data() {
+    return {
+      T,
+      filter: '',
+    };
+  },
+  computed: {
+    currentModuleLabel(): string {
+      return this.selectedRole
+        ? `${T.omegaupTitleAdminRoles} / ${this.selectedRole}`
+        : T.omegaupTitleAdminRoles;
+    },
+    filteredRoles(): types.RoleSummary[] {
+      const query = this.filter.trim().toLowerCase();
+      if (!query) {
+        return this.roles;
+      }
+      return this.roles.filter(
+        (role) =>
+          role.name.toLowerCase().includes(query) ||
+          role.description.toLowerCase().includes(query),
+      );
+    },
+    rolesCountLabel(): string {
+      return ui.formatString(T.roleCatalogRolesCount, {
+        count: this.filteredRoles.length,
+      });
+    },
+  },
+});
 </script>
 
 <style lang="scss" scoped>

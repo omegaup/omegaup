@@ -7,7 +7,11 @@ import * as ui from '../ui';
 import { AccessLevel } from './operations_modules';
 
 function getRoleFromHash(): string {
-  return decodeURIComponent(window.location.hash.substring(1));
+  try {
+    return decodeURIComponent(window.location.hash.substring(1));
+  } catch {
+    return '';
+  }
 }
 
 function clearRoleFromUrl(): void {

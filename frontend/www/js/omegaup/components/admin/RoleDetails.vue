@@ -2,11 +2,12 @@
   <div>
     <button
       type="button"
-      class="btn btn-link p-0 mb-3"
+      class="btn btn-link p-0 mb-3 role-details-link"
       data-role-back
       @click="$emit('back')"
     >
-      &larr; {{ T.roleCatalogBackToRoles }}
+      <font-awesome-icon icon="arrow-left" class="mr-1" />
+      {{ T.roleCatalogBackToRoles }}
     </button>
 
     <div class="card mb-3">
@@ -104,7 +105,7 @@
           <button
             v-if="group.hidden > 0"
             type="button"
-            class="btn btn-link btn-sm px-0"
+            class="btn btn-link btn-sm px-0 role-details-link"
             :data-show-more="group.type"
             @click="toggle(group.type)"
           >
@@ -125,10 +126,16 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { library } from '@fortawesome/fontawesome-svg-core';
 import T from '../../lang';
 import * as ui from '../../ui';
-import { types } from '../../api_types';
+import type { types } from '../../api_types';
+
+library.add(faArrowLeft);
 
 const PREVIEW_LIMIT = 6;
 
@@ -144,102 +151,135 @@ interface PermissionGroup {
   expanded: boolean;
 }
 
-@Component
-export default class RoleDetails extends Vue {
-  @Prop({ required: true }) role!: types.RoleSummary;
-  @Prop({ default: () => [] }) permissions!: types.RolePermission[];
+export default defineComponent({
+  name: 'AdminRoleDetails',
+  components: {
+    'font-awesome-icon': FontAwesomeIcon,
+  },
+  props: {
+    role: {
+      type: Object as PropType<types.RoleSummary>,
+      required: true,
+    },
+    permissions: {
+      type: Array as PropType<types.RolePermission[]>,
+      default: () => [],
+    },
+  },
+  data() {
+    return {
+      T,
+      ui,
+      filter: '',
+      typeFilter: 'all' as PermissionType | 'all',
+      expanded: {} as Record<string, boolean>,
+    };
+  },
+  computed: {
+    typeOptions(): {
+      type: PermissionType | 'all';
+      label: string;
+      count: number;
+    }[] {
+      return [
+        {
+          type: 'all',
+          label: T.roleCatalogFilterAll,
+          count: this.permissions.length,
+        },
+        {
+          type: 'entrypoint',
+          label: T.roleCatalogPages,
+          count: this.countByType('entrypoint'),
+        },
+        {
+          type: 'endpoint',
+          label: T.roleCatalogApis,
+          count: this.countByType('endpoint'),
+        },
+        {
+          type: 'capability',
+          label: T.roleCatalogCapabilities,
+          count: this.countByType('capability'),
+        },
+      ];
+    },
+    groups(): PermissionGroup[] {
+      const query = this.filter.trim().toLowerCase();
+      const definitions: {
+        type: PermissionType;
+        title: string;
+        description: string;
+      }[] = [
+        {
+          type: 'entrypoint',
+          title: T.roleCatalogPages,
+          description: T.roleCatalogPagesDescription,
+        },
+        {
+          type: 'endpoint',
+          title: T.roleCatalogApis,
+          description: T.roleCatalogApisDescription,
+        },
+        {
+          type: 'capability',
+          title: T.roleCatalogCapabilities,
+          description: T.roleCatalogCapabilitiesDescription,
+        },
+      ];
+      return definitions
+        .filter(
+          (definition) =>
+            this.typeFilter === 'all' || this.typeFilter === definition.type,
+        )
+        .map((definition) => {
+          const matching = this.permissions.filter(
+            (permission) =>
+              permission.resource_type === definition.type &&
+              (!query ||
+                permission.name.toLowerCase().includes(query) ||
+                permission.description.toLowerCase().includes(query)),
+          );
+          const isExpanded = this.expanded[definition.type] === true;
+          return {
+            ...definition,
+            items: isExpanded ? matching : matching.slice(0, PREVIEW_LIMIT),
+            matchingCount: matching.length,
+            hidden: Math.max(0, matching.length - PREVIEW_LIMIT),
+            expanded: isExpanded,
+          };
+        })
+        .filter((group) => group.matchingCount > 0);
+    },
+  },
+  methods: {
+    countByType(type: PermissionType): number {
+      return this.permissions.filter(
+        (permission) => permission.resource_type === type,
+      ).length;
+    },
+    toggle(type: PermissionType): void {
+      this.$set(this.expanded, type, !this.expanded[type]);
+    },
+  },
+});
+</script>
 
-  T = T;
-  ui = ui;
-  filter = '';
-  typeFilter: PermissionType | 'all' = 'all';
-  expanded: Record<string, boolean> = {};
-
-  get typeOptions(): {
-    type: PermissionType | 'all';
-    label: string;
-    count: number;
-  }[] {
-    return [
-      {
-        type: 'all',
-        label: T.roleCatalogFilterAll,
-        count: this.permissions.length,
-      },
-      {
-        type: 'entrypoint',
-        label: T.roleCatalogPages,
-        count: this.countByType('entrypoint'),
-      },
-      {
-        type: 'endpoint',
-        label: T.roleCatalogApis,
-        count: this.countByType('endpoint'),
-      },
-      {
-        type: 'capability',
-        label: T.roleCatalogCapabilities,
-        count: this.countByType('capability'),
-      },
-    ];
+<style lang="scss" scoped>
+.role-details-link {
+  &:hover,
+  &:focus {
+    text-decoration: none;
   }
 
-  get groups(): PermissionGroup[] {
-    const query = this.filter.trim().toLowerCase();
-    const definitions: {
-      type: PermissionType;
-      title: string;
-      description: string;
-    }[] = [
-      {
-        type: 'entrypoint',
-        title: T.roleCatalogPages,
-        description: T.roleCatalogPagesDescription,
-      },
-      {
-        type: 'endpoint',
-        title: T.roleCatalogApis,
-        description: T.roleCatalogApisDescription,
-      },
-      {
-        type: 'capability',
-        title: T.roleCatalogCapabilities,
-        description: T.roleCatalogCapabilitiesDescription,
-      },
-    ];
-    return definitions
-      .filter(
-        (definition) =>
-          this.typeFilter === 'all' || this.typeFilter === definition.type,
-      )
-      .map((definition) => {
-        const matching = this.permissions.filter(
-          (permission) =>
-            permission.resource_type === definition.type &&
-            (!query ||
-              permission.name.toLowerCase().includes(query) ||
-              permission.description.toLowerCase().includes(query)),
-        );
-        const isExpanded = this.expanded[definition.type] === true;
-        return {
-          ...definition,
-          items: isExpanded ? matching : matching.slice(0, PREVIEW_LIMIT),
-          matchingCount: matching.length,
-          hidden: Math.max(0, matching.length - PREVIEW_LIMIT),
-          expanded: isExpanded,
-        };
-      })
-      .filter((group) => group.matchingCount > 0);
+  &:focus {
+    box-shadow: none;
   }
 
-  countByType(type: PermissionType): number {
-    return this.permissions.filter(
-      (permission) => permission.resource_type === type,
-    ).length;
-  }
-
-  toggle(type: PermissionType): void {
-    this.$set(this.expanded, type, !this.expanded[type]);
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 0.2rem;
   }
 }
-</script>
+</style>

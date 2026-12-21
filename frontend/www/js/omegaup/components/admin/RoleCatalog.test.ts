@@ -81,6 +81,17 @@ describe('RoleCatalog.vue', () => {
     expect(wrapper.emitted('select-role')).toEqual([['Support']]);
   });
 
+  it('Should disable the details button for roles without permissions', async () => {
+    const wrapper = mountCatalog();
+
+    const buttons = wrapper.findAll('[data-role-details]');
+    expect(buttons.at(0).attributes('disabled')).toBeUndefined();
+    expect(buttons.at(2).attributes('disabled')).toBe('disabled');
+
+    await buttons.at(2).trigger('click');
+    expect(wrapper.emitted('select-role')).toBeUndefined();
+  });
+
   it('Should show the details of the selected role', () => {
     const wrapper = mount(admin_RoleCatalog, {
       propsData: {
