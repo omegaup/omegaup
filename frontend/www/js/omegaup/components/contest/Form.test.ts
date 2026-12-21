@@ -272,7 +272,10 @@ describe('Form.vue', () => {
     await wrapper.find('form').trigger('submit');
     await wrapper.vm.$nextTick();
 
-    expect(wrapper.find('textarea[data-description]').isVisible()).toBe(false);
+    const textarea = wrapper.find('textarea[data-description]')
+      .element as HTMLTextAreaElement;
+    const editorBody = textarea.parentElement as HTMLElement;
+    expect(window.getComputedStyle(editorBody).display).toBe('none');
     expect(scrolledElements).toHaveLength(1);
     expect(scrolledElements[0]).toHaveClass('introjs-description');
 
