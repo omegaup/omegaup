@@ -2667,4 +2667,47 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertSame('all', $allResponse['language']);
         $this->assertCount(3, $allResponse['problems']);
     }
+
+    public function testPracticeNavigationUsesOnlyCurrentFilteredPage(): void {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $solved = [];
+        for ($i = 0; $i < 4; $i++) {
+            $problem = $this->createPromotedProblem($identity);
+            $run = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problem,
+                $identity
+            );
+            if ($i === 2) {
+                // This problem falls between the two page-one results by ID.
+                \OmegaUp\Test\Factories\Run::gradeRun($run, '0.0', 'WA');
+                continue;
+            }
+            \OmegaUp\Test\Factories\Run::gradeRun($run);
+            $solved[] = $problem['request']['problem_alias'];
+        }
+
+        $login = self::login($identity);
+        $params = [
+            'auth_token' => $login->auth_token,
+            'solved_status' => 'solved',
+            'order_by' => 'problem_id',
+            'sort_order' => 'desc',
+            'rowcount' => 2,
+        ];
+        $first = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request($params)
+        )['templateProperties']['payload'];
+        $second = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['page' => 2] + $params)
+        )['templateProperties']['payload'];
+
+        $this->assertSame(
+            [$solved[2], $solved[1]],
+            array_column($first['problems'], 'alias')
+        );
+        $this->assertSame(
+            [$solved[0]],
+            array_column($second['problems'], 'alias')
+        );
+    }
 }
