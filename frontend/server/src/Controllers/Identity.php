@@ -752,10 +752,20 @@ class Identity extends \OmegaUp\Controllers\Controller {
         if (!is_null($countryId) && !is_null($stateId)) {
             $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
             if (is_null($state)) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalidStateDoesNotBelongToCountry',
-                    'state_id'
-                );
+                // A client may still submit the identity's previous state
+                // when the country was changed. Treat that stale value as an
+                // unselected state; continue rejecting other invalid states.
+                if (
+                    $countryId !== $originalIdentity->country_id
+                    && $stateId === $originalIdentity->state_id
+                ) {
+                    $stateId = null;
+                } else {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'parameterInvalidStateDoesNotBelongToCountry',
+                        'state_id'
+                    );
+                }
             }
         }
         self::validateIdentityTeam($username, $name, $gender, $groupAlias);
@@ -1076,10 +1086,20 @@ class Identity extends \OmegaUp\Controllers\Controller {
         if (!is_null($countryId) && !is_null($stateId)) {
             $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
             if (is_null($state)) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'parameterInvalidStateDoesNotBelongToCountry',
-                    'state_id'
-                );
+                // A client may still submit the identity's previous state
+                // when the country was changed. Treat that stale value as an
+                // unselected state; continue rejecting other invalid states.
+                if (
+                    $countryId !== $originalIdentity->country_id
+                    && $stateId === $originalIdentity->state_id
+                ) {
+                    $stateId = null;
+                } else {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'parameterInvalidStateDoesNotBelongToCountry',
+                        'state_id'
+                    );
+                }
             }
         }
         self::validateIdentity($username, $name, $gender, $groupAlias);
