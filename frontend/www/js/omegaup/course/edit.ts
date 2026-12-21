@@ -6,7 +6,28 @@ import T from '../lang';
 import Vue from 'vue';
 import course_Edit from '../components/course/Edit.vue';
 import { AdmissionMode } from '../components/common/Publish.vue';
+import { normalizeForSearch } from '../common/search';
 import Sortable from 'sortablejs';
+
+export function prioritizeExactProblemResults(
+  results: types.ListItem[],
+  query: string,
+): types.ListItem[] {
+  const normalizedQuery = normalizeForSearch(query);
+  return results
+    .map((problem, index) => ({
+      problem,
+      index,
+      exact:
+        normalizeForSearch(problem.key) === normalizedQuery ||
+        normalizeForSearch(problem.value) === normalizedQuery,
+    }))
+    .sort(
+      (left, right) =>
+        Number(right.exact) - Number(left.exact) || left.index - right.index,
+    )
+    .map(({ problem }) => problem);
+}
 
 Vue.directive('Sortable', {
   inserted: (el: HTMLElement, binding) => {
@@ -25,6 +46,8 @@ OmegaUp.on('ready', () => {
       value: payload.course.school_name,
     });
   }
+
+  let latestProblemSearchRequest = 0;
 
   const courseEdit = new Vue({
     el: '#main-container',
@@ -144,26 +167,36 @@ OmegaUp.on('ready', () => {
               .catch(ui.apiError);
           },
           'update-search-result-problems': (query: string) => {
+            const request = ++latestProblemSearchRequest;
             api.Problem.listForTypeahead({
               query,
               search_type: 'all',
             })
               .then((data) => {
+                if (request !== latestProblemSearchRequest) return;
+
                 // Problems previously added into the assignment should not be
                 // shown in the dropdown
                 const addedProblems = new Set(
                   component.assignmentProblems.map((problem) => problem.alias),
                 );
-                this.searchResultProblems = data.results
-                  .filter((problem) => !addedProblems.has(problem.key))
-                  .map(({ key, value }, index) => ({
-                    key,
-                    value: `${String(index + 1).padStart(2, '0')}.- ${ui.escape(
-                      value,
-                    )} (<strong>${ui.escape(key)}</strong>)`,
-                  }));
+                this.searchResultProblems = prioritizeExactProblemResults(
+                  data.results.filter(
+                    (problem) => !addedProblems.has(problem.key),
+                  ),
+                  query,
+                ).map(({ key, value }, index) => ({
+                  key,
+                  value: `${String(index + 1).padStart(2, '0')}.- ${ui.escape(
+                    value,
+                  )} (<strong>${ui.escape(key)}</strong>)`,
+                }));
               })
-              .catch(ui.apiError);
+              .catch((error) => {
+                if (request === latestProblemSearchRequest) {
+                  ui.apiError(error);
+                }
+              });
           },
           'submit-edit-course': (request: messages.CourseUpdateRequest) => {
             new Promise<number | null>((accept) => {
