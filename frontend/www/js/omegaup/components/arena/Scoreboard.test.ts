@@ -3,6 +3,7 @@ jest.mock('../../../../third_party/js/diff_match_patch.js');
 import { mount, shallowMount } from '@vue/test-utils';
 import { SocketStatus } from '../../arena/events_socket';
 import T from '../../lang';
+import * as ui from '../../ui';
 
 import { omegaup } from '../../omegaup';
 
@@ -290,5 +291,65 @@ describe('Scoreboard.vue', () => {
       'socket-status socket-status-error',
     );
     expect(socketElement.attributes().title).toBe(T.socketStatusFailed);
+  });
+
+  it('Should render responsive scoreboard filter controls without float-right in contests and courses', async () => {
+    const contestWrapper = shallowMount(arena_Scoreboard, {
+      propsData: {
+        ...baseScoreboardProps,
+        ranking: [
+          baseScoreboardProps.ranking[0],
+          {
+            ...baseScoreboardProps.ranking[1],
+            name: 'Test User One',
+          },
+        ],
+        showInvitedUsersFilter: true,
+      },
+    });
+
+    const contestControls = contestWrapper.find('.scoreboard-controls');
+    expect(contestControls.exists()).toBe(true);
+    expect(contestWrapper.find('.float-right').exists()).toBe(false);
+    expect(
+      contestControls
+        .find('input[type="checkbox"].toggle-contestants')
+        .exists(),
+    ).toBe(true);
+
+    const contestNameFilter = contestControls.find('.scoreboard-name-filter');
+    expect(contestNameFilter.classes()).toContain('ml-md-auto');
+    const contestSelect = contestNameFilter.find(
+      'select[data-scoreboard-options]',
+    );
+    expect(contestSelect.exists()).toBe(true);
+    const contestLabel = contestNameFilter.find('label.scoreboard-name-label');
+    expect(contestLabel.attributes('for')).toBe(contestSelect.attributes('id'));
+
+    expect(
+      contestWrapper.find('.omegaup-scoreboard table tbody').text(),
+    ).toContain('test_user_1 (Test User One)');
+    await contestSelect.setValue(String(ui.NameDisplayOptions.Username));
+    expect(
+      contestWrapper.find('.omegaup-scoreboard table tbody').text(),
+    ).not.toContain('Test User One');
+
+    const courseWrapper = shallowMount(arena_Scoreboard, {
+      propsData: {
+        ...baseScoreboardProps,
+        showInvitedUsersFilter: false,
+      },
+    });
+
+    const courseControls = courseWrapper.find('.scoreboard-controls');
+    expect(courseControls.exists()).toBe(true);
+    expect(
+      courseControls.find('input[type="checkbox"].toggle-contestants').exists(),
+    ).toBe(false);
+    const courseNameFilter = courseControls.find('.scoreboard-name-filter');
+    expect(courseNameFilter.classes()).toContain('ml-md-auto');
+    expect(
+      courseNameFilter.find('select[data-scoreboard-options]').exists(),
+    ).toBe(true);
   });
 });

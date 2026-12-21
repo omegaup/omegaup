@@ -85,6 +85,49 @@ describe('List.vue', () => {
     );
   });
 
+  it('Should hide school link and line break when submission has no school', () => {
+    const submissionsWithNullSchool: types.Submission[] = [
+      ...submissions,
+      ({
+        alias: 'multiplicaciones',
+        language: 'py3',
+        memory: 0,
+        runtime: 0,
+        school_id: null,
+        school_name: null,
+        time: new Date(0),
+        title: 'Multiplicaciones',
+        username: 'bob',
+        verdict: 'AC',
+      } as unknown) as types.Submission,
+    ];
+    const wrapper = shallowMount(List, {
+      propsData: { submissions: submissionsWithNullSchool, includeUser: true },
+    });
+
+    const rows = wrapper.findAll('tbody > tr');
+    const rowWithSchool = rows.at(0).findAll('td').at(1);
+    expect(rowWithSchool.find('br').exists()).toBe(true);
+    expect(rowWithSchool.find('a.school-text').exists()).toBe(true);
+    expect(rowWithSchool.find('a[href="/schools/profile/1/"]').text()).toBe(
+      'Escuela Alfa',
+    );
+
+    const rowWithoutSchool = rows.at(1).findAll('td').at(1);
+    expect(rowWithoutSchool.find('br').exists()).toBe(false);
+    expect(rowWithoutSchool.find('a.school-text').exists()).toBe(false);
+    expect(rowWithoutSchool.find('a[href^="/schools/profile/"]').exists()).toBe(
+      false,
+    );
+
+    const rowWithNullSchool = rows.at(2).findAll('td').at(1);
+    expect(rowWithNullSchool.find('br').exists()).toBe(false);
+    expect(rowWithNullSchool.find('a.school-text').exists()).toBe(false);
+    expect(
+      rowWithNullSchool.find('a[href^="/schools/profile/"]').exists(),
+    ).toBe(false);
+  });
+
   it('Should build the search link from the selected user', async () => {
     const wrapper = shallowMount(List, {
       propsData: { submissions, includeUser: true },
