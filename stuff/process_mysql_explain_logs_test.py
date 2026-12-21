@@ -75,6 +75,40 @@ def test_normalize_query_replaces_literals(
     assert normalize_query(query) == expected
 
 
+@pytest.mark.parametrize(
+    'literal',
+    [
+        "'O''Brien'",
+        r"'O\'Brien'",
+        '"O""Brien"',
+        r'"O\"Brien"',
+    ],
+    ids=[
+        'single-doubled',
+        'single-backslash',
+        'double-doubled',
+        'double-backslash',
+    ],
+)
+def test_escaped_quotes_share_allowlist_key(literal: str) -> None:
+    '''Escaped quotes normalize to one placeholder and match the allowlist.'''
+    query = 'SELECT * FROM Users WHERE name = '
+    suffix = " AND status = 'active' AND user_id = 42"
+    expected = query + '? AND status = ? AND user_id = ?'
+    plain = _result('1', normalize_query(query + "'Alice'" + suffix), 'Users')
+    escaped = _result('2', normalize_query(query + literal + suffix), 'Users')
+
+    assert escaped['Normalized Query'] == expected
+    assert build_inefficiency_key(escaped) == build_inefficiency_key(plain)
+
+    comparison = compare_results_with_allowlist(
+        [escaped],
+        [_allowlist_entry(expected, 'Users')],
+    )
+    assert comparison.known_results == [escaped]
+    assert not comparison.new_results
+
+
 def test_normalize_query_collapses_whitespace() -> None:
     '''Equivalent formatting produces the same normalized query.'''
     single_line = 'SELECT * FROM Users WHERE user_id = 10'
