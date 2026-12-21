@@ -50,7 +50,7 @@ describe('course problem search', () => {
   });
 
   it('keeps exact aliases and titles in the five visible options', async () => {
-    const setSearchResults = jest.fn();
+    const setSearchResults = jest.fn<void, [types.ListItem[]]>();
     const search = createProblemSearchHandler(
       () =>
         Promise.resolve({
