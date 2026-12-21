@@ -9,6 +9,7 @@ OmegaUp.on('ready', () => {
   const payload = types.payloadParsers.ProblemListPayload();
   const queryString = window.location.search;
   const searchResultProblems: types.ListItem[] = [];
+  let searchRequestId = 0;
   let sortOrder: omegaup.SortOrder = omegaup.SortOrder.Descending;
   let columnName = 'problem_id';
   let language = 'all';
@@ -113,11 +114,15 @@ OmegaUp.on('ready', () => {
             );
           },
           'update-search-result-problems': (query: string) => {
+            const requestId = ++searchRequestId;
             api.Problem.listForTypeahead({
               query,
               search_type: 'all',
             })
               .then((data) => {
+                if (requestId !== searchRequestId) {
+                  return;
+                }
                 data.results.push({ key: query, value: query });
                 this.searchResultProblems = data.results;
               })
