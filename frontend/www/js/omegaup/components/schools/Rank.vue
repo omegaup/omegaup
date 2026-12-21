@@ -37,12 +37,12 @@
         {{ T.searchSchool }}
       </button>
     </div>
-    <table class="table mb-0">
+    <table class="table mb-0 school-rank-table">
       <thead>
         <tr>
           <th class="text-center" scope="col">#</th>
-          <th class="text-center" scope="col">{{ T.profileSchool }}</th>
-          <th class="text-center" scope="col">{{ T.wordsScore }}</th>
+          <th class="school-name-header" scope="col">{{ T.profileSchool }}</th>
+          <th class="school-score-cell" scope="col">{{ T.wordsScore }}</th>
         </tr>
       </thead>
       <tbody>
@@ -50,15 +50,21 @@
           <th class="text-center" scope="row">
             {{ showHeader ? index + 1 : school.ranking || '' }}
           </th>
-          <td class="school-name-cell text-center">
-            <omegaup-countryflag
-              :country="school.country_id"
-            ></omegaup-countryflag>
-            <a :href="`/schools/profile/${school.school_id}/`">{{
-              school.name
-            }}</a>
+          <td class="school-name-cell">
+            <span class="school-name-content">
+              <omegaup-countryflag
+                :country="school.country_id"
+              ></omegaup-countryflag>
+              <a
+                class="school-name-link"
+                :href="`/schools/profile/${school.school_id}/`"
+                :title="school.name"
+              >
+                {{ school.name }}
+              </a>
+            </span>
           </td>
-          <td class="text-center">
+          <td class="school-score-cell">
             {{ school.score.toFixed(2) }}
           </td>
         </tr>
@@ -154,6 +160,12 @@ export default defineComponent({
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 
+.school-name-header,
+.school-name-cell,
+.school-score-cell {
+  text-align: center;
+}
+
 .school-name-cell {
   max-width: 200px;
   word-wrap: break-word;
@@ -164,6 +176,55 @@ export default defineComponent({
 @media (max-width: 768px) {
   .school-name-cell {
     max-width: 150px;
+  }
+}
+
+@media (max-width: 576px) {
+  .school-rank-table {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .school-rank-table th:first-child {
+    width: 14%;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .school-name-header {
+    width: 51%;
+    text-align: left;
+  }
+
+  .school-name-cell {
+    max-width: none;
+    text-align: left;
+  }
+
+  .school-name-content {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .school-name-content > :first-child {
+    flex-shrink: 0;
+  }
+
+  .school-name-link {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .school-rank-table .school-score-cell {
+    width: 35%;
+    padding-left: 0.25rem;
+    padding-right: 1.75rem;
+    text-align: right;
+    font-size: 0.875rem;
   }
 }
 
