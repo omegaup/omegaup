@@ -1,8 +1,12 @@
 import { mount } from '@vue/test-utils';
+import type { ComponentOptions } from 'vue';
+import type Vue from 'vue';
 
 import type { types } from '../../api_types';
-import admin_RoleCatalog from './RoleCatalog.vue';
+import RoleCatalog from './RoleCatalog.vue';
 import { AccessLevel } from '../../admin/operations_modules';
+
+const admin_RoleCatalog = RoleCatalog as ComponentOptions<Vue>;
 
 describe('RoleCatalog.vue', () => {
   beforeEach(() => {

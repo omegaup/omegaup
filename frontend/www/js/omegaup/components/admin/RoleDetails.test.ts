@@ -1,7 +1,11 @@
 import { mount } from '@vue/test-utils';
+import type { ComponentOptions } from 'vue';
+import type Vue from 'vue';
 
 import type { types } from '../../api_types';
-import admin_RoleDetails from './RoleDetails.vue';
+import RoleDetails from './RoleDetails.vue';
+
+const admin_RoleDetails = RoleDetails as ComponentOptions<Vue>;
 
 describe('RoleDetails.vue', () => {
   const role: types.RoleSummary = {
