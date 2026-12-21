@@ -6,28 +6,8 @@ import T from '../lang';
 import Vue from 'vue';
 import course_Edit from '../components/course/Edit.vue';
 import { AdmissionMode } from '../components/common/Publish.vue';
-import { normalizeForSearch } from '../common/search';
+import { prioritizeExactProblemResults } from '../common/search';
 import Sortable from 'sortablejs';
-
-export function prioritizeExactProblemResults(
-  results: types.ListItem[],
-  query: string,
-): types.ListItem[] {
-  const normalizedQuery = normalizeForSearch(query);
-  return results
-    .map((problem, index) => ({
-      problem,
-      index,
-      exact:
-        normalizeForSearch(problem.key) === normalizedQuery ||
-        normalizeForSearch(problem.value) === normalizedQuery,
-    }))
-    .sort(
-      (left, right) =>
-        Number(right.exact) - Number(left.exact) || left.index - right.index,
-    )
-    .map(({ problem }) => problem);
-}
 
 Vue.directive('Sortable', {
   inserted: (el: HTMLElement, binding) => {

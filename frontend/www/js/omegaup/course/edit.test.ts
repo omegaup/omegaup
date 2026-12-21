@@ -1,11 +1,6 @@
 import type { types } from '../api_types';
 
-jest.mock('../omegaup', () => ({
-  ...jest.requireActual('../omegaup'),
-  OmegaUp: { on: jest.fn() },
-}));
-
-import { prioritizeExactProblemResults } from './edit';
+import { prioritizeExactProblemResults } from '../common/search';
 
 const problem = (key: string, value: string): types.ListItem => ({
   key,
