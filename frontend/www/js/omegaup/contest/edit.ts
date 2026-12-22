@@ -7,6 +7,7 @@ import SearchTypes from '../components/contest/AddProblem.vue';
 import * as ui from '../ui';
 import * as api from '../api';
 import { toCsv, TableCell } from '../csv';
+import { prioritizeExactProblemResults } from '../common/search';
 
 OmegaUp.on('ready', () => {
   const payload = types.payloadParsers.ContestEditPayload();
@@ -17,6 +18,8 @@ OmegaUp.on('ready', () => {
       value: payload.teams_group.name,
     });
   }
+  let latestProblemSearchRequest = 0;
+
   // Valid tab hashes for the contest edit page
   const validTabs = [
     'new_form',
@@ -207,29 +210,36 @@ OmegaUp.on('ready', () => {
             query: string;
             searchType: SearchTypes;
           }) => {
+            const request = ++latestProblemSearchRequest;
             api.Problem.listForTypeahead({
               query,
               search_type: searchType,
             })
               .then((data) => {
+                if (request !== latestProblemSearchRequest) return;
+
                 // Problems previously added into the contest should not be
                 // shown in the dropdown
                 const addedProblems = new Set(
                   this.problems.map((problem) => problem.alias),
                 );
-                this.searchResultProblems = data.results
-                  .filter((problem) => !addedProblems.has(problem.key))
-                  .map(({ key, value }, index) => ({
-                    key: key,
-                    value: `${String(index + 1).padStart(
-                      2,
-                      '0',
-                    )}.-  ${ui.escape(value)} (<strong>${ui.escape(
-                      key,
-                    )}</strong>)`,
-                  }));
+                this.searchResultProblems = prioritizeExactProblemResults(
+                  data.results.filter(
+                    (problem) => !addedProblems.has(problem.key),
+                  ),
+                  query,
+                ).map(({ key, value }, index) => ({
+                  key: key,
+                  value: `${String(index + 1).padStart(2, '0')}.-  ${ui.escape(
+                    value,
+                  )} (<strong>${ui.escape(key)}</strong>)`,
+                }));
               })
-              .catch(ui.apiError);
+              .catch((error) => {
+                if (request === latestProblemSearchRequest) {
+                  ui.apiError(error);
+                }
+              });
           },
           'update-search-result-groups': (query: string) => {
             api.Group.list({
