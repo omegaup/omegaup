@@ -8,6 +8,7 @@ import random
 import string
 import sys
 import time
+from unittest import mock
 
 import omegaup.api
 
@@ -72,3 +73,33 @@ def test_get_contests_information() -> None:
         )
 
         assert alias in [contest.alias for contest in contests]
+
+
+def test_get_users_ids_empty() -> None:
+    '''Test get_users_ids returns empty dict for empty usernames list.'''
+    mock_cur = mock.MagicMock()
+    result = database.contest.get_users_ids(mock_cur, [])
+    assert result == {}
+    mock_cur.execute.assert_not_called()
+
+
+def test_get_users_ids_handles_none_and_missing() -> None:
+    '''Test get_users_ids handles None user_id and missing usernames.'''
+    mock_cur = mock.MagicMock()
+    mock_cur.fetchall.return_value = [
+        {'username': 'user1', 'user_id': 101},
+        {'username': 'team1', 'user_id': None},
+    ]
+    usernames = ['user1', 'team1', 'missing_user']
+
+    result = database.contest.get_users_ids(mock_cur, usernames)
+
+    assert result == {
+        'user1': 101,
+        'team1': None,
+        'missing_user': None,
+    }
+    mock_cur.execute.assert_called_once()
+    query_arg, params_arg = mock_cur.execute.call_args[0]
+    assert 'Identities' in query_arg
+    assert params_arg == ('user1', 'team1', 'missing_user')
