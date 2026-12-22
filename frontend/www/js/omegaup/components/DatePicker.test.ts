@@ -1,4 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import DatePicker from './DatePicker.vue';
 
@@ -10,7 +12,7 @@ describe('DatePicker.vue', () => {
     jest.spyOn(min, 'getDate').mockReturnValue(10);
     jest.spyOn(max, 'getDate').mockReturnValue(20);
 
-    const wrapper = shallowMount(DatePicker, {
+    const wrapper = shallowMount(DatePicker as ComponentOptions<Vue>, {
       propsData: { value: min, min, max },
     });
 
