@@ -2,64 +2,13 @@
 '''Unit tests for translation_strings_linter.'''
 
 import os
-import subprocess
 import sys
-import types
 import unittest
-from dataclasses import dataclass
-from typing import Optional, Sequence
 from unittest import mock
 
+from omegaup_hook_tools import linters
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-try:
-    from omegaup_hook_tools import linters
-except (ImportError, subprocess.SubprocessError, OSError):
-    # Stub omegaup_hook_tools when unavailable or git cannot run.
-    _pkg = types.ModuleType('omegaup_hook_tools')
-    _linters = types.ModuleType('omegaup_hook_tools.linters')
-
-    @dataclass
-    class _Diagnostic:
-        message: str
-        filename: str
-        line: Optional[str] = None
-        lineno: Optional[int] = None
-        col: Optional[int] = None
-        col_end: Optional[int] = None
-        level: str = 'error'
-
-    class _LinterException(Exception):
-        def __init__(self, message: str, fixable: bool,
-                     diagnostics: Sequence[_Diagnostic]):
-            super().__init__(message)
-            self.message = message
-            self.fixable = fixable
-            self.diagnostics = diagnostics
-
-    class _SingleResult:
-        def __init__(self, contents: bytes, violations: Sequence[str]):
-            self.contents = contents
-            self.violations = violations
-
-    class _Linter:
-        pass
-
-    class _Options:
-        pass
-
-    _linters.Diagnostic = _Diagnostic  # type: ignore
-    _linters.LinterException = _LinterException  # type: ignore
-    _linters.SingleResult = _SingleResult  # type: ignore
-    _linters.Linter = _Linter  # type: ignore
-    _linters.Options = _Options  # type: ignore
-    _pkg.linters = _linters  # type: ignore
-
-    sys.modules['omegaup_hook_tools'] = _pkg
-    sys.modules['omegaup_hook_tools.linters'] = _linters
-
-    linters = _linters  # type: ignore
-
 import translation_strings_linter  # pylint: disable=wrong-import-position
 
 _SAMPLE_EN_LANG = '''
