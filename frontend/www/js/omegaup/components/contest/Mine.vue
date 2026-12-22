@@ -100,13 +100,13 @@
               </td>
               <td>
                 <a
-                  :href="`https://timeanddate.com/worldclock/fixedtime.html?iso='${contest.start_time.toISOString()}`"
+                  :href="`https://timeanddate.com/worldclock/fixedtime.html?iso=${contest.start_time.toISOString()}`"
                   >{{ time.formatDateTime(contest.start_time) }}</a
                 >
               </td>
               <td>
                 <a
-                  :href="`https://timeanddate.com/worldclock/fixedtime.html?iso='${contest.finish_time.toISOString()}`"
+                  :href="`https://timeanddate.com/worldclock/fixedtime.html?iso=${contest.finish_time.toISOString()}`"
                   >{{ time.formatDateTime(contest.finish_time) }}</a
                 >
               </td>
