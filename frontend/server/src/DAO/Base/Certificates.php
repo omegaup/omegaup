@@ -39,7 +39,8 @@ abstract class Certificates {
                 `contest_id` = ?,
                 `coder_of_the_month_id` = ?,
                 `verification_code` = ?,
-                `contest_place` = ?
+                `contest_place` = ?,
+                `signer` = ?
             WHERE
                 (
                     `certificate_id` = ?
@@ -75,6 +76,7 @@ abstract class Certificates {
                 null :
                 intval($Certificates->contest_place)
             ),
+            $Certificates->signer,
             intval($Certificates->certificate_id),
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
@@ -104,7 +106,8 @@ abstract class Certificates {
                 `Certificates`.`contest_id`,
                 `Certificates`.`coder_of_the_month_id`,
                 `Certificates`.`verification_code`,
-                `Certificates`.`contest_place`
+                `Certificates`.`contest_place`,
+                `Certificates`.`signer`
             FROM
                 `Certificates`
             WHERE
@@ -253,7 +256,8 @@ abstract class Certificates {
                 `Certificates`.`contest_id`,
                 `Certificates`.`coder_of_the_month_id`,
                 `Certificates`.`verification_code`,
-                `Certificates`.`contest_place`
+                `Certificates`.`contest_place`,
+                `Certificates`.`signer`
             FROM
                 `Certificates`
             ORDER BY
@@ -305,8 +309,10 @@ abstract class Certificates {
                     `contest_id`,
                     `coder_of_the_month_id`,
                     `verification_code`,
-                    `contest_place`
+                    `contest_place`,
+                    `signer`
                 ) VALUES (
+                    ?,
                     ?,
                     ?,
                     ?,
@@ -347,6 +353,7 @@ abstract class Certificates {
                 null :
                 intval($Certificates->contest_place)
             ),
+            $Certificates->signer,
         ];
         \OmegaUp\MySQLConnection::getInstance()->Execute($sql, $params);
         $affectedRows = \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();

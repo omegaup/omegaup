@@ -13,15 +13,16 @@ namespace OmegaUp\DAO;
  */
 class IdentitiesOrigins extends \OmegaUp\DAO\Base\IdentitiesOrigins {
     /**
-     * Records a regular group as the creation origin of an identity if no
-     * origin record exists yet.
+     * Records a regular group as the creation origin of an identity.
+     *
+     * Raises a DatabaseOperationException if an origin already exists.
      */
     public static function recordGroupOrigin(
         int $identityId,
         int $groupId
     ): void {
         $sql = '
-            INSERT IGNORE INTO
+            INSERT INTO
                 Identities_Origins (
                     identity_id,
                     origin_group_id,
@@ -39,15 +40,16 @@ class IdentitiesOrigins extends \OmegaUp\DAO\Base\IdentitiesOrigins {
     }
 
     /**
-     * Records a team group as the creation origin of an identity if no
-     * origin record exists yet.
+     * Records a team group as the creation origin of an identity.
+     *
+     * Raises a DatabaseOperationException if an origin already exists.
      */
     public static function recordTeamGroupOrigin(
         int $identityId,
         int $teamGroupId
     ): void {
         $sql = '
-            INSERT IGNORE INTO
+            INSERT INTO
                 Identities_Origins (
                     identity_id,
                     origin_group_id,
