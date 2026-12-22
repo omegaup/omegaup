@@ -263,7 +263,8 @@ describe('ranking', () => {
 
       onVirtualRankingChanged({
         scoreboard,
-        scoreboardEvents: originalScoreboardEvents,
+        scoreboardEvents,
+        originalScoreboardEvents,
         problems: navbarProblems,
         startTime: new Date(0),
         finishTime: new Date(1),
@@ -341,7 +342,132 @@ describe('ranking', () => {
           penalty: 0,
         },
       ]);
-      expect(store.state.rankingChartOptions.series).toBeTruthy();
+      expect(store.state.rankingChartOptions.series).toEqual([
+        {
+          type: 'line',
+          name: 'omegaUp [virtual]',
+          rank: 0,
+          step: 'right',
+          data: [
+            [0, 0],
+            [0.0001 * 60 * 1000, 100],
+            [1, 100],
+          ],
+        },
+        {
+          type: 'line',
+          name: 'omegaUp',
+          rank: 1,
+          step: 'right',
+          data: [
+            [0, 0],
+            [7 * 60 * 1000, 100],
+            [7.5 * 60 * 1000, 100],
+            [1, 100],
+          ],
+        },
+      ]);
+    });
+
+    it('Should plot virtual participant events without duplicating past or leaking future original events', () => {
+      const localVue = createLocalVue();
+      localVue.use(Vuex);
+      const store = new Vuex.Store(rankingStoreConfig);
+
+      const startTime = new Date(now - 30 * 1000);
+      const finishTime = new Date(now + 30 * 60 * 1000);
+      const startTimestamp = startTime.getTime();
+
+      const virtualEvents: types.ScoreboardEvent[] = [
+        {
+          classname: 'user-rank-unranked',
+          username: 'omegaUp',
+          country: 'MX',
+          delta: 0.25,
+          is_invited: true,
+          problem: {
+            alias: 'problem_alias',
+            points: 100,
+            penalty: 1,
+          },
+          total: {
+            points: 100,
+            penalty: 1,
+          },
+        },
+      ];
+      const originalEvents: types.ScoreboardEvent[] = [
+        {
+          classname: 'user-rank-unranked',
+          username: 'omegaUp_virtual',
+          name: 'omegaUp [virtual]',
+          country: 'MX',
+          delta: 0.1,
+          is_invited: true,
+          problem: {
+            alias: 'problem_alias',
+            points: 100,
+            penalty: 1,
+          },
+          total: {
+            points: 100,
+            penalty: 1,
+          },
+        },
+        {
+          classname: 'user-rank-unranked',
+          username: 'omegaUp_virtual',
+          name: 'omegaUp [virtual]',
+          country: 'MX',
+          delta: 10,
+          is_invited: true,
+          problem: {
+            alias: 'problem_alias_2',
+            points: 100,
+            penalty: 10,
+          },
+          total: {
+            points: 200,
+            penalty: 11,
+          },
+        },
+      ];
+
+      onVirtualRankingChanged({
+        scoreboard,
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: originalEvents,
+        problems: navbarProblems,
+        startTime,
+        finishTime,
+        currentUsername: 'omegaUp',
+        scoreMode: ScoreMode.Partial,
+      });
+
+      expect(store.state.rankingChartOptions.series).toEqual([
+        {
+          type: 'line',
+          name: 'omegaUp [virtual]',
+          rank: 0,
+          step: 'right',
+          data: [
+            [startTimestamp, 0],
+            [startTimestamp + 0.1 * 60 * 1000, 100],
+            [now, 100],
+          ],
+        },
+        {
+          type: 'line',
+          name: 'omegaUp',
+          rank: 1,
+          step: 'right',
+          data: [
+            [startTimestamp, 0],
+            [startTimestamp + 0.25 * 60 * 1000, 100],
+            [now, 100],
+          ],
+        },
+      ]);
     });
   });
 

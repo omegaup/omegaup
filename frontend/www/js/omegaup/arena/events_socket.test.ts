@@ -377,20 +377,204 @@ describe('EventsSocket', () => {
     mocked(onRankingChanged, true).mockReset();
     mocked(onVirtualRankingChanged, false).mockReset();
 
+    const virtualEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        username: 'virtual_user',
+        country: 'MX',
+        delta: 0.25,
+        is_invited: true,
+        problem: { alias: 'problem_alias', points: 100, penalty: 1 },
+        total: { points: 100, penalty: 1 },
+      },
+    ];
+    const originalEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        username: 'original_user',
+        country: 'MX',
+        delta: 0.1,
+        is_invited: true,
+        problem: { alias: 'problem_alias', points: 100, penalty: 1 },
+        total: { points: 100, penalty: 1 },
+      },
+    ];
+    const requestedProblemsetIds: string[] = [];
+
+    fetchMock.mockIf(/^\/api\/.*/, async (req: Request) => {
+      if (req.url == '/api/contest/clarifications/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            clarifications: [],
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboard/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            finish_time: null,
+            problems: [],
+            ranking: [],
+            start_time: new Date(),
+            time: new Date(),
+            title: 'someTitle',
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboardEvents/') {
+        const params = new URLSearchParams(await req.text());
+        const problemsetId = params.get('problemset_id') ?? '';
+        requestedProblemsetIds.push(problemsetId);
+        return {
+          status: 200,
+          body: JSON.stringify({
+            events: problemsetId === '1' ? virtualEvents : originalEvents,
+            status: 'ok',
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        body: JSON.stringify({
+          status: 'error',
+          error: `Invalid call to "${req.url}" in test`,
+          errorcode: 403,
+        }),
+      };
+    });
+
     const client = new EventsSocket({
       ...options,
       disableSockets: false,
       isVirtual: true,
+      problemsetId: 1,
       originalProblemsetId: 2,
     });
     (client as any).socket = null;
     (client as any).setupPolls();
     await flushPromises();
 
-    expect(onVirtualRankingChanged).toHaveBeenCalled();
+    expect(requestedProblemsetIds).toEqual(['1', '2']);
+    expect(onVirtualRankingChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: originalEvents,
+      }),
+    );
     expect(onRankingChanged).not.toHaveBeenCalled();
 
     stopPolling(client);
+  });
+
+  it('should fetch virtual and original scoreboard events separately on /scoreboard/update/', async () => {
+    mocked(onRankingChanged, true).mockReset();
+    mocked(onVirtualRankingChanged, false).mockReset();
+
+    const virtualEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        username: 'virtual_user',
+        country: 'MX',
+        delta: 0.25,
+        is_invited: true,
+        problem: { alias: 'problem_alias', points: 100, penalty: 1 },
+        total: { points: 100, penalty: 1 },
+      },
+    ];
+    const originalEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        username: 'original_user',
+        country: 'MX',
+        delta: 0.1,
+        is_invited: true,
+        problem: { alias: 'problem_alias', points: 100, penalty: 1 },
+        total: { points: 100, penalty: 1 },
+      },
+    ];
+    const requestedProblemsetIds: string[] = [];
+
+    fetchMock.mockIf(/^\/api\/.*/, async (req: Request) => {
+      if (req.url == '/api/contest/clarifications/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            clarifications: [],
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboard/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            finish_time: null,
+            problems: [],
+            ranking: [],
+            start_time: new Date(),
+            time: new Date(),
+            title: 'someTitle',
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboardEvents/') {
+        const params = new URLSearchParams(await req.text());
+        const problemsetId = params.get('problemset_id') ?? '';
+        requestedProblemsetIds.push(problemsetId);
+        return {
+          status: 200,
+          body: JSON.stringify({
+            events: problemsetId === '1' ? virtualEvents : originalEvents,
+            status: 'ok',
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        body: JSON.stringify({
+          status: 'error',
+          error: `Invalid call to "${req.url}" in test`,
+          errorcode: 403,
+        }),
+      };
+    });
+
+    const socket = new EventsSocket({
+      ...options,
+      disableSockets: false,
+      isVirtual: true,
+      problemsetId: 1,
+      originalProblemsetId: 2,
+    });
+
+    socket.connect();
+    jest.runOnlyPendingTimers();
+    await server?.connected;
+
+    server?.send({
+      message: '/scoreboard/update/',
+      scoreboard: {
+        problems: [],
+        ranking: [],
+        title: 'virtualContest',
+        time: 0,
+        start_time: 0,
+        finish_time: 0,
+      },
+    });
+    await flushPromises();
+
+    expect(requestedProblemsetIds).toEqual(['1', '2']);
+    expect(onVirtualRankingChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: originalEvents,
+      }),
+    );
+    expect(onRankingChanged).not.toHaveBeenCalled();
   });
 
   it('should start polling when the socket gives up reconnecting', () => {
