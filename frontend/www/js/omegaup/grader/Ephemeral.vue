@@ -116,30 +116,30 @@
           </button>
         </div>
 
-        <button
-          v-if="isRunButton"
-          :disabled="!canExecute"
-          :class="{ disabled: !canExecute }"
-          class="btn btn-sm btn-secondary mr-2 my-sm-0"
-          data-run-button
-          @click.prevent="handleRun"
-        >
+        <span v-if="isRunButton" class="run-wrapper">
+          <button
+            :disabled="isRunLoading || !canExecute"
+            :class="{ disabled: isRunLoading || !canExecute }"
+            class="btn btn-sm btn-secondary mr-2 my-sm-0"
+            data-run-button
+            @click.prevent="handleRun"
+          >
+            <template v-if="isRunLoading">
+              {{ T.ephemeralGraderRunning }}<span class="run-dots"></span>
+            </template>
+            <template v-else-if="!canExecute">
+              {{ T.ephemeralGraderCooldown }}
+            </template>
+            <template v-else>{{ T.wordsRun }}</template>
+          </button>
           <omegaup-countdown
-            v-if="!canExecute"
+            v-if="!isRunLoading && !canExecute"
+            class="run-cooldown-label"
             :target-time="nextExecutionTimestamp"
-            :countdown-format="omegaup.CountdownFormat.EventCountdown"
+            :countdown-format="omegaup.CountdownFormat.RunCooldown"
             @finish="now = Date.now()"
           ></omegaup-countdown>
-          <template v-else>
-            <span>{{ T.wordsRun }}</span>
-            <span
-              v-if="isRunLoading"
-              class="spinner-border spinner-border-sm"
-              role="status"
-              aria-hidden="true"
-            ></span>
-          </template>
-        </button>
+        </span>
         <button
           v-if="isSubmitButton"
           :disabled="!canSubmit"
@@ -591,6 +591,7 @@ export default class Ephemeral extends Vue {
       })
       .catch(Util.asyncError)
       .finally(() => {
+        this.now = Date.now();
         this.isRunLoading = false;
       });
   }
@@ -969,5 +970,44 @@ div {
 
 a:hover {
   color: var(--zip-button-color--hover);
+}
+
+.run-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.run-wrapper [data-run-button] {
+  min-width: 7rem;
+}
+
+.run-cooldown-label {
+  position: absolute;
+  top: 100%;
+  right: 0.5rem;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #ccc;
+}
+
+.run-dots {
+  display: inline-block;
+  width: 1.2em;
+  text-align: left;
+}
+
+.run-dots::after {
+  content: '.';
+  animation: run-dots 1.2s steps(1) infinite;
+}
+
+@keyframes run-dots {
+  33% {
+    content: '..';
+  }
+  66% {
+    content: '...';
+  }
 }
 </style>
