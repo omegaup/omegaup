@@ -13,7 +13,7 @@ import {
   onRankingEvents,
   onVirtualRankingChanged,
 } from './ranking';
-import { updateRun } from './submissions';
+import { pollRunsAwaitingSocket, updateRun } from './submissions';
 import { types } from '../api_types';
 import rankingStore from './rankingStore';
 import socketStore from './socketStore';
@@ -315,6 +315,9 @@ export class EventsSocket {
       this.retries--;
       this.socketStatus = SocketStatus.Waiting;
       socketStore.commit('updateSocketStatus', this.socketStatus);
+      // Run updates no longer arrive through the socket, so poll the
+      // pending runs until it reconnects.
+      pollRunsAwaitingSocket();
       setTimeout(
         () => this.connectSocket().catch(ui.ignoreError),
         Math.random() * (this.intervalInMilliseconds / 2),
@@ -323,6 +326,7 @@ export class EventsSocket {
     }
     this.socketStatus = SocketStatus.Failed;
     socketStore.commit('updateSocketStatus', this.socketStatus);
+    pollRunsAwaitingSocket();
   }
 
   private connectSocket(): Promise<void> {
@@ -345,6 +349,9 @@ export class EventsSocket {
             this.rankingInterval = null;
           }
           this.pollingActive = false;
+          // The socket doesn't replay the run updates sent while it was down,
+          // so check each pending run once more.
+          pollRunsAwaitingSocket();
           this.socketKeepalive = setInterval(
             () => socket.send('"ping"'),
             this.intervalInMilliseconds,
