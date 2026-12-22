@@ -92,6 +92,7 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
 
         $identityName = substr(\OmegaUp\Test\Utils::createRandomString(), -10);
         $username = "{$group['group']->alias}:{$identityName}";
+        $schoolName = \OmegaUp\Test\Utils::createRandomString();
         \OmegaUp\Controllers\Identity::apiCreate(new \OmegaUp\Request([
             'auth_token' => $creatorLogin->auth_token,
             'username' => $username,
@@ -100,10 +101,11 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
             'country_id' => 'MX',
             'state_id' => 'AGU',
             'gender' => 'male',
-            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'school_name' => $schoolName,
             'group_alias' => $group['group']->alias,
         ]));
 
+        $originalIdentity = \OmegaUp\Controllers\Identity::resolveIdentity($username);
         \OmegaUp\Controllers\Identity::apiUpdate(new \OmegaUp\Request([
             'auth_token' => $creatorLogin->auth_token,
             'username' => $username,
@@ -112,7 +114,7 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
             'country_id' => 'US',
             'state_id' => '',
             'gender' => 'male',
-            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'school_name' => $schoolName,
             'group_alias' => $group['group']->alias,
         ]));
 
@@ -121,6 +123,11 @@ class IdentityUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $this->assertSame('US', $updatedIdentity->country_id);
         $this->assertNull($updatedIdentity->state_id);
+        $this->assertSame(
+            $originalIdentity->current_identity_school_id,
+            $updatedIdentity->current_identity_school_id
+        );
+        $this->assertCount(1, \OmegaUp\DAO\Schools::findByName($schoolName));
     }
 
     /**

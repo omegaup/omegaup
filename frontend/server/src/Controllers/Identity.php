@@ -730,44 +730,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
             ) ? $originalIdentitySchool->school_id : null;
         }
 
-        // Prepare DAOs
-        $state = null;
-        $countryId = $r->ensureOptionalString('country_id');
-        $stateId = $r->ensureOptionalString('state_id') ?: null;
-        if (
-            !is_null($countryId)
-            && is_null(\OmegaUp\DAO\Countries::getByPK($countryId))
-        ) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalid',
-                'country_id'
-            );
-        }
-        if (!is_null($stateId) && is_null($countryId)) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalidStateNeedsToBelongToCountry',
-                'state_id'
-            );
-        }
-        if (!is_null($countryId) && !is_null($stateId)) {
-            $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
-            if (is_null($state)) {
-                // A client may still submit the identity's previous state
-                // when the country was changed. Treat that stale value as an
-                // unselected state; continue rejecting other invalid states.
-                if (
-                    $countryId !== $originalIdentity->country_id
-                    && $stateId === $originalIdentity->state_id
-                ) {
-                    $stateId = null;
-                } else {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalidStateDoesNotBelongToCountry',
-                        'state_id'
-                    );
-                }
-            }
-        }
+        [$countryId, $stateId, $state] = self::getUpdateLocation($r, $originalIdentity);
         self::validateIdentityTeam($username, $name, $gender, $groupAlias);
         $identity = self::updateIdentity(
             $username,
@@ -781,10 +744,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
 
         $identity->identity_id = $originalIdentity->identity_id;
 
-        $schoolId = \OmegaUp\Controllers\School::createSchool(
-            trim($schoolName),
-            $state
-        );
+        $schoolId = self::getUpdatedSchoolId($schoolName, $state, $originalSchoolId);
 
         if ($originalSchoolId !== $schoolId) {
             $newIdentitySchool = \OmegaUp\DAO\IdentitiesSchools::createNewSchoolForIdentity(
@@ -871,6 +831,67 @@ class Identity extends \OmegaUp\Controllers\Controller {
             );
         }
         return $group;
+    }
+
+    /**
+     * @return array{0: null|string, 1: null|string, 2: null|\OmegaUp\DAO\VO\States}
+     */
+    private static function getUpdateLocation(
+        \OmegaUp\Request $r,
+        \OmegaUp\DAO\VO\Identities $originalIdentity
+    ): array {
+        $state = null;
+        $countryId = $r->ensureOptionalString('country_id');
+        $stateId = $r->ensureOptionalString('state_id') ?: null;
+        if (
+            !is_null($countryId)
+            && is_null(\OmegaUp\DAO\Countries::getByPK($countryId))
+        ) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalid',
+                'country_id'
+            );
+        }
+        if (!is_null($stateId) && is_null($countryId)) {
+            throw new \OmegaUp\Exceptions\InvalidParameterException(
+                'parameterInvalidStateNeedsToBelongToCountry',
+                'state_id'
+            );
+        }
+        if (!is_null($countryId) && !is_null($stateId)) {
+            $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
+            if (is_null($state)) {
+                // A client may still submit the identity's previous state
+                // when the country was changed. Treat that stale value as an
+                // unselected state; continue rejecting other invalid states.
+                if (
+                    $countryId !== $originalIdentity->country_id
+                    && $stateId === $originalIdentity->state_id
+                ) {
+                    $stateId = null;
+                } else {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'parameterInvalidStateDoesNotBelongToCountry',
+                        'state_id'
+                    );
+                }
+            }
+        }
+        return [$countryId, $stateId, $state];
+    }
+
+    private static function getUpdatedSchoolId(
+        string $name,
+        ?\OmegaUp\DAO\VO\States $state,
+        ?int $originalSchoolId
+    ): int {
+        if (!is_null($originalSchoolId)) {
+            $school = \OmegaUp\DAO\Schools::getByPK($originalSchoolId);
+            if (!is_null($school) && trim($name) === $school->name) {
+                return $originalSchoolId;
+            }
+        }
+        return \OmegaUp\Controllers\School::createSchool(trim($name), $state);
     }
 
     private static function updateIdentity(
@@ -1064,44 +1085,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
             ) ? $originalIdentitySchool->school_id : null;
         }
 
-        // Prepare DAOs
-        $state = null;
-        $countryId = $r->ensureOptionalString('country_id');
-        $stateId = $r->ensureOptionalString('state_id') ?: null;
-        if (
-            !is_null($countryId)
-            && is_null(\OmegaUp\DAO\Countries::getByPK($countryId))
-        ) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalid',
-                'country_id'
-            );
-        }
-        if (!is_null($stateId) && is_null($countryId)) {
-            throw new \OmegaUp\Exceptions\InvalidParameterException(
-                'parameterInvalidStateNeedsToBelongToCountry',
-                'state_id'
-            );
-        }
-        if (!is_null($countryId) && !is_null($stateId)) {
-            $state = \OmegaUp\DAO\States::getByPK($countryId, $stateId);
-            if (is_null($state)) {
-                // A client may still submit the identity's previous state
-                // when the country was changed. Treat that stale value as an
-                // unselected state; continue rejecting other invalid states.
-                if (
-                    $countryId !== $originalIdentity->country_id
-                    && $stateId === $originalIdentity->state_id
-                ) {
-                    $stateId = null;
-                } else {
-                    throw new \OmegaUp\Exceptions\InvalidParameterException(
-                        'parameterInvalidStateDoesNotBelongToCountry',
-                        'state_id'
-                    );
-                }
-            }
-        }
+        [$countryId, $stateId, $state] = self::getUpdateLocation($r, $originalIdentity);
         self::validateIdentity($username, $name, $gender, $groupAlias);
         $identity = self::updateIdentity(
             $username,
@@ -1115,9 +1099,10 @@ class Identity extends \OmegaUp\Controllers\Controller {
 
         $identity->identity_id = $originalIdentity->identity_id;
 
-        $schoolId = \OmegaUp\Controllers\School::createSchool(
-            trim($r['school_name']),
-            $state
+        $schoolId = self::getUpdatedSchoolId(
+            $r['school_name'],
+            $state,
+            $originalSchoolId
         );
 
         if ($originalSchoolId !== $schoolId) {
