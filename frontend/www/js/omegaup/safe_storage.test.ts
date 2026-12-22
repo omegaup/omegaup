@@ -81,7 +81,7 @@ describe('SafeStorage.setItem', () => {
       if (key === 'codeTemplates:py' && ++attempts === 1) {
         throw new DOMException('full', 'QuotaExceededError');
       }
-      originalSetItem.call(this, key, value);
+      originalSetItem.call(localStorage, key, value);
     });
 
     expect(SafeStorage.setItem('codeTemplates:py', 'print(1)')).toBe(true);
