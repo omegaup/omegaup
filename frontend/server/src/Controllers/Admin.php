@@ -810,4 +810,37 @@ class Admin extends \OmegaUp\Controllers\Controller {
             $pageSize
         );
     }
+
+    /**
+     * Searches schools by ID or name for administrative review.
+     *
+     * @return array{schools: list<array{school_id: int, name: string, country_id: null|string, state_id: null|string, country_name: null|string, state_name: null|string}>}
+     *
+     * @omegaup-request-param int|null $limit
+     * @omegaup-request-param int|null $offset
+     * @omegaup-request-param string $query
+     */
+    public static function apiSearchSchoolsForReview(
+        \OmegaUp\Request $r
+    ): array {
+        $r->ensureMainUserIdentity();
+        if (
+            !\OmegaUp\Authorization::isSystemAdmin($r->identity) &&
+            !\OmegaUp\Authorization::isSupportTeamMember($r->identity)
+        ) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException();
+        }
+
+        $query = $r->ensureString('query');
+        $offset = $r->ensureOptionalInt('offset', 0) ?? 0;
+        $limit = $r->ensureOptionalInt('limit', 1, 100) ?? 20;
+
+        return [
+            'schools' => \OmegaUp\DAO\Schools::searchForAdminReview(
+                $query,
+                $offset,
+                $limit
+            ),
+        ];
+    }
 }
