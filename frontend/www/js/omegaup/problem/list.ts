@@ -8,7 +8,6 @@ import * as api from '../api';
 OmegaUp.on('ready', () => {
   const payload = types.payloadParsers.ProblemListPayload();
   const queryString = window.location.search;
-  const searchResultProblems: types.ListItem[] = [];
   let sortOrder: omegaup.SortOrder = omegaup.SortOrder.Descending;
   let columnName = 'problem_id';
   let language = 'all';
@@ -56,10 +55,6 @@ OmegaUp.on('ready', () => {
         query = queryParam;
       }
     }
-
-    if (query) {
-      searchResultProblems.push({ key: query, value: query });
-    }
   }
   new Vue({
     el: '#main-container',
@@ -67,7 +62,7 @@ OmegaUp.on('ready', () => {
       'omegaup-problem-list': problem_List,
     },
     data: () => ({
-      searchResultProblems: searchResultProblems,
+      searchResultProblems: [] as types.ListItem[],
       solvedProblemAliases: payload.solvedProblemAliases ?? [],
       attemptedProblemAliases: payload.attemptedProblemAliases ?? [],
     }),
@@ -118,7 +113,6 @@ OmegaUp.on('ready', () => {
               search_type: 'all',
             })
               .then((data) => {
-                data.results.push({ key: query, value: query });
                 this.searchResultProblems = data.results;
               })
               .catch(ui.apiError);
