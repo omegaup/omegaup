@@ -77,12 +77,14 @@ describe('SafeStorage.setItem', () => {
     localStorage.setItem('clarification-old', old);
     const originalSetItem = Storage.prototype.setItem;
     let attempts = 0;
-    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
-      if (key === 'codeTemplates:py' && ++attempts === 1) {
-        throw new DOMException('full', 'QuotaExceededError');
-      }
-      originalSetItem.call(localStorage, key, value);
-    });
+    jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (key, value) {
+        if (key === 'codeTemplates:py' && ++attempts === 1) {
+          throw new DOMException('full', 'QuotaExceededError');
+        }
+        originalSetItem.call(localStorage, key, value);
+      });
 
     expect(SafeStorage.setItem('codeTemplates:py', 'print(1)')).toBe(true);
     expect(attempts).toBe(2);
