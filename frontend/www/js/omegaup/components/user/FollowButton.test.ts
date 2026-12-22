@@ -1,12 +1,16 @@
 import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 
 import user_FollowButton from './FollowButton.vue';
 
+const FollowButton = user_FollowButton as ComponentOptions<Vue>;
+
 describe('FollowButton.vue', () => {
   it('Should show the follow label when not following', () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -23,7 +27,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should show the following label when already following', () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: true,
@@ -40,7 +44,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should display both counts', () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -62,7 +66,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should hide the button on your own profile but keep the counts', () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -78,7 +82,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should hide the button when not logged in', () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -93,7 +97,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should emit show-list when a count is clicked', async () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -112,7 +116,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should allow opening the lists even on your own profile', async () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -128,7 +132,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should emit follow with the username and bump the count on success', async () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: false,
@@ -162,7 +166,7 @@ describe('FollowButton.vue', () => {
   });
 
   it('Should emit unfollow and drop the count on success', async () => {
-    const wrapper = shallowMount(user_FollowButton, {
+    const wrapper = shallowMount(FollowButton, {
       propsData: {
         username: 'ana',
         isFollowing: true,
