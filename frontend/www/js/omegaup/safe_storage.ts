@@ -8,6 +8,12 @@ export class SafeStorage {
         if (e.name === 'QuotaExceededError') {
           console.warn('localStorage quota exceeded');
           this.clearOldItems();
+          try {
+            localStorage.setItem(key, value);
+            return true;
+          } catch {
+            return false;
+          }
         } else if (e.name === 'SecurityError') {
           console.warn('localStorage not available (private browsing mode)');
         }
