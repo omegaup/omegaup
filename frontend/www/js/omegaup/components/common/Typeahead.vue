@@ -14,6 +14,7 @@
     :internal-search="false"
     :close-on-select="true"
     :clear-on-select="true"
+    :preserve-search="preserveSearch"
     :options-limit="maxResults"
     :placeholder="placeholder"
     :disabled="isDisabled"
@@ -124,6 +125,10 @@ export default defineComponent({
     debounceDelay: {
       type: Number,
       default: 300,
+    },
+    preserveSearch: {
+      type: Boolean,
+      default: false,
     },
     isInvalid: {
       type: Boolean,
