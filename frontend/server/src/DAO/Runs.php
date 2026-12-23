@@ -927,9 +927,13 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             $params[] = $scoreMode === 'all_or_nothing' ? 1 : 0;
         }
 
-        /** @var list<array{alias: string, score: float}> $rows */
+        /** @var list<array{alias: string, score: float|null}> $rows */
         $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
-        return array_column($rows, 'score', 'alias');
+        $scores = [];
+        foreach ($rows as $row) {
+            $scores[$row['alias']] = $row['score'] ?? 0.0;
+        }
+        return $scores;
     }
 
     /**
