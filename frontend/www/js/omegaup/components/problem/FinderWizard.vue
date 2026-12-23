@@ -95,6 +95,7 @@ import 'vue-multiselect/dist/vue-multiselect.min.css';
 import VueSlider from 'vue-slider-component';
 import 'vue-slider-component/theme/default.css';
 import omegaup_OverlayPopup from '../OverlayPopup.vue';
+import { normalizeForSearch } from '../../common/search';
 
 interface Priority {
   type: string;
@@ -104,13 +105,6 @@ interface Priority {
 interface TagObject {
   key: string;
   value: string;
-}
-
-function normalizeForSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }
 
 @Component({
