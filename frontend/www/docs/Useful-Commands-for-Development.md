@@ -15,8 +15,18 @@ Below is a list of commands/scripts that are useful for people involved in devel
 ### Generate `.lang` files
 **Command:**
 ```bash
-./stuff/lint.sh --linters=i18n fix --all
+pnpm i18n:compile
 ```
+*(Alternatively, `npm run i18n:compile` also works, or `./stuff/lint.sh --linters=i18n fix --all` if using Docker.)*
+
+**Local Setup (Docker-free):**
+Before running `pnpm i18n:compile` on a clean environment, create the local Python virtual environment and install the i18n dependencies:
+```bash
+python3 -m venv stuff/venv
+./stuff/venv/bin/python3 -m pip install -r stuff/i18n_requirements.txt
+```
+*(If your default `python3` cannot create virtual environments, use another installed Python version with `venv` support, such as `python3.13`.)*
+
 **Description:** Generates `*.lang*` files based on `es.lang`, `en.lang`, and `pt.lang`.  
 **Execution Location:** Outside the Docker container, in the project's root directory. e.g. `ubuntu@pc:~/dev/omegaup$`  
 
@@ -37,8 +47,7 @@ Below is a list of commands/scripts that are useful for people involved in devel
 npx cypress open
 ```
 **Description:** Opens the `Cypress Test Runner`, a graphical interface that allows interactive test execution and debugging. Additional configurations may be required for local environments; the most common are:
-- Install `nodejs`
-- Install `npm`
+- Install Node.js 24.22.1 (LTS) — use [nvm](https://github.com/nvm-sh/nvm) and run `nvm install` / `nvm use` in the repo root (see [`.nvmrc`](https://github.com/omegaup/omegaup/blob/main/.nvmrc))
 - Install `libasound2`
 
 \* For more detailed information, visit [How to use Cypress in omegaUp](https://github.com/omegaup/omegaup/blob/main/frontend/www/docs/How-to-use-Cypress-in-omegaUp.md)
@@ -101,7 +110,7 @@ find frontend/ \
 
 ### Run Vue unit tests
 ```bash
-yarn run test:watch
+pnpm run test:watch
 ```
 **Description:** Runs Vue unit tests in watch mode, automatically rerunning tests when code changes. The command runs within the local development environment of the application, providing an efficient and dynamic workflow during test development.
 

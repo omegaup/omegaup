@@ -4,19 +4,25 @@
     <div class="card-body">
       <form>
         <div class="form-group">
-          <h5>{{ T.passwordResetPassword }}</h5>
+          <label class="h5" :for="passwordId">{{
+            T.passwordResetPassword
+          }}</label>
           <omegaup-password-input
+            :id="passwordId"
             v-model="password"
             name="password"
             autocomplete="new-password"
           />
         </div>
         <div class="form-group">
-          <h5>{{ T.passwordResetPasswordConfirmation }}</h5>
-          <omegaup-password-input
+          <label class="h5" :for="confirmationId">
+            {{ T.passwordResetPasswordConfirmation }}
+          </label>
+          <omegaup-password-confirmation
+            :id="confirmationId"
             v-model="passwordConfirmation"
+            :password="password"
             name="password_confirmation"
-            autocomplete="new-password"
           />
         </div>
         <div class="form-group">
@@ -42,21 +48,36 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
+import uniqueId from 'lodash/uniqueId';
 import T from '../../lang';
+import omegaup_PasswordConfirmation from '../common/PasswordConfirmation.vue';
 import omegaup_PasswordInput from '../common/PasswordInput.vue';
 
-@Component({
+export default defineComponent({
+  name: 'PasswordReset',
   components: {
+    'omegaup-password-confirmation': omegaup_PasswordConfirmation,
     'omegaup-password-input': omegaup_PasswordInput,
   },
-})
-export default class PasswordRecover extends Vue {
-  @Prop() email?: string;
-  @Prop() resetToken?: string;
-
-  T = T;
-  password = '';
-  passwordConfirmation = '';
-}
+  props: {
+    email: {
+      type: String,
+      default: undefined,
+    },
+    resetToken: {
+      type: String,
+      default: undefined,
+    },
+  },
+  data() {
+    return {
+      T,
+      passwordId: uniqueId('new-password-'),
+      confirmationId: uniqueId('password-confirmation-'),
+      password: '',
+      passwordConfirmation: '',
+    };
+  },
+});
 </script>

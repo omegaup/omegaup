@@ -13,10 +13,39 @@ sys.path.insert(0, REPO_ROOT)
 # Ensure the working directory is set to the repository root
 os.chdir(REPO_ROOT)
 
-from stuff.i18n_linter import I18nLinter
+try:
+    from omegaup_hook_tools import linters
+except ModuleNotFoundError as exc:
+    module_name = exc.name or str(exc)
+    print(f'Missing Python dependency: {module_name}', file=sys.stderr)
+    print('', file=sys.stderr)
+    print('Create the local Python environment with:', file=sys.stderr)
+    print('  python3 -m venv stuff/venv', file=sys.stderr)
+    print(
+        '  ./stuff/venv/bin/python3 -m pip install '
+        '-r stuff/i18n_requirements.txt',
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+from stuff.i18n_linter import I18nLinter  # pylint: disable=wrong-import-position
 
 
-def main() -> None:
+def _report_linter_exception(exc: linters.LinterException) -> None:
+    """Prints formatted diagnostics for a LinterException to stderr."""
+    print(exc.message, file=sys.stderr)
+    for diagnostic in exc.diagnostics:
+        location = diagnostic.filename
+        if diagnostic.lineno is not None:
+            location = f'{location}:{diagnostic.lineno}'
+            if diagnostic.col is not None:
+                location = f'{location}:{diagnostic.col}'
+        print(f'{location}: {diagnostic.message}', file=sys.stderr)
+        if diagnostic.line is not None:
+            print(f'  {diagnostic.line}', file=sys.stderr)
+
+
+def main() -> int:
     """Main compilation entrypoint."""
     linter = I18nLinter()
 
@@ -28,11 +57,15 @@ def main() -> None:
             return b''
 
     # run_all returns linters.MultipleResults
-    results = linter.run_all([], contents_callback)
+    try:
+        results = linter.run_all([], contents_callback)
+    except linters.LinterException as exc:
+        _report_linter_exception(exc)
+        return 1
 
     if not results.new_contents:
         print('All translation files are up to date.')
-        return
+        return 0
 
     # Write the generated contents back
     for filename, content in results.new_contents.items():
@@ -40,6 +73,8 @@ def main() -> None:
         with open(filename, 'wb') as f:
             f.write(content)
 
+    return 0
+
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
