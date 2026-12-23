@@ -1094,6 +1094,8 @@ const translations: { [key: string]: string; } = {
   monacoEditorToolbarAriaLabel: "Editor controls",
   monacoEditorUntitled: "untitled",
   multiselectDeselectLabel: "Press enter to remove",
+  multiselectNoOptions: "List is empty.",
+  multiselectNoResult: "No elements found. Consider changing the search query.",
   multiselectSelectLabel: "Press enter to select",
   multiselectSelectedLabel: "Selected",
   mustLoginToJoinContest: "You must login to join this contest",

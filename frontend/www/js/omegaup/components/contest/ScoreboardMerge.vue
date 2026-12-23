@@ -7,12 +7,18 @@
       <div class="row align-items-end">
         <div class="form-group col-md-8" data-merge-contest-name>
           <multiselect
+            class="omegaup-multiselect"
             :value="selectedContests"
             :options="contestAliases"
             :multiple="true"
             :close-on-select="false"
             :allow-empty="true"
             :placeholder="T.contestScoreboardMergeChoseContests"
+            :select-label="T.multiselectSelectLabel"
+            :selected-label="T.multiselectSelectedLabel"
+            :deselect-label="T.multiselectDeselectLabel"
+            :no-options="T.multiselectNoOptions"
+            :no-result="T.multiselectNoResult"
             @remove="onRemove"
             @select="onSelect"
           ></multiselect>
@@ -157,8 +163,8 @@ export default class ScoreboardMerge extends Vue {
 .post {
   overflow-x: scroll;
 }
+</style>
 
-.multiselect__tag {
-  background: var(--multiselect-tag-background-color);
-}
+<style lang="scss">
+@import '../../../../sass/components/_dropdowns.scss';
 </style>

@@ -121,7 +121,6 @@ export default defineComponent({
 
 <style lang="scss">
 @import '../../../../sass/main.scss';
-@import './omegaup-multiselect';
 
 .omegaup-typeahead {
   &.omegaup-typeahead--multiple .multiselect__input {
