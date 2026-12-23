@@ -22,6 +22,7 @@ export const units: { [key: string]: number } = {
   ms: 1e-3,
   s: 1,
   m: 60,
+  h: 3600,
   '': 1,
 };
 
@@ -206,36 +207,42 @@ export function detectLanguageFromCode(
   return { language: bestLanguage, displayName: bestDisplayName };
 }
 
-export const splitMeasurement = (
-  measurement: string,
-): {
-  numericalValue: number;
-  unit: string;
-} => {
-  for (const unit in units) {
-    if (measurement.endsWith(unit)) {
-      const numberPart = measurement.slice(0, -unit.length);
-      if (!isNaN(parseFloat(numberPart))) {
-        return { numericalValue: parseFloat(numberPart), unit };
-      } else {
-        throw new Error('Invalid input format');
-      }
-    }
-  }
+const NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
 
-  if (isNaN(parseFloat(measurement))) {
-    throw new Error('Invalid input format');
-  }
-  return { numericalValue: parseFloat(measurement), unit: '' };
-};
-
-export function parseDuration(value: number | string) {
+/**
+ * Parses a duration such as `1s`, `1.5s`, `100ms`, `2m`, `1h` or a
+ * compound Go-style duration such as `1m30s`, and returns it in seconds.
+ * Unitless values (numbers, or numeric strings like `"3"`) are returned
+ * as-is. This matches `Problem::parseDuration()` on the server and
+ * `parseDuration()` in `time.ts`, which also sum every `<number><unit>` pair.
+ *
+ * @throws Error if `value` is not a valid duration.
+ */
+export function parseDuration(value: number | string): number {
   if (typeof value === 'number') {
     return value;
   }
+  const trimmed = value.trim();
+  if (NUMBER_PATTERN.test(trimmed)) {
+    return parseFloat(trimmed);
+  }
 
-  const { numericalValue, unit } = splitMeasurement(value);
-  return numericalValue * units[unit];
+  // `ms` must come before `m` and `s` so that `100ms` isn't read as `100m`.
+  const durationRegexp = /(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g;
+  let total = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = durationRegexp.exec(trimmed)) !== null) {
+    if (match.index !== lastIndex) {
+      throw new Error('Invalid input format');
+    }
+    lastIndex += match[0].length;
+    total += parseFloat(match[1]) * units[match[2]];
+  }
+  if (lastIndex === 0 || lastIndex !== trimmed.length) {
+    throw new Error('Invalid input format');
+  }
+  return total;
 }
 
 export interface LanguageInfo {
