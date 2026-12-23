@@ -17,9 +17,9 @@ describe('Mine.vue', () => {
     expect(wrapper.text()).toContain(T.wordsMyContests);
     expect(wrapper.findComponent(common_EmptyState).exists()).toBe(true);
     expect(wrapper.find('table').exists()).toBe(false);
-    expect(wrapper.find('.card-header').exists()).toBe(false);
-    expect(wrapper.find('select').exists()).toBe(false);
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+    expect(wrapper.find('.card-header').exists()).toBe(true);
+    expect(wrapper.find('select').exists()).toBe(true);
+    expect(wrapper.findAll('input[type="checkbox"]').length).toBeGreaterThan(0);
   });
 
   it('Should render controls and table when contests exist', async () => {

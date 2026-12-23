@@ -2209,6 +2209,14 @@ export namespace types {
       );
     }
 
+    export function RolesCatalogPayload(
+      elementId: string = 'payload',
+    ): types.RolesCatalogPayload {
+      return JSON.parse(
+        (document.getElementById(elementId) as HTMLElement).innerText,
+      );
+    }
+
     export function SchoolOfTheMonthPayload(
       elementId: string = 'payload',
     ): types.SchoolOfTheMonthPayload {
@@ -3034,6 +3042,10 @@ export namespace types {
   export interface BookmarkProblem {
     alias: string;
     attempted: boolean;
+    contest_alias?: string;
+    contest_title?: string;
+    is_private?: boolean;
+    practice_url?: string;
     solved: boolean;
     title: string;
   }
@@ -4839,6 +4851,11 @@ export namespace types {
     users_count: number;
   }
 
+  export interface RolesCatalogPayload {
+    accessLevel: string;
+    roles: types.RoleSummary[];
+  }
+
   export interface Run {
     alias: string;
     classname: string;
@@ -5614,6 +5631,17 @@ export namespace messages {
   };
   export type AdminRerunCronRequest = { [key: string]: any };
   export type AdminRerunCronResponse = { queued: boolean };
+  export type AdminSearchSchoolsForReviewRequest = { [key: string]: any };
+  export type AdminSearchSchoolsForReviewResponse = {
+    schools: {
+      country_id?: string;
+      country_name?: string;
+      name: string;
+      school_id: number;
+      state_id?: string;
+      state_name?: string;
+    }[];
+  };
   export type AdminSetCronJobEnabledRequest = { [key: string]: any };
   export type AdminSetCronJobEnabledResponse = {};
   export type AdminSetMaintenanceModeRequest = { [key: string]: any };
@@ -6662,6 +6690,9 @@ export namespace controllers {
     rerunCron: (
       params?: messages.AdminRerunCronRequest,
     ) => Promise<messages.AdminRerunCronResponse>;
+    searchSchoolsForReview: (
+      params?: messages.AdminSearchSchoolsForReviewRequest,
+    ) => Promise<messages.AdminSearchSchoolsForReviewResponse>;
     setCronJobEnabled: (
       params?: messages.AdminSetCronJobEnabledRequest,
     ) => Promise<messages.AdminSetCronJobEnabledResponse>;

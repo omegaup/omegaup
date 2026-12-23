@@ -6,7 +6,7 @@ import dataclasses
 import json
 import logging
 
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional, Sequence, Tuple
 import mysql.connector
 import mysql.connector.cursor
 from mysql.connector import errors
@@ -82,16 +82,6 @@ class Certificate:
     username: str
 
 
-@dataclasses.dataclass
-class ContestCertificate:
-    '''A dataclass for contest certificate.'''
-    certificate_cutoff: int
-    alias: str
-    scoreboard_url: str
-    contest_id: int
-    ranking: List[Dict[str, str]]
-
-
 class ContestsCallback:
     '''Contests callback'''
     def __init__(
@@ -159,30 +149,29 @@ class ContestsCallback:
         for user_ranking in response['ranking']:
             ranking.append(database.contest.Ranking(**user_ranking))
         response['ranking'] = ranking
-        data = ContestCertificate(**response)
+        contest = database.contest.ContestCertificate(**response)
 
         certificates: List[Certificate] = []
         usernames: List[str] = []
 
-        for user_ranking in data.ranking:
+        for user_ranking in contest.ranking:
             contest_place: Optional[int] = None
             place = int(user_ranking.place)
-            cutoff = data.certificate_cutoff
+            cutoff = contest.certificate_cutoff
             if (cutoff and place and place <= cutoff):
                 contest_place = user_ranking.place
             certificates.append(Certificate(
                 certificate_type='contest',
-                contest_id=data.contest_id,
+                contest_id=contest.contest_id,
                 verification_code=generate_contest_code(),
                 contest_place=contest_place,
                 username=user_ranking.username
             ))
             usernames.append(user_ranking.username)
 
-        notifications: List[Any] = []
         with self.dbconn.cursor(buffered=True, dictionary=True) as cur:
             try:
-                users_ids = database.contest.get_users_ids(
+                user_id_map = database.contest.get_users_ids(
                     cur,
                     usernames
                 )
@@ -192,26 +181,16 @@ class ContestsCallback:
                 ) from err
             contest_title = database.contest.get_contest_title(
                 cur,
-                data.contest_id
+                contest.contest_id
             )
-            for index, user_id in enumerate(users_ids):
-                notifications.append(
-                    (user_id, json.dumps({
-                        'type': 'certificate-awarded',
-                        'body': {
-                            'localizationString':
-                                'notificationNewContestCertificate',
-                            'localizationParams': {
-                                'contest_title': contest_title,
-                            },
-                            'url': '/certificates/mine/#' +
-                                certificates[index].verification_code,
-                            'iconUrl': '/media/info.png',
-                        },
-                    })))
+            cert_notifications: List[Tuple[Certificate, int]] = []
+            for cert in certificates:
+                user_id = user_id_map.get(cert.username)
+                if user_id is not None:
+                    cert_notifications.append((cert, user_id))
 
             self._insert_certificates(
-                cur, certificates, notifications, contest_title)
+                cur, certificates, cert_notifications, contest_title)
 
             try:
                 cur.execute('''
@@ -221,7 +200,7 @@ class ContestsCallback:
                         `certificates_status` = 'generated'
                     WHERE
                         `contest_id` = %s;
-                    ''', (data.contest_id,))
+                    ''', (contest.contest_id,))
                 self.dbconn.commit()
             except:  # noqa: bare-except
                 logging.exception(
@@ -238,9 +217,12 @@ class ContestsCallback:
             self,
             cur: mysql.connector.cursor.MySQLCursorDict,
             certificates: List[Certificate],
-            notifications: List[Any],
+            cert_notifications: Sequence[Tuple[Certificate, int]],
             contest_title: str) -> None:
         '''Inserts the certificates, regenerating codes on collision.'''
+        notifications = self._build_notifications(
+            cert_notifications, contest_title
+        )
         while True:
             try:
                 cur.executemany('''
@@ -266,11 +248,12 @@ class ContestsCallback:
                                     dataclasses.astuple(
                                         certificate
                                     ) for certificate in certificates])
-                cur.executemany(
-                    '''
-                    INSERT INTO
-                        Notifications (user_id, contents)
-                    VALUES (%s, %s)''', notifications)
+                if notifications:
+                    cur.executemany(
+                        '''
+                        INSERT INTO
+                            Notifications (user_id, contents)
+                        VALUES (%s, %s)''', notifications)
                 self.dbconn.commit()
                 return
             except errors.IntegrityError as err:
@@ -283,22 +266,11 @@ class ContestsCallback:
                         'duplicated'
                     )
                     return
-                for index, cert in enumerate(certificates):
+                for cert in certificates:
                     cert.verification_code = generate_contest_code()
-                    user_id = notifications[index][0]
-                    notifications[index] = (user_id, json.dumps({
-                        'type': 'certificate-awarded',
-                        'body': {
-                            'localizationString':
-                                'notificationNewContestCertificate',
-                            'localizationParams': {
-                                'contest_title': contest_title,
-                            },
-                            'url': '/certificates/mine/#' +
-                                cert.verification_code,
-                            'iconUrl': '/media/info.png',
-                        },
-                    }))
+                notifications = self._build_notifications(
+                    cert_notifications, contest_title
+                )
                 logging.exception(
                     'At least one of the verification codes had a '
                     'conflict'
@@ -365,6 +337,31 @@ class ContestsCallback:
                     `contest_id` = %s;
                 ''', (status, contest_id))
             self.dbconn.commit()
+
+    @staticmethod
+    def _build_notifications(
+        cert_notifications: Sequence[Tuple[Certificate, int]],
+        contest_title: str
+    ) -> List[Tuple[int, str]]:
+        '''Builds notifications for certificates with valid user IDs.'''
+        notifications: List[Tuple[int, str]] = []
+        for cert, user_id in cert_notifications:
+            notifications.append(
+                (user_id, json.dumps({
+                    'type': 'certificate-awarded',
+                    'body': {
+                        'localizationString':
+                            'notificationNewContestCertificate',
+                        'localizationParams': {
+                            'contest_title': contest_title,
+                        },
+                        'url': '/certificates/mine/#' +
+                            cert.verification_code,
+                        'iconUrl': '/media/info.png',
+                    },
+                }))
+            )
+        return notifications
 
 
 def generate_contest_code() -> str:
