@@ -1049,4 +1049,267 @@ class CourseStudentListTest extends \OmegaUp\Test\ControllerTestCase {
         usort($sorted, 'strcasecmp');
         $this->assertSame($sorted, $order);
     }
+
+    /**
+     * Reads the students progress page of a course. The first call fills
+     * the SCHOOL_STUDENTS_PROGRESS cache, so later calls only see changes
+     * that invalidated it.
+     *
+     * @return array{assignmentsProblems: list<array{alias: string, order: int, problems: list<array{alias: string, order: int}>}>, students: list<array{username: string}>}
+     */
+    private static function getStudentsProgressPayload(
+        \OmegaUp\Test\ScopedLoginToken $login,
+        string $courseAlias
+    ): array {
+        return \OmegaUp\Controllers\Course::getStudentsProgressForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'course' => $courseAlias,
+                'page' => 1,
+                'length' => 100,
+            ])
+        )['templateProperties']['payload'];
+    }
+
+    /**
+     * Returns the order of each problem of an assignment, keyed by alias, in
+     * the order the progress page lists them.
+     *
+     * @param list<array{alias: string, problems: list<array{alias: string, order: int}>}> $assignmentsProblems
+     * @return array<string, int>
+     */
+    private static function getProblemsOrder(
+        array $assignmentsProblems,
+        string $assignmentAlias
+    ): array {
+        foreach ($assignmentsProblems as $assignment) {
+            if ($assignment['alias'] !== $assignmentAlias) {
+                continue;
+            }
+            $order = [];
+            foreach ($assignment['problems'] as $problem) {
+                $order[$problem['alias']] = $problem['order'];
+            }
+            return $order;
+        }
+        return [];
+    }
+
+    public function testStudentsProgressUpdatedAfterAddingAndRemovingProblems() {
+        $problemsData = [];
+        for ($i = 0; $i < 2; $i++) {
+            $problemsData[] = \OmegaUp\Test\Factories\Problem::createProblem();
+        }
+
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithOneAssignment();
+        $courseAlias = $courseData['course_alias'];
+        $assignmentAlias = $courseData['assignment_alias'];
+        $login = self::login($courseData['admin']);
+
+        \OmegaUp\Test\Factories\Course::addProblemsToAssignment(
+            $login,
+            $courseAlias,
+            $assignmentAlias,
+            [$problemsData[0]]
+        );
+
+        // Fill the cache with an assignment that only has the first problem.
+        $payload = self::getStudentsProgressPayload(
+            $login,
+            $courseAlias
+        );
+        $this->assertSame(
+            [$problemsData[0]['problem']->alias],
+            array_keys(
+                self::getProblemsOrder(
+                    $payload['assignmentsProblems'],
+                    $assignmentAlias
+                )
+            )
+        );
+
+        // Adding a problem must be reflected in the students progress.
+        \OmegaUp\Test\Factories\Course::addProblemsToAssignment(
+            $login,
+            $courseAlias,
+            $assignmentAlias,
+            [$problemsData[1]]
+        );
+        $payload = self::getStudentsProgressPayload(
+            $login,
+            $courseAlias
+        );
+        $this->assertSame(
+            [
+                $problemsData[0]['problem']->alias,
+                $problemsData[1]['problem']->alias,
+            ],
+            array_keys(
+                self::getProblemsOrder(
+                    $payload['assignmentsProblems'],
+                    $assignmentAlias
+                )
+            )
+        );
+
+        // Removing a problem must be reflected as well.
+        \OmegaUp\Controllers\Course::apiRemoveProblem(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'course_alias' => $courseAlias,
+            'assignment_alias' => $assignmentAlias,
+            'problem_alias' => $problemsData[0]['problem']->alias,
+        ]));
+        $payload = self::getStudentsProgressPayload(
+            $login,
+            $courseAlias
+        );
+        $this->assertSame(
+            [$problemsData[1]['problem']->alias],
+            array_keys(
+                self::getProblemsOrder(
+                    $payload['assignmentsProblems'],
+                    $assignmentAlias
+                )
+            )
+        );
+    }
+
+    public function testStudentsProgressUpdatedAfterReorderingProblems() {
+        $problemsData = [];
+        for ($i = 0; $i < 2; $i++) {
+            $problemsData[] = \OmegaUp\Test\Factories\Problem::createProblem();
+        }
+
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithOneAssignment();
+        $courseAlias = $courseData['course_alias'];
+        $assignmentAlias = $courseData['assignment_alias'];
+        $login = self::login($courseData['admin']);
+
+        \OmegaUp\Test\Factories\Course::addProblemsToAssignment(
+            $login,
+            $courseAlias,
+            $assignmentAlias,
+            $problemsData
+        );
+        $firstAlias = $problemsData[0]['problem']->alias;
+        $secondAlias = $problemsData[1]['problem']->alias;
+
+        $payload = self::getStudentsProgressPayload(
+            $login,
+            $courseAlias
+        );
+        $order = self::getProblemsOrder(
+            $payload['assignmentsProblems'],
+            $assignmentAlias
+        );
+        $this->assertLessThan($order[$secondAlias], $order[$firstAlias]);
+
+        \OmegaUp\Controllers\Course::apiUpdateProblemsOrder(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'course_alias' => $courseAlias,
+                'assignment_alias' => $assignmentAlias,
+                'problems' => json_encode([$secondAlias, $firstAlias]),
+            ])
+        );
+
+        $payload = self::getStudentsProgressPayload(
+            $login,
+            $courseAlias
+        );
+        $order = self::getProblemsOrder(
+            $payload['assignmentsProblems'],
+            $assignmentAlias
+        );
+        $this->assertLessThan($order[$firstAlias], $order[$secondAlias]);
+    }
+
+    public function testStudentsProgressUpdatedAfterReorderingAssignments() {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithAssignments(
+            2
+        );
+        $courseAlias = $courseData['course_alias'];
+        [$firstAlias, $secondAlias] = $courseData['assignment_aliases'];
+        $login = self::login($courseData['admin']);
+
+        // Only assignments with problems are listed in the progress page.
+        foreach ([$firstAlias, $secondAlias] as $assignmentAlias) {
+            \OmegaUp\Test\Factories\Course::addProblemsToAssignment(
+                $login,
+                $courseAlias,
+                $assignmentAlias,
+                [\OmegaUp\Test\Factories\Problem::createProblem()]
+            );
+        }
+
+        $getAssignmentsOrder = function () use ($login, $courseAlias) {
+            $payload = self::getStudentsProgressPayload(
+                $login,
+                $courseAlias
+            );
+            $order = [];
+            foreach ($payload['assignmentsProblems'] as $assignment) {
+                $order[$assignment['alias']] = $assignment['order'];
+            }
+            return $order;
+        };
+
+        $order = $getAssignmentsOrder();
+        $this->assertLessThan($order[$secondAlias], $order[$firstAlias]);
+
+        \OmegaUp\Controllers\Course::apiUpdateAssignmentsOrder(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'course_alias' => $courseAlias,
+                'assignments' => json_encode([$secondAlias, $firstAlias]),
+            ])
+        );
+
+        $order = $getAssignmentsOrder();
+        $this->assertLessThan($order[$firstAlias], $order[$secondAlias]);
+    }
+
+    public function testStudentsProgressUpdatedAfterAcceptingRegistration() {
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithOneAssignment(
+            admissionMode: \OmegaUp\Controllers\Course::ADMISSION_MODE_REGISTRATION
+        );
+        $courseAlias = $courseData['course_alias'];
+
+        ['identity' => $student] = \OmegaUp\Test\Factories\User::createUser();
+        $studentLogin = self::login($student);
+        \OmegaUp\Controllers\Course::apiRegisterForCourse(
+            new \OmegaUp\Request([
+                'auth_token' => $studentLogin->auth_token,
+                'course_alias' => $courseAlias,
+            ])
+        );
+
+        $adminLogin = self::login($courseData['admin']);
+        $payload = self::getStudentsProgressPayload(
+            $adminLogin,
+            $courseAlias
+        );
+        $this->assertSame([], $payload['students']);
+
+        \OmegaUp\Controllers\Course::apiArbitrateRequest(
+            new \OmegaUp\Request([
+                'auth_token' => $adminLogin->auth_token,
+                'course_alias' => $courseAlias,
+                'username' => $student->username,
+                'resolution' => true,
+            ])
+        );
+
+        $payload = self::getStudentsProgressPayload(
+            $adminLogin,
+            $courseAlias
+        );
+        $this->assertSame(
+            [$student->username],
+            array_map(
+                fn ($progress) => $progress['username'],
+                $payload['students']
+            )
+        );
+    }
 }
