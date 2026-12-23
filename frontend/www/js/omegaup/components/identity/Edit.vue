@@ -44,6 +44,7 @@
               <select
                 v-model="selectedIdentity.country_id"
                 class="form-control"
+                @change="onCountryChange"
               >
                 <option
                   v-for="country in countries"
@@ -59,6 +60,7 @@
             <label class="d-block">
               {{ T.profileState }}
               <select v-model="selectedIdentity.state_id" class="form-control">
+                <option value="">{{ T.wordsSelect }}</option>
                 <option
                   v-for="[code, state] in Object.entries(countryStates)"
                   :key="code"
@@ -190,6 +192,9 @@ export default defineComponent({
     },
   },
   methods: {
+    onCountryChange(): void {
+      this.selectedIdentity.state_id = '';
+    },
     onEditMember(): void {
       this.$emit('edit-identity-member', {
         originalUsername: this.identity?.username,
