@@ -84,6 +84,7 @@ export namespace omegaup {
     ContestHasNotStarted,
     EventCountdown,
     WaitBetweenUploadsSeconds,
+    RunCooldown,
   }
 
   export enum SortOrder {

@@ -59,6 +59,10 @@ export default defineComponent({
           return ui.formatString(T.arenaCourseAssignmentWillBeginIn, {
             time: time.formatDelta(this.timeLeft),
           });
+        case omegaup.CountdownFormat.RunCooldown:
+          return ui.formatString(T.ephemeralGraderRunCooldown, {
+            seconds: Math.max(0, Math.ceil(this.timeLeft / 1000)),
+          });
         default:
           return '';
       }
