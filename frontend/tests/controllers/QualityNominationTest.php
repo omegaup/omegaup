@@ -1283,6 +1283,60 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * `quality` and `difficulty` in a suggestion must be actual integers in
+     * [0, 4]. Strings, floats and booleans used to pass the range-only check
+     * because of PHP's loose comparisons, and then crashed the
+     * `aggregate_feedback` cron.
+     */
+    public function testSuggestionRejectsNonIntegerVotes() {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+            $problemData,
+            $identity
+        );
+        \OmegaUp\Test\Factories\Run::gradeRun($runData);
+
+        $login = self::login($identity);
+        $invalidVotes = ['3', 2.5, true, 5, -1];
+        foreach (['quality', 'difficulty'] as $field) {
+            foreach ($invalidVotes as $vote) {
+                try {
+                    \OmegaUp\Controllers\QualityNomination::apiCreate(
+                        new \OmegaUp\Request([
+                            'auth_token' => $login->auth_token,
+                            'problem_alias' => $problemData['request']['problem_alias'],
+                            'nomination' => 'suggestion',
+                            'contents' => json_encode([$field => $vote]),
+                        ])
+                    );
+                    $this->fail(
+                        "{$field}=" . json_encode(
+                            $vote
+                        ) . ' should have been rejected'
+                    );
+                } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+                    $this->assertSame('parameterInvalid', $e->getMessage());
+                }
+            }
+        }
+
+        // A valid integer vote is still accepted.
+        $response = \OmegaUp\Controllers\QualityNomination::apiCreate(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'nomination' => 'suggestion',
+                'contents' => json_encode([
+                    'quality' => 4,
+                    'difficulty' => 0,
+                ]),
+            ])
+        );
+        $this->assertArrayHasKey('qualitynomination_id', $response);
+    }
+
+    /**
      * User who tried a problem but couldn't solve it yet (non AC, CE, JE verdicts),
      * should be able to send a dismissal or suggestion for it adding the before_ac
      * flag on nomination contents.
