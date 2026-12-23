@@ -1,8 +1,17 @@
 const contextParameter = 'problem_list';
+// Each row repeats the page's aliases. Limit this to the default page size.
+const maxAliases = 100;
 
 export interface ProblemNavigation {
   previous: string | null;
   next: string | null;
+}
+
+export function getNavigationContext(
+  problems: { alias: string }[],
+): string | null {
+  if (problems.length > maxAliases) return null;
+  return problems.map((problem) => problem.alias).join(',');
 }
 
 export function problemUrl(alias: string, context: string | null): string {
@@ -21,6 +30,7 @@ export function getProblemNavigation(
   const [context] = contexts;
   const aliases = context.split(',');
   if (
+    aliases.length > maxAliases ||
     !aliases.every((item) => /^[a-zA-Z0-9_-]{1,32}$/.test(item)) ||
     new Set(aliases).size !== aliases.length
   ) {

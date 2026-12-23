@@ -4,8 +4,8 @@ import problem_List from '../components/problem/List.vue';
 import { getProblemNavigation, problemUrl } from './listNavigation';
 
 describe('problem list navigation', () => {
-  it('navigates between the rendered links in result order and stops at the page boundaries', async () => {
-    const problems = ['trees', 'arrays', 'graphs'].map((alias, i) => ({
+  function renderList(aliases: string[]) {
+    const problems = aliases.map((alias, i) => ({
       alias,
       title: alias,
       problem_id: i + 1,
@@ -25,6 +25,11 @@ describe('problem list navigation', () => {
       ),
       (link) => new URL(link.href),
     );
+    return { list, problems, links };
+  }
+
+  it('navigates between the rendered links in result order and stops at the page boundaries', async () => {
+    const { list, problems, links } = renderList(['trees', 'arrays', 'graphs']);
     const [first, middle, last] = links;
     expect(middle.searchParams.get('problem_list')).toBe('trees,arrays,graphs');
     expect(links.map((link) => link.pathname)).toEqual([
@@ -56,6 +61,21 @@ describe('problem list navigation', () => {
     expect(getProblemNavigation('trees', first.search)?.next).toBe(
       middle.pathname + middle.search,
     );
+  });
+
+  it('keeps navigation for 100 aliases and uses plain links for 101', () => {
+    const aliases = Array.from({ length: 100 }, (_, i) => `p${i}`);
+    const { links } = renderList(aliases);
+    expect(links[0].searchParams.get('problem_list')).toBe(aliases.join(','));
+
+    const oversized = [...aliases, 'extra'];
+    const page = renderList(oversized);
+    expect(page.links.map((link) => link.pathname + link.search)).toEqual(
+      oversized.map((alias) => `/arena/problem/${alias}/`),
+    );
+    expect(
+      getProblemNavigation('p0', `?problem_list=${oversized.join(',')}`),
+    ).toBeNull();
   });
 
   it.each([

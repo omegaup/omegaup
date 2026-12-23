@@ -66,6 +66,7 @@ import { Vue, Component, Prop } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
+import { getNavigationContext } from '../../problem/listNavigation';
 
 import problem_FinderWizard from './FinderWizard.vue';
 import problem_SearchBar from './SearchBar.vue';
@@ -103,8 +104,8 @@ export default class List extends Vue {
   omegaup = omegaup;
   showFinderWizard = false;
 
-  get navigationContext(): string {
-    return this.problems.map((problem) => problem.alias).join(',');
+  get navigationContext(): string | null {
+    return getNavigationContext(this.problems);
   }
 
   wizardSearch(queryParameters: omegaup.QueryParameters): void {
