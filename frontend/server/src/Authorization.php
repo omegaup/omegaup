@@ -724,9 +724,10 @@ class Authorization {
         }
 
         // Members of a group the admin added to the contest don't need to
-        // register, the same as in private contests.
+        // register, the same as in private contests. This access comes first,
+        // so a pending or rejected request doesn't take it away.
         if (
-            \OmegaUp\Authorization::canSubmitToProblemset(
+            \OmegaUp\Authorization::hasExplicitProblemsetAccess(
                 $identity,
                 \OmegaUp\DAO\Problemsets::getByPK(
                     intval($contest->problemset_id)
@@ -752,7 +753,21 @@ class Authorization {
             return false;
         }
         return self::isAdmin($identity, $problemset) ||
-            \OmegaUp\DAO\GroupRoles::isContestant(
+            self::hasExplicitProblemsetAccess($identity, $problemset);
+    }
+
+    /**
+     * Whether the identity was added to the problemset as a contestant,
+     * through a group or a team group, rather than by its own registration.
+     */
+    public static function hasExplicitProblemsetAccess(
+        \OmegaUp\DAO\VO\Identities $identity,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset
+    ): bool {
+        if (is_null($problemset) || is_null($problemset->acl_id)) {
+            return false;
+        }
+        return \OmegaUp\DAO\GroupRoles::isContestant(
                 intval($identity->identity_id),
                 $problemset->acl_id
             ) ||

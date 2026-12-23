@@ -591,6 +591,97 @@ class RegisterToContestTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
+    /**
+     * A user whose registration request is still pending, and who is then
+     * added through a group, is in: the group takes precedence over the
+     * request.
+     */
+    public function testGroupAccessWinsOverPendingRequest() {
+        $this->assertGroupAccessWinsOverRequest(resolution: null);
+    }
+
+    /**
+     * Same as above, for a request the admin rejected before adding the
+     * group.
+     */
+    public function testGroupAccessWinsOverRejectedRequest() {
+        $this->assertGroupAccessWinsOverRequest(resolution: false);
+    }
+
+    private function assertGroupAccessWinsOverRequest(?bool $resolution): void {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData
+        );
+        $contestAlias = strval($contestData['request']['alias']);
+
+        $adminLogin = self::login($contestData['director']);
+        \OmegaUp\Controllers\Contest::apiUpdate(new \OmegaUp\Request([
+            'contest_alias' => $contestAlias,
+            'admission_mode' => 'registration',
+            'auth_token' => $adminLogin->auth_token,
+        ]));
+
+        ['identity' => $member] = \OmegaUp\Test\Factories\User::createUser();
+        $memberLogin = self::login($member);
+        \OmegaUp\Controllers\Contest::apiRegisterForContest(
+            new \OmegaUp\Request([
+                'contest_alias' => $contestAlias,
+                'auth_token' => $memberLogin->auth_token,
+            ])
+        );
+
+        $adminLogin = self::login($contestData['director']);
+        if (!is_null($resolution)) {
+            \OmegaUp\Controllers\Contest::apiArbitrateRequest(
+                new \OmegaUp\Request([
+                    'contest_alias' => $contestAlias,
+                    'username' => $member->username,
+                    'resolution' => $resolution,
+                    'auth_token' => $adminLogin->auth_token,
+                ])
+            );
+        }
+
+        $groupData = \OmegaUp\Test\Factories\Groups::createGroup(
+            login: $adminLogin
+        );
+        \OmegaUp\Test\Factories\Groups::addUserToGroup(
+            $groupData,
+            $member,
+            $adminLogin
+        );
+        \OmegaUp\Controllers\Contest::apiAddGroup(new \OmegaUp\Request([
+            'contest_alias' => $contestAlias,
+            'group' => $groupData['group']->alias,
+            'auth_token' => $adminLogin->auth_token,
+        ]));
+
+        // The intro shows the member as accepted, not pending or rejected.
+        $memberLogin = self::login($member);
+        $details = \OmegaUp\Controllers\Contest::apiPublicDetails(
+            new \OmegaUp\Request([
+                'contest_alias' => $contestAlias,
+                'auth_token' => $memberLogin->auth_token,
+            ])
+        );
+        $this->assertTrue($details['user_registration_requested']);
+        $this->assertTrue($details['user_registration_answered']);
+        $this->assertTrue($details['user_registration_accepted']);
+
+        // And the member can enter the contest.
+        $request = new \OmegaUp\Request([
+            'contest_alias' => $contestAlias,
+            'auth_token' => $memberLogin->auth_token,
+        ]);
+        $response = \OmegaUp\Controllers\Contest::apiOpen($request);
+        $this->assertSame('ok', $response['status']);
+        $details = \OmegaUp\Controllers\Contest::apiDetails($request);
+        $this->assertSame($contestAlias, $details['alias']);
+    }
+
     private function assertIdentitiesAreInCorrectList(
         $contestants,
         bool $isInvited,

@@ -1911,6 +1911,22 @@ class Contest extends \OmegaUp\Controllers\Controller {
             !is_null($identity) &&
             $contest['admission_mode'] === 'registration'
         ) {
+            if (
+                \OmegaUp\Authorization::hasExplicitProblemsetAccess(
+                    $identity,
+                    \OmegaUp\DAO\Problemsets::getByPK(
+                        intval($contest['problemset_id'])
+                    )
+                )
+            ) {
+                // Added through a group: already in, whatever happened to a
+                // registration request they may have sent.
+                $contest['user_registration_requested'] = true;
+                $contest['user_registration_answered'] = true;
+                $contest['user_registration_accepted'] = true;
+                return $contest;
+            }
+
             $registration = \OmegaUp\DAO\ProblemsetIdentityRequest::getByPK(
                 $identity->identity_id,
                 $contest['problemset_id']
@@ -1918,20 +1934,7 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
             $contest['user_registration_requested'] = !is_null($registration);
 
-            if (
-                is_null($registration) &&
-                \OmegaUp\Authorization::canSubmitToProblemset(
-                    $identity,
-                    \OmegaUp\DAO\Problemsets::getByPK(
-                        intval($contest['problemset_id'])
-                    )
-                )
-            ) {
-                // Added through a group: already in, without registering.
-                $contest['user_registration_requested'] = true;
-                $contest['user_registration_answered'] = true;
-                $contest['user_registration_accepted'] = true;
-            } elseif (is_null($registration)) {
+            if (is_null($registration)) {
                 $contest['user_registration_answered'] = false;
             } else {
                 $contest['user_registration_answered'] = !is_null(
