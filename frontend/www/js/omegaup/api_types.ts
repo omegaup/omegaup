@@ -3533,6 +3533,7 @@ export namespace types {
       scoreboard?: types.Scoreboard;
       scoreboardEvents?: types.ScoreboardEvent[];
     };
+    practiceScores: { [key: string]: number };
     problems: types.NavbarProblemsetProblem[];
     shouldShowFirstAssociatedIdentityRunWarning: boolean;
     submissionDeadline?: Date;
@@ -5803,6 +5804,10 @@ export namespace messages {
   };
   export type ContestOpenRequest = { [key: string]: any };
   export type ContestOpenResponse = {};
+  export type ContestPracticeScoresRequest = { [key: string]: any };
+  export type ContestPracticeScoresResponse = {
+    practiceScores: { [key: string]: number };
+  };
   export type ContestProblemChangeLogsRequest = { [key: string]: any };
   export type _ContestProblemChangeLogsServerResponse = any;
   export type ContestProblemChangeLogsResponse = {
@@ -6855,6 +6860,9 @@ export namespace controllers {
     open: (
       params?: messages.ContestOpenRequest,
     ) => Promise<messages.ContestOpenResponse>;
+    practiceScores: (
+      params?: messages.ContestPracticeScoresRequest,
+    ) => Promise<messages.ContestPracticeScoresResponse>;
     problemChangeLogs: (
       params?: messages.ContestProblemChangeLogsRequest,
     ) => Promise<messages.ContestProblemChangeLogsResponse>;

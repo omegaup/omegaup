@@ -65,6 +65,7 @@
   - [`/api/contest/listParticipating/`](#apicontestlistparticipating)
   - [`/api/contest/myList/`](#apicontestmylist)
   - [`/api/contest/open/`](#apicontestopen)
+  - [`/api/contest/practiceScores/`](#apicontestpracticescores)
   - [`/api/contest/problemChangeLogs/`](#apicontestproblemchangelogs)
   - [`/api/contest/problemClarifications/`](#apicontestproblemclarifications)
   - [`/api/contest/problems/`](#apicontestproblems)
@@ -1505,6 +1506,25 @@ Joins a contest - explicitly adds a identity to a contest.
 ### Returns
 
 _Nothing_
+
+## `/api/contest/practiceScores/`
+
+### Description
+
+Returns the best practice score, from 0 to 1, that the current user got
+in each attempted problem after the contest ended.
+
+### Parameters
+
+| Name            | Type     | Description | Required |
+| --------------- | -------- | ----------- | -------- |
+| `contest_alias` | `string` |             | ✓        |
+
+### Returns
+
+| Name             | Type                         |
+| ---------------- | ---------------------------- |
+| `practiceScores` | `{ [key: string]: number; }` |
 
 ## `/api/contest/problemChangeLogs/`
 

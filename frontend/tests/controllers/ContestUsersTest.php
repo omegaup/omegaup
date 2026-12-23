@@ -587,6 +587,255 @@ class ContestUsersTest extends \OmegaUp\Test\ControllerTestCase {
         );
     }
 
+    public function testPracticeScoresUseOnlyTheCurrentUsersPostContestPracticeRuns(): void {
+        $now = \OmegaUp\Time::get();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => new \OmegaUp\Timestamp($now - 7200),
+                'finishTime' => new \OmegaUp\Timestamp($now - 3600),
+                'admissionMode' => 'public',
+            ])
+        );
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        \OmegaUp\Test\Factories\Contest::addProblemToContest(
+            $problemData,
+            $contestData,
+            points: 40
+        );
+        ['identity' => $contestant] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $otherUser] = \OmegaUp\Test\Factories\User::createUser();
+
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $contestant,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 7200)
+        );
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $otherUser,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 600)
+        );
+        \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+            $contestant,
+            $problemData,
+            gmdate('Y-m-d H:i:s', $now - 600),
+            points: 0.5,
+            verdict: 'PA'
+        );
+
+        $login = self::login($contestant);
+        $request = [
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+        ];
+        $expected = [$problemData['problem']->alias => 0.5];
+        $payload = \OmegaUp\Controllers\Contest::getContestPracticeDetailsForTypeScript(
+            new \OmegaUp\Request($request)
+        )['templateProperties']['payload'];
+        $this->assertEquals($expected, $payload['practiceScores']);
+        $this->assertEquals(
+            $expected,
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request($request)
+            )['practiceScores']
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: list<array{groups?: array<string, float>, score: float, version?: string}>, 2: float}>
+     */
+    public function practiceScoresByScoreModeProvider(): array {
+        return [
+            'partial keeps the best run' => [
+                'partial',
+                [['score' => 0.6], ['score' => 0.3]],
+                0.6,
+            ],
+            'all_or_nothing gives no partial credit' => [
+                'all_or_nothing',
+                [['score' => 0.6], ['score' => 0.9]],
+                0.0,
+            ],
+            'all_or_nothing gives full credit' => [
+                'all_or_nothing',
+                [['score' => 1.0], ['score' => 0.9]],
+                1.0,
+            ],
+            'max_per_group adds the best score of each group' => [
+                'max_per_group',
+                [
+                    [
+                        'score' => 0.4,
+                        'groups' => ['easy' => 0.4, 'hard' => 0.0],
+                    ],
+                    [
+                        'score' => 0.6,
+                        'groups' => ['easy' => 0.1, 'hard' => 0.5],
+                    ],
+                ],
+                0.9,
+            ],
+            'max_per_group does not mix problem versions' => [
+                'max_per_group',
+                [
+                    [
+                        'score' => 0.4,
+                        'groups' => ['easy' => 0.4, 'hard' => 0.0],
+                        'version' => str_repeat('a', 40),
+                    ],
+                    [
+                        'score' => 0.5,
+                        'groups' => ['easy' => 0.0, 'hard' => 0.5],
+                        'version' => str_repeat('b', 40),
+                    ],
+                ],
+                0.5,
+            ],
+        ];
+    }
+
+    /**
+     * @param list<array{groups?: array<string, float>, score: float, version?: string}> $runs
+     *
+     * @dataProvider practiceScoresByScoreModeProvider
+     */
+    public function testPracticeScoresFollowTheContestScoreMode(
+        string $scoreMode,
+        array $runs,
+        float $expectedScore
+    ): void {
+        $now = \OmegaUp\Time::get();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => new \OmegaUp\Timestamp($now - 7200),
+                'finishTime' => new \OmegaUp\Timestamp($now - 3600),
+                'scoreMode' => $scoreMode,
+            ])
+        );
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $unattemptedProblemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        foreach ([$problemData, $unattemptedProblemData] as $problem) {
+            \OmegaUp\Test\Factories\Contest::addProblemToContest(
+                $problem,
+                $contestData
+            );
+        }
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+
+        foreach ($runs as $i => $run) {
+            $verdict = $run['score'] == 1 ? 'AC' : 'PA';
+            $runData = \OmegaUp\Test\Factories\Run::createRunForSpecificProblem(
+                $identity,
+                $problemData,
+                gmdate('Y-m-d H:i:s', $now - 1800 + 300 * $i),
+                points: $run['score'],
+                verdict: $verdict
+            );
+            $groups = [];
+            foreach ($run['groups'] ?? [] as $groupName => $score) {
+                $groups[] = [
+                    'group_name' => $groupName,
+                    'score' => $score,
+                    'verdict' => $score > 0 ? 'AC' : 'WA',
+                ];
+            }
+            \OmegaUp\Test\Factories\Run::gradeRun(
+                runData: $runData,
+                points: $run['score'],
+                verdict: $verdict,
+                problemsetScoreMode: $scoreMode,
+                runScoreByGroups: $groups
+            );
+            if (isset($run['version'])) {
+                $submission = \OmegaUp\DAO\Submissions::getByGuid(
+                    $runData['response']['guid']
+                );
+                $currentRun = \OmegaUp\DAO\Runs::getByPK(
+                    $submission->current_run_id
+                );
+                $currentRun->version = $run['version'];
+                \OmegaUp\DAO\Runs::update($currentRun);
+            }
+        }
+
+        $login = self::login($identity);
+        $this->assertEqualsWithDelta(
+            [$problemData['problem']->alias => $expectedScore],
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'contest_alias' => $contestData['request']['alias'],
+                ])
+            )['practiceScores'],
+            0.0001
+        );
+    }
+
+    public function testPracticeScoresAreNotAvailableBeforeTheContestEnds(): void {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $login = self::login($identity);
+
+        try {
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'contest_alias' => $contestData['request']['alias'],
+                ])
+            );
+            $this->fail('Should have failed');
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            $this->assertSame('originalContestHasNotEnded', $e->getMessage());
+        }
+    }
+
+    public function testPracticeScoresRequireAccessToThePrivateContest(): void {
+        $now = \OmegaUp\Time::get();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'startTime' => new \OmegaUp\Timestamp($now - 7200),
+                'finishTime' => new \OmegaUp\Timestamp($now - 3600),
+                'admissionMode' => 'private',
+            ])
+        );
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $login = self::login($identity);
+        $request = [
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['request']['alias'],
+        ];
+
+        try {
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request($request)
+            );
+            $this->fail('Should have failed');
+        } catch (\OmegaUp\Exceptions\ForbiddenAccessException $e) {
+            $this->assertSame('userNotAllowed', $e->getMessage());
+        }
+
+        \OmegaUp\Test\Factories\Contest::addUser($contestData, $identity);
+        $this->assertSame(
+            [],
+            \OmegaUp\Controllers\Contest::apiPracticeScores(
+                new \OmegaUp\Request($request)
+            )['practiceScores']
+        );
+    }
+
+    public function testPracticeScoresRequireLogin(): void {
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+
+        $this->expectException(
+            \OmegaUp\Exceptions\UnauthorizedException::class
+        );
+        \OmegaUp\Controllers\Contest::apiPracticeScores(
+            new \OmegaUp\Request([
+                'contest_alias' => $contestData['request']['alias'],
+            ])
+        );
+    }
+
     public function testContestPracticeForNonRegisteredUsers() {
         // Get a contest in the past
         $startTime =  new \OmegaUp\Timestamp(\OmegaUp\Time::get() - 120 * 60);
