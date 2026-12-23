@@ -206,10 +206,11 @@ module.exports = {
                 /\/node_modules\/(@[^/]+\/[^/]+|[^@/][^/]*)/g,
               ),
             );
-            const packageName = matches[matches.length - 1][1].replace(
-              '/',
-              '-',
-            );
+            // Strip leading @ so html-webpack-plugin does not percent-encode
+            // the chunk filename in *.deps.json (which breaks ?ver= hashing).
+            const packageName = matches[matches.length - 1][1]
+              .replace(/^@/, '')
+              .replace('/', '-');
 
             return `npm.${packageName}`;
           },
