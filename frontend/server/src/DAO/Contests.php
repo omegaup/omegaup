@@ -35,19 +35,14 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                                 ';
 
     /** @var string */
-    private static $cteContestContestants = 'WITH pic AS (
+    private static $contestantsLateralJoin = 'INNER JOIN LATERAL (
         SELECT
-            pp.contest_id,
             COUNT(*) AS contestants
         FROM
-            Problemsets pp
-        INNER JOIN
             Problemset_Identities pi
-        ON
-            pp.problemset_id = pi.problemset_id
-        GROUP BY
-            pp.contest_id
-    )';
+        WHERE
+            pi.problemset_id = Contests.problemset_id
+    ) AS pic ON TRUE';
 
     final public static function getByAlias(string $alias): ?\OmegaUp\DAO\VO\Contests {
         $sql = 'SELECT ' .
@@ -492,11 +487,11 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
 
         $sql = '
             FROM
-                Contests
-            INNER JOIN
-                ACLs a ON a.acl_id = Contests.acl_id
-            INNER JOIN
-                Users u ON u.user_id = a.owner_id
+                Users u
+            STRAIGHT_JOIN
+                ACLs a ON a.owner_id = u.user_id
+            STRAIGHT_JOIN
+                Contests ON Contests.acl_id = a.acl_id
             INNER JOIN
                 Problemsets p ON p.problemset_id = Contests.problemset_id
             WHERE
@@ -592,19 +587,18 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
             $filter['type']
         );
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
-        $cteCountContestants = self::$cteContestContestants;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
         $sqlCount = '
             SELECT
                 COUNT(DISTINCT Contests.contest_id)
         ';
 
-        $select = "{$cteCountContestants}
-                    SELECT
+        $select = "SELECT
                         $columns,
                         p.scoreboard_url,
                         p.scoreboard_url_admin,
-                        COALESCE(contestants, 0) AS contestants,
+                        pic.contestants,
                         TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                         1 AS participating,
                         ANY_VALUE(organizer.username) AS organizer";
@@ -656,10 +650,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Identities AS organizer
             ON
                 a.owner_id = organizer.user_id
-            LEFT JOIN
-                pic
-            ON
-                pic.contest_id = Contests.contest_id
+            {$contestantsLateralJoin}
             WHERE
                 $recommendedCondition AND
                 $activeCondition AND
@@ -905,7 +896,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
         $filter = self::formatSearch($query);
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
-        $cteCountContestants = self::$cteContestContestants;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
         $sqlCount = "
                     SELECT
@@ -918,10 +909,9 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                         AND archived = 0
                     ";
 
-        $select = "{$cteCountContestants}
-                SELECT
+        $select = "SELECT
                     $columns,
-                    COALESCE(contestants, 0) AS contestants,
+                    pic.contestants,
                     ANY_VALUE(organizer.username) AS organizer,
                     TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                     (participating.identity_id IS NOT NULL) AS `participating`";
@@ -937,15 +927,12 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Identities AS organizer
             ON
                 a.owner_id = organizer.user_id
+            {$contestantsLateralJoin}
             LEFT JOIN
                 Problemset_Identities participating
             ON
                 Contests.problemset_id = participating.problemset_id AND
                 participating.identity_id = ?
-            LEFT JOIN
-                pic
-            ON
-                pic.contest_id = Contests.contest_id
             WHERE
                 $recommendedCheck  AND $endCheck AND $queryCheck
                 AND `admission_mode` IN ('public', 'registration')
@@ -1258,7 +1245,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
 
         $columns = \OmegaUp\DAO\Contests::$getContestsColumns;
-        $cteCountContestants = self::$cteContestContestants;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
         $sqlCount = "
                     SELECT
@@ -1273,10 +1260,9 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                         AND archived = 0
                     ";
 
-        $select = "{$cteCountContestants}
-                    SELECT
+        $select = "SELECT
                         $columns,
-                        COALESCE(contestants, 0) AS contestants,
+                        pic.contestants,
                         ANY_VALUE(organizer.username) AS organizer,
                         IF(
                             window_length IS NULL,
@@ -1300,10 +1286,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                     Identities AS organizer
                 ON
                     a.owner_id = organizer.user_id
-                LEFT JOIN
-                    pic
-                ON
-                    pic.contest_id = Contests.contest_id
+                {$contestantsLateralJoin}
                 WHERE
                     `admission_mode` IN ('public', 'registration')
                     AND $recommendedCheck
@@ -1372,7 +1355,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         );
         $filter = self::formatSearch($query);
         $queryCheck = \OmegaUp\DAO\Enum\FilteredStatus::sql($filter['type']);
-        $cteCountContestants = self::$cteContestContestants;
+        $contestantsLateralJoin = self::$contestantsLateralJoin;
 
         $sqlCount = "
                     SELECT
@@ -1383,10 +1366,9 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                         $recommendedCheck AND $endCheck AND $queryCheck AND archived = 0
                     ";
 
-        $select = "{$cteCountContestants}
-                    SELECT
+        $select = "SELECT
                         $columns,
-                        COALESCE(contestants, 0) AS contestants,
+                        pic.contestants,
                         ANY_VALUE(organizer.username) AS organizer,
                         TIMESTAMPDIFF(MINUTE, start_time, finish_time) AS duration_minutes,
                         TRUE AS participating";
@@ -1401,10 +1383,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                     Identities AS organizer
                 ON
                     a.owner_id = organizer.user_id
-                LEFT JOIN
-                    pic
-                ON
-                    pic.contest_id = Contests.contest_id
+                {$contestantsLateralJoin}
                 WHERE $recommendedCheck AND $endCheck AND $queryCheck AND archived = 0
                 ";
 
@@ -1623,6 +1602,11 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
     }
 
     /**
+     * Returns the activity (contest opens and submissions) that happened
+     * while the contest was running. Events logged before `start_time` or
+     * after `finish_time` (e.g. contestants practicing after the contest
+     * ended) are excluded so they don't pollute the report.
+     *
      * @return array{activity: list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int, name: null|string, time: \OmegaUp\Timestamp, username: string}>, totalRows: int}
      */
     public static function getActivityReport(
@@ -1649,6 +1633,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 User_Rank ur ON ur.user_id = i.user_id
             WHERE
                 pal.problemset_id = ?
+                AND pal.`time` BETWEEN ? AND ?
         ) UNION ALL (
             SELECT
                 i.username,
@@ -1672,7 +1657,16 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Problems p ON p.problem_id = s.problem_id
             WHERE
                 sl.problemset_id = ?
+                AND sl.`time` BETWEEN ? AND ?
         )';
+        $params = [
+            $contest->problemset_id,
+            $contest->start_time,
+            $contest->finish_time,
+            $contest->problemset_id,
+            $contest->start_time,
+            $contest->finish_time,
+        ];
 
         $sqlOrder = ' ORDER BY time DESC';
 
@@ -1687,18 +1681,16 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         /** @var int */
         $totalRows = \OmegaUp\MySQLConnection::getInstance()->GetOne(
             $sqlCount,
-            [$contest->problemset_id, $contest->problemset_id]
+            $params
         );
 
         /** @var list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int, name: null|string, time: \OmegaUp\Timestamp, username: string}> */
         $activity = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql . $sqlOrder . $sqlLimit,
-            [
-                $contest->problemset_id,
-                $contest->problemset_id,
+            array_merge($params, [
                 max(0, $page - 1) * $rowsPerPage,
                 $rowsPerPage,
-            ]
+            ])
         );
 
         return [

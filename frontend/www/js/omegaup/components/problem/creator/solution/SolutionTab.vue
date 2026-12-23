@@ -27,7 +27,7 @@
           ></omegaup-markdown>
         </div>
       </div>
-      <div class="row">
+      <div class="row mt-3">
         <div class="col-md-12">
           <button
             v-if="!hideSaveButton"
@@ -123,6 +123,7 @@ export default class SolutionTab extends Vue {
   }
 
   startIntroGuide() {
+    if (this.hideSaveButton) return;
     if (!this.$cookies.get('has-visited-solution-tab')) {
       introJs()
         .setOptions({

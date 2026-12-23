@@ -447,7 +447,7 @@ int main() {
         problem: {
           ...problem,
           karel_problem: true,
-          languages: ['kp', 'kj'],
+          languages: ['kp', 'kj', 'rk'],
         },
         runDetailsData,
         user,
@@ -464,6 +464,39 @@ int main() {
     });
 
     expect(wrapper.findComponent(arena_EphemeralGrader).exists()).toBe(false);
+    expect(wrapper.find('.karel-js-link a').attributes('href')).toBe(
+      '/rekarel/',
+    );
+    expect(wrapper.find('.karel-js-link a').text()).toContain(T.openInReKarel);
+  });
+
+  it('Should link legacy Karel problems to karel.js', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        initialTab: 'problems',
+        problem: {
+          ...problem,
+          karel_problem: true,
+          languages: ['kp', 'kj'],
+        },
+        runDetailsData,
+        user,
+        nominationStatus,
+        activeTab: 'problems',
+        runs,
+        allRuns: runs,
+        clarifications: [] as types.Clarification[],
+        histogram,
+        showNewRunWindow: false,
+        publicTags: [],
+        shouldShowTabs: true,
+      },
+    });
+
+    expect(wrapper.find('.karel-js-link a').attributes('href')).toBe(
+      '/karel.js/',
+    );
+    expect(wrapper.find('.karel-js-link a').text()).toContain(T.openInKarelJs);
   });
 
   it('Should update selected tab when activeTab prop changes', async () => {
@@ -492,5 +525,31 @@ int main() {
     expect(wrapper.find('a[aria-controls="problems"]').classes()).not.toContain(
       'active',
     );
+  });
+
+  it('Should emit replaceState flag when dismissing popup vs selecting tab', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        problem,
+        user: { loggedIn: true, admin: true, reviewer: false },
+        nominationStatus,
+        activeTab: 'runs',
+        runs: [],
+        allRuns: [],
+        clarifications: [] as types.Clarification[],
+        histogram,
+        shouldShowTabs: true,
+      },
+    });
+
+    await wrapper.find('a[aria-controls="problems"]').trigger('click');
+    const emittedEvents = wrapper.emitted('update:activeTab');
+    expect(emittedEvents).toBeTruthy();
+    expect(emittedEvents?.[0]).toEqual(['problems', 'problems']);
+
+    (wrapper.vm as InstanceType<typeof problem_Details> & {
+      onPopupDismissed: () => void;
+    }).onPopupDismissed();
+    expect(emittedEvents?.[1]).toEqual(['problems', { replaceState: true }]);
   });
 });

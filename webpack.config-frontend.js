@@ -19,8 +19,12 @@ module.exports = {
       './frontend/www/js/omegaup/omegaup-legacy.js',
     ],
     activity_feed: './frontend/www/js/omegaup/activity/feed.ts',
+    admin_carousel: './frontend/www/js/omegaup/admin/carousel.ts',
+    admin_crons: './frontend/www/js/omegaup/admin/crons.ts',
+    admin_operations_dashboard: './frontend/www/js/omegaup/admin/operations.ts',
     admin_roles: './frontend/www/js/omegaup/admin/roles.ts',
-    admin_settings: './frontend/www/js/omegaup/admin/settings.ts',
+    admin_role_catalog: './frontend/www/js/omegaup/admin/role_catalog.ts',
+    admin_global_settings: './frontend/www/js/omegaup/admin/settings.ts',
     admin_support: './frontend/www/js/omegaup/admin/support.ts',
     admin_user: './frontend/www/js/omegaup/admin/user.ts',
     arena_contest_contestant:
@@ -43,6 +47,7 @@ module.exports = {
     coder_of_the_month: './frontend/www/js/omegaup/coderofthemonth/index.ts',
     common_docs: './frontend/www/js/omegaup/common/docs.ts',
     common_footer: './frontend/www/js/omegaup/common/footer.ts',
+    common_help: './frontend/www/js/omegaup/common/help.ts',
     common_index: './frontend/www/js/omegaup/common/index.ts',
     common_navbar: './frontend/www/js/omegaup/common/navbar.ts',
     common_global_notifications:

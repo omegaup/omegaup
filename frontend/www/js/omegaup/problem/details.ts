@@ -236,7 +236,9 @@ OmegaUp.on('ready', async () => {
               contents: JSON.stringify(contents),
             }).catch(ui.apiError);
           },
-          'submit-demotion': (source: qualitynomination_Demotion) => {
+          'submit-demotion': (
+            source: InstanceType<typeof qualitynomination_Demotion>,
+          ) => {
             api.QualityNomination.create({
               problem_alias: payload.problem.alias,
               nomination: 'demotion',
@@ -285,7 +287,7 @@ OmegaUp.on('ready', async () => {
               .catch(ui.apiError);
           },
           'dismiss-promotion': (
-            source: qualitynomination_Promotion,
+            source: InstanceType<typeof qualitynomination_Promotion>,
             isDismissed: boolean,
           ) => {
             const contents: { before_ac?: boolean } = {};
@@ -381,10 +383,17 @@ OmegaUp.on('ready', async () => {
               })
               .catch(ui.apiError);
           },
-          'update:activeTab': (tabName: string) => {
+          'update:activeTab': (
+            tabName: string,
+            options?: { replaceState?: boolean },
+          ) => {
             problemDetailsView.activeTab = tabName;
             if (window.location.hash !== `#${tabName}`) {
-              pushLocationHash(`#${tabName}`);
+              if (options?.replaceState) {
+                history.replaceState({ tabName }, 'updateTab', `#${tabName}`);
+              } else {
+                pushLocationHash(`#${tabName}`);
+              }
             }
           },
           'redirect-login-page': () => {
