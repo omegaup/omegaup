@@ -1511,6 +1511,9 @@ _Nothing_
 
 ### Description
 
+Returns the best practice score, from 0 to 1, that the current user got
+in each attempted problem after the contest ended.
+
 ### Parameters
 
 | Name            | Type     | Description | Required |

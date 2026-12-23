@@ -1266,7 +1266,11 @@ class Contest extends \OmegaUp\Controllers\Controller {
     }
 
     /**
+     * Returns the best practice score, from 0 to 1, that the current user got
+     * in each attempted problem after the contest ended.
+     *
      * @return array{practiceScores: array<string, float>}
+     *
      * @omegaup-request-param string $contest_alias
      */
     public static function apiPracticeScores(\OmegaUp\Request $r): array {
