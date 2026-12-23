@@ -62,6 +62,11 @@
           >
         </div>
       </div>
+      <slot
+        v-if="problem.alias === activeProblem"
+        name="active-problem"
+        :problem="problem"
+      ></slot>
     </div>
   </div>
 </template>
