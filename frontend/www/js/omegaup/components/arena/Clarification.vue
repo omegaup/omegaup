@@ -43,15 +43,27 @@
     >
       <template v-if="clarification.answer">
         <span class="text-monospace text-dark">{{ clarification.answer }}</span>
+        <span v-if="clarification.public" class="badge badge-secondary ml-2">{{
+          T.wordsPublic
+        }}</span>
         <div v-if="!showUpdateAnswer" class="form-check mt-2 mt-xl-0">
           <label class="form-check-label">
             <input
-              v-model="showUpdateAnswer"
               class="form-check-input"
               type="checkbox"
+              @change="editAnswer"
             />
             {{ T.clarificationUpdateAnswer }}
           </label>
+          <button
+            v-if="!clarification.public"
+            class="btn btn-outline-primary btn-sm ml-2"
+            type="button"
+            data-make-clarification-public
+            @click="makePublic"
+          >
+            {{ T.clarificationMakePublic }}
+          </button>
         </div>
       </template>
       <form
@@ -79,7 +91,10 @@
           <textarea v-model="message" :placeholder="T.wordsAnswer"> </textarea>
         </div>
         <div class="d-flex justify-content-between w-100">
-          <div class="form-check mt-2 mt-xl-0">
+          <div
+            v-if="!clarification.answer && !clarification.public"
+            class="form-check mt-2 mt-xl-0"
+          >
             <label class="form-check-label">
               <input
                 v-model="isPublic"
@@ -89,7 +104,7 @@
               {{ T.wordsPublic }}
             </label>
           </div>
-          <button class="btn btn-primary btn-sm mt-2" type="submit">
+          <button class="btn btn-primary btn-sm mt-2 ml-auto" type="submit">
             {{ T.wordsSend }}
           </button>
         </div>
@@ -111,6 +126,7 @@
 import { defineComponent, PropType } from 'vue';
 import T from '../../lang';
 import { types } from '../../api_types';
+import type { ClarificationUpdate } from '../../arena/clarifications';
 import * as time from '../../time';
 import * as ui from '../../ui';
 
@@ -135,7 +151,7 @@ export default defineComponent({
     return {
       T,
       time,
-      isPublic: this.clarification.public,
+      isPublic: false,
       message: '',
       selectedResponse: 'yes',
       showUpdateAnswer: false,
@@ -189,16 +205,35 @@ export default defineComponent({
     },
   },
   methods: {
-    sendClarificationResponse(): void {
-      const response: types.Clarification = {
+    editAnswer(): void {
+      const answer = this.clarification.answer;
+      const preset = this.responses.find(({ text }) => text === answer);
+      this.selectedResponse = preset?.value ?? 'other';
+      this.message = answer ?? '';
+      this.showUpdateAnswer = true;
+    },
+    makePublic(): void {
+      if (!window.confirm(T.clarificationMakePublicConfirm)) {
+        return;
+      }
+      const response: ClarificationUpdate = {
         clarification_id: this.clarification.clarification_id,
-        author: this.clarification.author,
-        answer: this.responseText,
-        public: this.isPublic,
-        message: this.message,
-        problem_alias: this.clarification.problem_alias,
-        time: new Date(),
+        public: true,
       };
+      this.$emit('clarification-response', response);
+    },
+    sendClarificationResponse(): void {
+      const response: ClarificationUpdate = {
+        clarification_id: this.clarification.clarification_id,
+        answer: this.responseText,
+      };
+      if (
+        !this.clarification.answer &&
+        !this.clarification.public &&
+        this.isPublic
+      ) {
+        response.public = true;
+      }
       this.showUpdateAnswer = false;
       this.$emit('clarification-response', response);
     },

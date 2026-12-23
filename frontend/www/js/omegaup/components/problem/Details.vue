@@ -418,6 +418,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { SubmissionRequest } from '../../arena/submissions';
 import { ArenaCourseFeedback } from '../arena/Feedback.vue';
+import type { ClarificationUpdate } from '../../arena/clarifications';
 library.add(
   faExclamationTriangle,
   faEdit,
@@ -785,7 +786,7 @@ export default class ProblemDetails extends Vue {
     this.onPopupDismissed();
   }
 
-  onClarificationResponse(response: types.Clarification): void {
+  onClarificationResponse(response: ClarificationUpdate): void {
     this.$emit('clarification-response', {
       clarification: response,
       target: this,

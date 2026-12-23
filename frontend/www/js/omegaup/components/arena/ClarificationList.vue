@@ -94,11 +94,7 @@
             :selected="clarificationSelected(clarification.clarification_id)"
             :clarification="clarification"
             @clarification-response="
-              (response) =>
-                $emit('clarification-response', {
-                  ...response,
-                  message: clarification.message,
-                })
+              (response) => $emit('clarification-response', response)
             "
           ></omegaup-clarification>
         </tbody>

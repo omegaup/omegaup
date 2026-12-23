@@ -30,9 +30,15 @@ export type CourseClarificationRequest =
   | CourseClarificationWithProblem
   | CourseClarificationAllProblems;
 
+export interface ClarificationUpdate {
+  clarification_id: number;
+  answer?: string;
+  public?: boolean;
+}
+
 export interface ContestClarification {
   contestAlias: string;
-  clarification: types.Clarification;
+  clarification: ClarificationUpdate;
   contestClarificationRequest: ContestClarificationRequest;
 }
 
