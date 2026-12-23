@@ -3,7 +3,7 @@
 '''Mysql queries to generate messages for contests'''
 
 import datetime
-from typing import Dict, List, NamedTuple
+from typing import Dict, List, NamedTuple, Optional
 
 import mysql.connector
 import mysql.connector.cursor
@@ -132,10 +132,10 @@ def get_contests(
 def get_users_ids(
     cur: mysql.connector.cursor.MySQLCursorDict,
     usernames: List[str]
-) -> List[int]:
-    '''Returns a list of ids of the contestants.'''
+) -> Dict[str, Optional[int]]:
+    '''Returns a mapping of usernames to user ids (or None).'''
     if not usernames:
-        return []
+        return {}
     placeholders = ', '.join(['%s'] * len(usernames))
     cur.execute(f'''
         SELECT
@@ -146,8 +146,10 @@ def get_users_ids(
         WHERE
             username IN ({placeholders})''', tuple(usernames))
     results = cur.fetchall()
-    user_id_map = {row['username']: row['user_id'] for row in results}
-    return [user_id_map[username] for username in usernames]
+    user_id_map: Dict[str, Optional[int]] = {
+        row['username']: row['user_id'] for row in results
+    }
+    return {username: user_id_map.get(username) for username in usernames}
 
 
 def get_contest_title(
