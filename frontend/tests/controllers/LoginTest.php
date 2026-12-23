@@ -222,6 +222,52 @@ class LoginTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertNull($existingTokens);
     }
 
+    public function testExpireAuthTokensDeletesAllTokensOfIdentity() {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        ['identity' => $otherIdentity] = \OmegaUp\Test\Factories\User::createUser();
+
+        $tokens = [];
+        foreach (range(1, 2) as $i) {
+            $token = 'token-' . $i . '-' . uniqid();
+            $tokens[] = $token;
+            \OmegaUp\DAO\AuthTokens::replace(
+                new \OmegaUp\DAO\VO\AuthTokens([
+                    'user_id' => $identity->user_id,
+                    'identity_id' => $identity->identity_id,
+                    'token' => $token,
+                ])
+            );
+        }
+
+        $otherToken = 'token-other-' . uniqid();
+        \OmegaUp\DAO\AuthTokens::replace(
+            new \OmegaUp\DAO\VO\AuthTokens([
+                'user_id' => $otherIdentity->user_id,
+                'identity_id' => $otherIdentity->identity_id,
+                'token' => $otherToken,
+            ])
+        );
+
+        $this->assertSame(
+            count($tokens),
+            \OmegaUp\DAO\AuthTokens::expireAuthTokens(
+                intval($identity->identity_id)
+            )
+        );
+        $this->assertSame(
+            [],
+            \OmegaUp\DAO\AuthTokens::getByIdentityId(
+                intval($identity->identity_id)
+            )
+        );
+
+        $remainingTokens = \OmegaUp\DAO\AuthTokens::getByIdentityId(
+            intval($otherIdentity->identity_id)
+        );
+        $this->assertCount(1, $remainingTokens);
+        $this->assertSame($otherToken, $remainingTokens[0]->token);
+    }
+
     /**
      * Logins with empty passwords in DB are disabled
      */
