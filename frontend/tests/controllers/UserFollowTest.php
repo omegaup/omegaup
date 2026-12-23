@@ -382,4 +382,56 @@ class UserFollowTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertFalse($followStatus['isFollowing']);
         $this->assertSame(1, $followStatus['followersCount']);
     }
+
+    /**
+     * Identities created inside a group have no user, so they cannot follow
+     * or be followed. Their own profile still loads, with empty counters.
+     */
+    public function testFollowStatusIsEmptyForIdentityWithoutUser() {
+        [
+            'identity' => $creator,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creator);
+        $group = \OmegaUp\Test\Factories\Groups::createGroup(
+            $creator,
+            null,
+            null,
+            null,
+            $creatorLogin
+        );
+        $username = "{$group['group']->alias}:" . substr(
+            \OmegaUp\Test\Utils::createRandomString(),
+            -10
+        );
+        $password = \OmegaUp\Test\Utils::createRandomString();
+        \OmegaUp\Controllers\Identity::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'username' => $username,
+            'name' => $username,
+            'password' => $password,
+            'country_id' => 'MX',
+            'state_id' => 'QUE',
+            'gender' => 'male',
+            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'group_alias' => $group['group']->alias,
+        ]));
+        $identity = \OmegaUp\Controllers\Identity::resolveIdentity($username);
+        $this->assertNull($identity->user_id);
+        $identity->password = $password;
+        $login = self::login($identity);
+
+        $followStatus = \OmegaUp\Controllers\User::getProfileDetailsForTypeScript(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+            ])
+        )['templateProperties']['payload']['followStatus'];
+        $this->assertSame(
+            [
+                'followersCount' => 0,
+                'followingCount' => 0,
+                'isFollowing' => false,
+            ],
+            $followStatus
+        );
+    }
 }
