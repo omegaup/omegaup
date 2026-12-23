@@ -134,6 +134,7 @@ module.exports = {
     path: path.resolve(__dirname, './frontend/www/'),
     publicPath: '/',
     filename: 'js/dist/[name].js',
+    chunkFilename: 'js/dist/[name].[contenthash].js',
     library: '[name]',
     libraryTarget: 'umd',
 
@@ -198,13 +199,21 @@ module.exports = {
         },
         vendor: {
           name: (module) => {
-            const packageName = module.context.match(
-              /\/node_modules\/([^@/]+)/,
-            )[1];
+            // Take the last node_modules segment so pnpm's .pnpm directory is
+            // not treated as a single shared package name.
+            const matches = Array.from(
+              module.context.matchAll(
+                /\/node_modules\/(@[^/]+\/[^/]+|[^@/][^/]*)/g,
+              ),
+            );
+            const packageName = matches[matches.length - 1][1].replace(
+              '/',
+              '-',
+            );
 
             return `npm.${packageName}`;
           },
-          test: /\/node_modules\/[^@/]+/,
+          test: /\/node_modules\/(@[^/]+\/[^/]+|[^@/][^/]*)/,
           chunks: 'initial',
           minChunks: 2,
           minSize: 50 * 1024,
