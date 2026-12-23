@@ -63,19 +63,32 @@ describe('problem list navigation', () => {
     );
   });
 
+  function expectPlainLinks(aliases: string[]) {
+    const { links } = renderList(aliases);
+    expect(links.map((link) => link.pathname + link.search)).toEqual(
+      aliases.map((alias) => `/arena/problem/${alias}/`),
+    );
+    expect(
+      getProblemNavigation(aliases[0], `?problem_list=${aliases.join(',')}`),
+    ).toBeNull();
+  }
+
   it('keeps navigation for 100 aliases and uses plain links for 101', () => {
     const aliases = Array.from({ length: 100 }, (_, i) => `p${i}`);
     const { links } = renderList(aliases);
     expect(links[0].searchParams.get('problem_list')).toBe(aliases.join(','));
+    expectPlainLinks([...aliases, 'extra']);
+  });
 
-    const oversized = [...aliases, 'extra'];
-    const page = renderList(oversized);
-    expect(page.links.map((link) => link.pathname + link.search)).toEqual(
-      oversized.map((alias) => `/arena/problem/${alias}/`),
+  it('limits the encoded context to 1900 characters including %2C separators', () => {
+    const aliases = Array.from({ length: 75 }, (_, i) =>
+      String(i).padStart(22, 'p'),
     );
-    expect(
-      getProblemNavigation('p0', `?problem_list=${oversized.join(',')}`),
-    ).toBeNull();
+    const last = 'a'.repeat(25);
+    const { links } = renderList([...aliases, last]);
+    expect(links[0].search).toHaveLength('?problem_list='.length + 1900);
+    expect(getProblemNavigation(last, links[0].search)).not.toBeNull();
+    expectPlainLinks([...aliases, last + 'a']);
   });
 
   it.each([
