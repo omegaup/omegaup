@@ -1,5 +1,25 @@
 <template>
   <div class="mt-4">
+    <nav
+      v-if="navigation && !inContestOrCourse"
+      class="d-flex justify-content-between mb-3"
+      :aria-label="T.wordsProblems"
+    >
+      <b-button
+        variant="outline-secondary"
+        :href="navigation.previous || undefined"
+        :disabled="!navigation.previous"
+      >
+        {{ T.problemNavigationPrevious }}
+      </b-button>
+      <b-button
+        variant="outline-secondary"
+        :href="navigation.next || undefined"
+        :disabled="!navigation.next"
+      >
+        {{ T.problemNavigationNext }}
+      </b-button>
+    </nav>
     <ul v-if="shouldShowTabs" class="nav justify-content-center nav-tabs">
       <li
         v-for="tab in availableTabs"
@@ -386,6 +406,8 @@
 
 <script lang="ts">
 import { Vue, Component, Prop, Ref, Emit, Watch } from 'vue-property-decorator';
+import { BButton } from 'bootstrap-vue';
+import type { ProblemNavigation } from '../../problem/listNavigation';
 import { types } from '../../api_types';
 import T from '../../lang';
 import * as time from '../../time';
@@ -442,6 +464,7 @@ export enum PopupDisplayed {
 
 @Component({
   components: {
+    BButton,
     FontAwesomeIcon,
     'omegaup-problem-solution': problem_soltion,
     'omegaup-arena-clarification-list': arena_ClarificationList,
@@ -470,6 +493,7 @@ export default class ProblemDetails extends Vue {
   allRuns!: types.Run[];
   @Prop({ default: () => [] }) clarifications!: types.Clarification[];
   @Prop() problem!: types.ProblemInfo;
+  @Prop({ default: null }) navigation!: ProblemNavigation | null;
   @Prop({ default: true }) ephemeralGraderEnabled!: boolean;
   @Prop() solvers!: types.BestSolvers[];
   @Prop() user!: types.UserInfoForProblem;

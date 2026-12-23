@@ -19,11 +19,17 @@ export class ProblemPage {
       .scrollIntoView()
       .type(problemAlias + '{enter}');
 
-    cy.get('[data-problem-title-list]').first().should('contain', problemAlias);
+    cy.get('[data-problem-title-list]')
+      .first()
+      .should('have.attr', 'href')
+      .and('include', `/arena/problem/${problemAlias}/?problem_list=`);
   }
 
   openProblem(problemAlias: string): void {
-    cy.get(`a[href="/arena/problem/${problemAlias}/"]`).click();
+    cy.get(
+      `[data-problem-title-list][href^="/arena/problem/${problemAlias}/?problem_list="]`,
+    ).click();
+    cy.location('pathname').should('eq', `/arena/problem/${problemAlias}/`);
   }
 
   createRun(runOptions: RunOptions): void {

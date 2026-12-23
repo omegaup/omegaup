@@ -1600,6 +1600,8 @@ const translations: { [key: string]: string; } = {
   problemListNoResultsTitle: "(N0 pr0b13m5 f0und)",
   problemListShowAdminProblems: "(A150 5h0w pr0b13m5 I manag3)",
   problemListShowAdminProblemsAndDeleted: "(A150 5h0w pr0b13m5 I manag3 and d31373d pr0b13m5)",
+  problemNavigationNext: "(N3x7 pr0b13m)",
+  problemNavigationPrevious: "(Pr3vi0u5 pr0b13m)",
   problemNew: "(Cr3a73 pr0b13m)",
   problemNotFound: "(Pr0b13m n07 f0und.)",
   problemNotFoundInContest: "(Pr0b13m n07 f0und in c0n7357.)",

@@ -43,6 +43,7 @@
     <omegaup-problem-base-list
       v-else
       :problems="problems"
+      :navigation-context="navigationContext"
       :logged-in="loggedIn"
       :selected-tags="selectedTags"
       :pager-items="pagerItems"
@@ -72,6 +73,7 @@ import { Vue, Component, Prop } from 'vue-property-decorator';
 import { omegaup } from '../../omegaup';
 import T from '../../lang';
 import { types } from '../../api_types';
+import { getNavigationContext } from '../../problem/listNavigation';
 
 import problem_FinderWizard from './FinderWizard.vue';
 import common_EmptyState from '../common/EmptyState.vue';
@@ -110,6 +112,10 @@ export default class List extends Vue {
   T = T;
   omegaup = omegaup;
   showFinderWizard = false;
+
+  get navigationContext(): string | null {
+    return getNavigationContext(this.problems);
+  }
 
   wizardSearch(queryParameters: omegaup.QueryParameters): void {
     this.$emit('wizard-search', queryParameters);

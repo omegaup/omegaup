@@ -15,6 +15,7 @@ import * as api from '../api';
 import * as ui from '../ui';
 import * as time from '../time';
 import T from '../lang';
+import { getProblemNavigation } from './listNavigation';
 import {
   ContestClarification,
   refreshProblemClarifications,
@@ -35,6 +36,10 @@ import {
 OmegaUp.on('ready', async () => {
   const payload = types.payloadParsers.ProblemDetailsPayload();
   const commonPayload = types.payloadParsers.CommonPayload();
+  const navigation = getProblemNavigation(
+    payload.problem.alias,
+    window.location.search,
+  );
   const locationHash = window.location.hash.substr(1).split('/');
   const runs =
     payload.user.admin && payload.allRuns ? payload.allRuns : payload.runs;
@@ -99,6 +104,7 @@ OmegaUp.on('ready', async () => {
           activeTab: this.activeTab,
           allRuns: runsStore.state.runs,
           problem: payload.problem,
+          navigation,
           ephemeralGraderEnabled: commonPayload.ephemeralGraderEnabled,
           runs: myRunsStore.state.runs,
           solvers: payload.solvers,
