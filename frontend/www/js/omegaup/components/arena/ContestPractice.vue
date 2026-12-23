@@ -14,6 +14,7 @@
               :problems="problems"
               :active-problem="activeProblemAlias"
               :in-assignment="false"
+              :is-practice-mode="true"
               :digits-after-decimal-point="digitsAfterDecimalPoint"
               @disable-active-problem="activeProblem = null"
               @navigate-to-problem="onNavigateToProblem"

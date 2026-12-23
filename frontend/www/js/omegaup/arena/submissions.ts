@@ -18,6 +18,7 @@ interface RunSubmit {
   submitDelay: number;
   language: string;
   problemAlias: string;
+  onReady?: () => void;
 }
 
 interface SubmissionResponse {
@@ -38,6 +39,7 @@ export function submitRun({
   language,
   problemAlias,
   submitDelay,
+  onReady,
 }: RunSubmit): void {
   ui.reportEvent('submission', 'submit');
   const run: types.Run = {
@@ -60,7 +62,7 @@ export function submitRun({
     score: 0,
     language,
   };
-  updateRun({ run });
+  updateRun({ run, onReady });
 }
 
 export function submitRunFailed({
@@ -225,33 +227,57 @@ function displayRunDetails({
   };
 }
 
-export function updateRun({ run }: { run: types.Run }): void {
+export function updateRun({
+  run,
+  onReady,
+}: {
+  run: types.Run;
+  onReady?: () => void;
+}): void {
   trackRun({ run });
 
   if (run.status != 'ready') {
-    updateRunFallback({ run });
+    updateRunFallback({ run, onReady });
     return;
   }
+  onReady?.();
 }
 
-// Guids of the runs that have a status poll scheduled or in flight, so that
+// Runs that have a status poll scheduled or in flight, keyed by guid, so that
 // each pending run has a single polling chain no matter how many updates
-// (the submission, socket messages, admin actions) it receives.
-const runsWithPendingStatusPoll = new Set<string>();
+// (the submission, socket messages, admin actions) it receives. The value
+// holds the onReady callbacks to call once the run is ready.
+const runsWithPendingStatusPoll = new Map<string, (() => void)[]>();
 
-export function updateRunFallback({ run }: { run: types.Run }): void {
-  if (runsWithPendingStatusPoll.has(run.guid)) {
+export function updateRunFallback({
+  run,
+  onReady,
+}: {
+  run: types.Run;
+  onReady?: () => void;
+}): void {
+  const pendingCallbacks = runsWithPendingStatusPoll.get(run.guid);
+  if (pendingCallbacks) {
+    if (onReady) {
+      pendingCallbacks.push(onReady);
+    }
     return;
   }
-  runsWithPendingStatusPoll.add(run.guid);
+  runsWithPendingStatusPoll.set(run.guid, onReady ? [onReady] : []);
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
       .then((response) => {
         // Free the slot before updateRun(), which schedules the next poll if
         // the run is still pending.
+        const callbacks = runsWithPendingStatusPoll.get(run.guid) ?? [];
         runsWithPendingStatusPoll.delete(run.guid);
-        updateRun({ run: response });
+        updateRun({
+          run: response,
+          onReady: callbacks.length
+            ? () => callbacks.forEach((callback) => callback())
+            : undefined,
+        });
       })
       .catch((error) => {
         runsWithPendingStatusPoll.delete(run.guid);
