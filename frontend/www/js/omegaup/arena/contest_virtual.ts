@@ -109,13 +109,26 @@ OmegaUp.on('ready', async () => {
     })
       .then(time.remoteTimeAdapter)
       .then((scoreboard) => {
-        api.Problemset.scoreboardEvents({
-          problemset_id: originalContest?.problemset_id,
-        })
-          .then((response) => {
+        const originalEventsPromise: Promise<{
+          events: types.ScoreboardEvent[];
+        }> =
+          originalContest?.problemset_id != null
+            ? api.Problemset.scoreboardEvents({
+                problemset_id: originalContest.problemset_id,
+              })
+            : Promise.resolve({ events: [] });
+
+        Promise.all([
+          api.Problemset.scoreboardEvents({
+            problemset_id: contest.problemset_id,
+          }),
+          originalEventsPromise,
+        ])
+          .then(([virtualEventsResponse, originalEventsResponse]) => {
             onVirtualRankingChanged({
               scoreboard,
-              scoreboardEvents: response.events,
+              scoreboardEvents: virtualEventsResponse.events,
+              originalScoreboardEvents: originalEventsResponse.events,
               problems,
               startTime: contest.start_time,
               finishTime: contest.finish_time,
@@ -140,7 +153,8 @@ OmegaUp.on('ready', async () => {
   ) {
     onVirtualRankingChanged({
       scoreboard: payload.scoreboard,
-      scoreboardEvents: payload.original.scoreboardEvents,
+      scoreboardEvents: payload.scoreboardEvents,
+      originalScoreboardEvents: payload.original.scoreboardEvents,
       problems: payload.problems,
       startTime: payload.contest.start_time,
       finishTime: payload.contest.finish_time,

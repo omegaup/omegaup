@@ -374,9 +374,90 @@ describe('EventsSocket', () => {
     stopPolling(client);
   });
 
+  const mockVirtualApiFetch = ({
+    eventsByProblemset,
+    requestedProblemsetIds,
+  }: {
+    eventsByProblemset: Record<string, types.ScoreboardEvent[]>;
+    requestedProblemsetIds?: (string | null)[];
+  }): void => {
+    fetchMock.mockIf(/^\/api\/.*/, async (req: Request) => {
+      if (req.url == '/api/contest/clarifications/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            clarifications: [],
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboard/') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            finish_time: null,
+            problems: [],
+            ranking: [],
+            start_time: new Date(),
+            time: new Date(),
+            title: 'someTitle',
+            status: 'ok',
+          }),
+        };
+      } else if (req.url == '/api/problemset/scoreboardEvents/') {
+        const params = new URLSearchParams(await req.text());
+        const problemsetId = params.get('problemset_id');
+        requestedProblemsetIds?.push(problemsetId);
+        return {
+          status: 200,
+          body: JSON.stringify({
+            events: (problemsetId && eventsByProblemset[problemsetId]) || [],
+            status: 'ok',
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        body: JSON.stringify({
+          status: 'error',
+          error: `Invalid call to "${req.url}" in test`,
+          errorcode: 403,
+        }),
+      };
+    });
+  };
+
   it('should route virtual contests through onVirtualRankingChanged while polling', async () => {
     mocked(onRankingChanged, true).mockReset();
     mocked(onVirtualRankingChanged, false).mockReset();
+
+    const virtualEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta: 1,
+        is_invited: true,
+        problem: { alias: 'problem_alias', penalty: 1, points: 100 },
+        total: { penalty: 1, points: 100 },
+        username: 'omegaUp',
+      },
+    ];
+    const originalEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta: 2,
+        is_invited: true,
+        name: 'Original User',
+        problem: { alias: 'problem_alias', penalty: 2, points: 100 },
+        total: { penalty: 2, points: 100 },
+        username: 'original_user',
+      },
+    ];
+
+    mockVirtualApiFetch({
+      eventsByProblemset: { '1': virtualEvents, '2': originalEvents },
+    });
 
     const client = new EventsSocket({
       ...options,
@@ -388,8 +469,120 @@ describe('EventsSocket', () => {
     (client as any).setupPolls();
     await flushPromises();
 
-    expect(onVirtualRankingChanged).toHaveBeenCalled();
+    expect(onVirtualRankingChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: originalEvents,
+      }),
+    );
     expect(onRankingChanged).not.toHaveBeenCalled();
+
+    stopPolling(client);
+  });
+
+  it('should forward virtual and original events separately on /scoreboard/update/', async () => {
+    mocked(onVirtualRankingChanged, false).mockReset();
+
+    const virtualEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta: 1,
+        is_invited: true,
+        problem: { alias: 'problem_alias', penalty: 1, points: 50 },
+        total: { penalty: 1, points: 50 },
+        username: 'omegaUp',
+      },
+    ];
+    const originalEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta: 1,
+        is_invited: true,
+        name: 'Original User',
+        problem: { alias: 'problem_alias', penalty: 1, points: 100 },
+        total: { penalty: 1, points: 100 },
+        username: 'original_user',
+      },
+    ];
+
+    mockVirtualApiFetch({
+      eventsByProblemset: { '1': virtualEvents, '2': originalEvents },
+    });
+
+    const socket = new EventsSocket({
+      ...options,
+      disableSockets: false,
+      isVirtual: true,
+      originalProblemsetId: 2,
+    });
+    socket.connect();
+    jest.runOnlyPendingTimers();
+    await server?.connected;
+
+    server?.send({
+      message: '/scoreboard/update/',
+      scoreboard: {
+        problems: [],
+        ranking: [],
+        start_time: 0,
+        time: 60,
+        title: 'virtual',
+      },
+    });
+    await flushPromises();
+
+    expect(onVirtualRankingChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: originalEvents,
+      }),
+    );
+
+    socket.shouldRetry = false;
+    WS.clean();
+    stopPolling(socket);
+    await flushPromises();
+  });
+
+  it('should handle virtual contests without originalProblemsetId', async () => {
+    mocked(onVirtualRankingChanged, false).mockReset();
+
+    const virtualEvents: types.ScoreboardEvent[] = [
+      {
+        classname: 'user-rank-unranked',
+        country: 'MX',
+        delta: 1,
+        is_invited: true,
+        problem: { alias: 'problem_alias', penalty: 1, points: 100 },
+        total: { penalty: 1, points: 100 },
+        username: 'omegaUp',
+      },
+    ];
+    const requestedProblemsetIds: (string | null)[] = [];
+
+    mockVirtualApiFetch({
+      eventsByProblemset: { '1': virtualEvents },
+      requestedProblemsetIds,
+    });
+
+    const client = new EventsSocket({
+      ...options,
+      disableSockets: false,
+      isVirtual: true,
+    });
+    (client as any).socket = null;
+    (client as any).setupPolls();
+    await flushPromises();
+
+    expect(requestedProblemsetIds).toEqual(['1']);
+    expect(onVirtualRankingChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scoreboardEvents: virtualEvents,
+        originalScoreboardEvents: [],
+      }),
+    );
 
     stopPolling(client);
   });
