@@ -15,8 +15,18 @@ Below is a list of commands/scripts that are useful for people involved in devel
 ### Generate `.lang` files
 **Command:**
 ```bash
-./stuff/lint.sh --linters=i18n fix --all
+pnpm i18n:compile
 ```
+*(Alternatively, `npm run i18n:compile` also works, or `./stuff/lint.sh --linters=i18n fix --all` if using Docker.)*
+
+**Local Setup (Docker-free):**
+Before running `pnpm i18n:compile` on a clean environment, create the local Python virtual environment and install the i18n dependencies:
+```bash
+python3 -m venv stuff/venv
+./stuff/venv/bin/python3 -m pip install -r stuff/i18n_requirements.txt
+```
+*(If your default `python3` cannot create virtual environments, use another installed Python version with `venv` support, such as `python3.13`.)*
+
 **Description:** Generates `*.lang*` files based on `es.lang`, `en.lang`, and `pt.lang`.  
 **Execution Location:** Outside the Docker container, in the project's root directory. e.g. `ubuntu@pc:~/dev/omegaup$`  
 
