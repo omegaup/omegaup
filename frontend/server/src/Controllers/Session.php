@@ -474,6 +474,7 @@ class Session extends \OmegaUp\Controllers\Controller {
         // committed by another login are seen and deleted.
         \OmegaUp\TransactionHelper::executeWithRetry(
             function () use ($identity, $token) {
+                /** @var int|null */
                 \OmegaUp\MySQLConnection::getInstance()->GetOne(
                     'SELECT
                         `identity_id`

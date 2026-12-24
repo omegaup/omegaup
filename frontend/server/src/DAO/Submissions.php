@@ -225,6 +225,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         // same identity. Locking the Submissions index range with `FOR UPDATE`
         // instead acquires gap locks that can deadlock across different
         // identities under REPEATABLE READ.
+        /** @var int|null */
         \OmegaUp\MySQLConnection::getInstance()->GetOne(
             'SELECT
                 `identity_id`
