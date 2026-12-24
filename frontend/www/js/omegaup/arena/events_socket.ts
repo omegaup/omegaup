@@ -64,6 +64,8 @@ export class EventsSocket {
   private clarificationInterval: ReturnType<typeof setTimeout> | null = null;
   private rankingInterval: ReturnType<typeof setTimeout> | null = null;
   private pollingActive: boolean = false;
+  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private fallbackTimeout: ReturnType<typeof setTimeout> | null = null;
   private clarificationsOffset: number;
   private readonly clarificationsRowcount: number;
   private readonly currentUsername: string;
@@ -315,7 +317,7 @@ export class EventsSocket {
       this.retries--;
       this.socketStatus = SocketStatus.Waiting;
       socketStore.commit('updateSocketStatus', this.socketStatus);
-      setTimeout(
+      this.reconnectTimeout = setTimeout(
         () => this.connectSocket().catch(ui.ignoreError),
         Math.random() * (this.intervalInMilliseconds / 2),
       );
@@ -382,10 +384,48 @@ export class EventsSocket {
       .catch((e) => {
         ui.reportEvent('events-socket', 'fallback');
         console.error(e);
-        setTimeout(() => {
+        this.fallbackTimeout = setTimeout(() => {
           this.setupPolls();
         }, Math.random() * (this.intervalInMilliseconds / 2));
       });
+  }
+
+  // Closes the socket for good: no reconnection and no polling fallback.
+  disconnect(): void {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    if (this.fallbackTimeout) {
+      clearTimeout(this.fallbackTimeout);
+      this.fallbackTimeout = null;
+    }
+    if (this.socketKeepalive) {
+      clearInterval(this.socketKeepalive);
+      this.socketKeepalive = null;
+    }
+    if (this.clarificationInterval) {
+      clearInterval(this.clarificationInterval);
+      this.clarificationInterval = null;
+    }
+    if (this.rankingInterval) {
+      clearInterval(this.rankingInterval);
+      this.rankingInterval = null;
+    }
+    this.pollingActive = false;
+    this.shouldRetry = false;
+
+    if (this.socket) {
+      // Detach the handlers first, otherwise closing the socket would be
+      // handled as a dropped connection and start the polling fallback.
+      this.socket.onopen = null;
+      this.socket.onmessage = null;
+      this.socket.onclose = null;
+      this.socket.close();
+      this.socket = null;
+    }
+    this.socketStatus = SocketStatus.Failed;
+    socketStore.commit('updateSocketStatus', this.socketStatus);
   }
 
   // The API layer has already turned time, start_time and finish_time into

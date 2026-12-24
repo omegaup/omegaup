@@ -450,6 +450,39 @@ describe('EventsSocket', () => {
     stopPolling(client);
   });
 
+  it('should not poll nor reconnect after disconnecting an open socket', async () => {
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    client.connect();
+    jest.runOnlyPendingTimers();
+    await server?.connected;
+
+    client.disconnect();
+    jest.advanceTimersByTime(options.intervalInMilliseconds * 3);
+    await flushPromises();
+
+    expect(client.socketStatus).toEqual(SocketStatus.Failed);
+    expect(client.retries).toEqual(10);
+    expect((client as any).socket).toBeNull();
+    expect((client as any).socketKeepalive).toBeNull();
+    expect((client as any).clarificationInterval).toBeNull();
+    expect((client as any).rankingInterval).toBeNull();
+  });
+
+  it('should cancel the polling and the pending reconnection when disconnecting', () => {
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    client.shouldRetry = true;
+    (client as any).onclose();
+    expect((client as any).clarificationInterval).not.toBeNull();
+    expect((client as any).reconnectTimeout).not.toBeNull();
+
+    client.disconnect();
+    jest.advanceTimersByTime(options.intervalInMilliseconds * 3);
+
+    expect((client as any).socket).toBeNull();
+    expect((client as any).clarificationInterval).toBeNull();
+    expect((client as any).rankingInterval).toBeNull();
+  });
+
   it('should handle a socket when server sends /run/update/ message', async () => {
     const socket = new EventsSocket({ ...options, disableSockets: false });
 

@@ -48,35 +48,16 @@ OmegaUp.on('ready', async () => {
   const contestAdmin = Boolean(payload.adminPayload);
 
   // Enforce single tab for non-admin contestants
-  let isBlocked = false;
-  let blockedMessage: string | null = null;
-
-  if (!contestAdmin) {
-    const TAB_ENFORCER_TIMEOUT_MS = 1000;
-
-    await new Promise<void>((resolve) => {
-      let settled = false;
-
-      const timeoutId = window.setTimeout(() => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        resolve();
-      }, TAB_ENFORCER_TIMEOUT_MS);
-
-      enforceSingleTab(payload.contest.alias, (message: string) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        isBlocked = true;
-        blockedMessage = message;
-        window.clearTimeout(timeoutId);
-        resolve();
+  const tabState = Vue.observable({
+    isBlocked: false,
+    blockedMessage: null as string | null,
+  });
+  const tabEnforcer = contestAdmin
+    ? null
+    : enforceSingleTab(payload.contest.alias, (message: string) => {
+        tabState.isBlocked = true;
+        tabState.blockedMessage = message;
       });
-    });
-  }
 
   const activeTab = getSelectedValidTab(locationHash[0], contestAdmin);
   if (activeTab !== locationHash[0]) {
@@ -173,8 +154,6 @@ OmegaUp.on('ready', async () => {
       runDetailsData: runDetails,
       shouldShowFirstAssociatedIdentityRunWarning:
         payload.shouldShowFirstAssociatedIdentityRunWarning,
-      isBlocked,
-      blockedMessage,
       logs: [] as types.ContestProblemChangeLog[],
     }),
     beforeDestroy() {
@@ -213,8 +192,8 @@ OmegaUp.on('ready', async () => {
           shouldShowFirstAssociatedIdentityRunWarning: this
             .shouldShowFirstAssociatedIdentityRunWarning,
           submissionDeadline: payload.submissionDeadline,
-          isBlocked: this.isBlocked,
-          blockedMessage: this.blockedMessage,
+          isBlocked: tabState.isBlocked,
+          blockedMessage: tabState.blockedMessage,
           logs: this.logs,
         },
         on: {
@@ -600,16 +579,38 @@ OmegaUp.on('ready', async () => {
     scoreMode: getScoreModeEnum(payload.contest.score_mode),
     onProblemListChanged,
   });
-  socket.connect();
 
-  // Fetch contest problem change logs to populate the summary.
-  api.Contest.problemChangeLogs({
-    contest_alias: payload.contest.alias,
-  })
-    .then((response: { logs: types.ContestProblemChangeLog[] }) => {
-      contestContestant.logs = response.logs;
+  const startLiveUpdates = (): (() => void) => {
+    socket.connect();
+
+    // Fetch contest problem change logs to populate the summary.
+    api.Contest.problemChangeLogs({
+      contest_alias: payload.contest.alias,
     })
-    .catch(ui.ignoreError);
+      .then((response: { logs: types.ContestProblemChangeLog[] }) => {
+        contestContestant.logs = response.logs;
+      })
+      .catch(ui.ignoreError);
+
+    const clarificationsInterval = setInterval(() => {
+      refreshContestClarifications({
+        type: ContestClarificationType.AllProblems,
+        contestAlias: payload.contest.alias,
+        offset: 0,
+        rowcount: 100,
+      });
+    }, 5 * 60 * 1000);
+
+    return () => {
+      socket.disconnect();
+      clearInterval(clarificationsInterval);
+    };
+  };
+  if (tabEnforcer) {
+    tabEnforcer.runWhileUnblocked(startLiveUpdates);
+  } else {
+    startLiveUpdates();
+  }
 
   function refreshRuns(): void {
     api.Contest.runs({
@@ -658,13 +659,4 @@ OmegaUp.on('ready', async () => {
     syncFromHash();
     window.addEventListener('popstate', syncFromHash);
   });
-
-  setInterval(() => {
-    refreshContestClarifications({
-      type: ContestClarificationType.AllProblems,
-      contestAlias: payload.contest.alias,
-      offset: 0,
-      rowcount: 100,
-    });
-  }, 5 * 60 * 1000);
 });
