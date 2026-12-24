@@ -6399,6 +6399,8 @@ export namespace messages {
   export type RunListRequest = { [key: string]: any };
   export type _RunListServerResponse = any;
   export type RunListResponse = { runs: types.Run[]; totalRuns: number };
+  export type RunNotifyGradedRequest = { [key: string]: any };
+  export type RunNotifyGradedResponse = {};
   export type RunRejudgeRequest = { [key: string]: any };
   export type RunRejudgeResponse = {};
   export type RunRequalifyRequest = { [key: string]: any };
@@ -7344,6 +7346,9 @@ export namespace controllers {
     list: (
       params?: messages.RunListRequest,
     ) => Promise<messages.RunListResponse>;
+    notifyGraded: (
+      params?: messages.RunNotifyGradedRequest,
+    ) => Promise<messages.RunNotifyGradedResponse>;
     rejudge: (
       params?: messages.RunRejudgeRequest,
     ) => Promise<messages.RunRejudgeResponse>;

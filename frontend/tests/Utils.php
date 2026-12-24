@@ -88,6 +88,13 @@ class Utils {
         \OmegaUp\DAO\Submissions::update($submission);
         \OmegaUp\DAO\Runs::update($run);
 
+        if (
+            $run->verdict === 'AC'
+            && $submission->type === 'normal'
+        ) {
+            \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        }
+
         if ($problemsetScoreMode === 'max_per_group') {
             foreach ($runScoreByGroups as $scoreByGroup) {
                 \OmegaUp\DAO\RunsGroups::create(
