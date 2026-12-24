@@ -584,7 +584,7 @@ describe('EventsSocket', () => {
       }),
     );
 
-       stopPolling(client);
+    stopPolling(client);
   });
 
   it('should apply remoteTimeAdapter to polled scoreboards in refreshRanking', async () => {
