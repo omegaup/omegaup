@@ -321,6 +321,8 @@ describe('ranking', () => {
         { username: 'charlie', place: 3, points: 100, penalty: 20 },
         { username: 'dave', place: 4, points: 50, penalty: 5 },
       ]);
+    });
+
     it('Should preserve Date instances without mutating source scoreboard', () => {
       const startTime = new Date(now - 60 * 1000);
       const finishTime = new Date(now + 60 * 1000);
