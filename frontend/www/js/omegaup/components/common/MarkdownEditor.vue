@@ -23,7 +23,11 @@
       </div>
     </div>
     <div v-show="editMode">
-      <div v-show="!readOnly" ref="buttonBar" class="wmd-button-bar"></div>
+      <div
+        v-show="!readOnly && !disabled"
+        ref="buttonBar"
+        class="wmd-button-bar"
+      ></div>
       <textarea
         :id="`wmd-input${idPostfix}`"
         ref="input"
@@ -32,12 +36,13 @@
         :value="value"
         :rows="rows"
         :readonly="readOnly"
-        :disabled="readOnly"
+        :disabled="readOnly || disabled"
         :required="required"
         :maxlength="maxlength"
         v-bind="$attrs"
         @input="onInput"
         @keyup="onInput"
+        @blur="$emit('blur')"
       ></textarea>
     </div>
     <omegaup-markdown
@@ -63,6 +68,7 @@ const markdownConverter = new markdownModule.Converter({ preview: true });
 })
 export default class MarkdownEditor extends Vue {
   @Prop({ default: false }) invalid!: boolean;
+  @Prop({ default: false }) disabled!: boolean;
   @Prop({ required: true }) value!: string;
   @Prop({ required: true }) idPostfix!: string;
   @Prop({ default: false }) readOnly!: boolean;
