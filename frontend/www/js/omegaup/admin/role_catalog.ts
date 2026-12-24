@@ -6,6 +6,13 @@ import * as api from '../api';
 import * as ui from '../ui';
 import { AccessLevel } from './operations_modules';
 
+interface AssignmentsParams {
+  assignmentType: 'user' | 'group';
+  query: string;
+  page: number;
+  pageSize: number;
+}
+
 function getRoleFromHash(): string {
   try {
     return decodeURIComponent(window.location.hash.substring(1));
@@ -34,6 +41,9 @@ OmegaUp.on('ready', () => {
       selectedRole: '',
       details: null as types.RoleDetails | null,
       detailsLoading: false,
+      assignments: [] as types.RoleAssignment[],
+      assignmentsTotal: 0,
+      assignmentsLoading: false,
     }),
     render: function (createElement) {
       return createElement('omegaup-admin-role-catalog', {
@@ -43,6 +53,9 @@ OmegaUp.on('ready', () => {
           selectedRole: this.selectedRole,
           details: this.details,
           detailsLoading: this.detailsLoading,
+          assignments: this.assignments,
+          assignmentsTotal: this.assignmentsTotal,
+          assignmentsLoading: this.assignmentsLoading,
         },
         on: {
           'select-role': (name: string) => {
@@ -51,6 +64,9 @@ OmegaUp.on('ready', () => {
           'clear-role': () => {
             clearRoleFromUrl();
             syncSelectedRole();
+          },
+          'load-assignments': (params: AssignmentsParams) => {
+            loadAssignments(params);
           },
         },
       });
@@ -64,6 +80,7 @@ OmegaUp.on('ready', () => {
     }
     roleCatalog.selectedRole = name;
     roleCatalog.details = null;
+    resetAssignments();
     if (!name) {
       roleCatalog.detailsLoading = false;
       return;
@@ -84,6 +101,42 @@ OmegaUp.on('ready', () => {
           clearRoleFromUrl();
           syncSelectedRole();
         }
+      });
+  }
+
+  let assignmentsRequest = 0;
+
+  function resetAssignments(): void {
+    assignmentsRequest++;
+    roleCatalog.assignments = [];
+    roleCatalog.assignmentsTotal = 0;
+    roleCatalog.assignmentsLoading = false;
+  }
+
+  function loadAssignments(params: AssignmentsParams): void {
+    const request = ++assignmentsRequest;
+    roleCatalog.assignmentsLoading = true;
+    api.Admin.getRoleAssignments({
+      role: roleCatalog.selectedRole,
+      assignment_type: params.assignmentType,
+      query: params.query,
+      page: params.page,
+      page_size: params.pageSize,
+    })
+      .then((response) => {
+        if (request !== assignmentsRequest) {
+          return;
+        }
+        roleCatalog.assignments = response.assignments;
+        roleCatalog.assignmentsTotal = response.total_rows;
+        roleCatalog.assignmentsLoading = false;
+      })
+      .catch((error) => {
+        if (request !== assignmentsRequest) {
+          return;
+        }
+        ui.apiError(error);
+        roleCatalog.assignmentsLoading = false;
       });
   }
 

@@ -17,7 +17,11 @@
         v-else
         :role="details.role"
         :permissions="details.permissions"
+        :assignments="assignments"
+        :assignments-total="assignmentsTotal"
+        :assignments-loading="assignmentsLoading"
         @back="$emit('clear-role')"
+        @load-assignments="$emit('load-assignments', $event)"
       ></omegaup-admin-role-details>
     </template>
     <template v-else>
@@ -136,6 +140,18 @@ export default defineComponent({
       default: null,
     },
     detailsLoading: {
+      type: Boolean,
+      default: false,
+    },
+    assignments: {
+      type: Array as PropType<types.RoleAssignment[]>,
+      default: () => [],
+    },
+    assignmentsTotal: {
+      type: Number,
+      default: 0,
+    },
+    assignmentsLoading: {
       type: Boolean,
       default: false,
     },
