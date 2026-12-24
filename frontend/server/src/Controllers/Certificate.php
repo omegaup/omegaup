@@ -155,7 +155,7 @@ class Certificate extends \OmegaUp\Controllers\Controller {
         );
         $day = intval(date('j', $date));
         $month = intval(date('n', $date));
-        $year = intval(date('o', $date));
+        $year = intval(date('Y', $date));
         $pdf->Cell(
             self::CERTIFICATE_PDF_CENTERED_WIDTH,
             self::CERTIFICATE_PDF_HEIGHT_MEDIUM,
