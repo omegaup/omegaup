@@ -111,10 +111,12 @@ class SchoolOfTheMonth extends \OmegaUp\DAO\Base\SchoolOfTheMonth {
                 `time` = ? AND
                 selected_by IS NOT NULL;';
 
-        return \OmegaUp\MySQLConnection::getInstance()->getOne(
+        /** @var int|null */
+        $count = \OmegaUp\MySQLConnection::getInstance()->getOne(
             $sql,
             [$time]
-        ) > 0;
+        );
+        return intval($count) > 0;
     }
 
     /**
