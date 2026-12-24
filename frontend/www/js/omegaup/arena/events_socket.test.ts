@@ -7,6 +7,7 @@ jest.mock('../ui', () => ({
 
 import { types } from '../api_types';
 import { OmegaUp } from '../omegaup';
+import * as time from '../time';
 import * as ui from '../ui';
 import { SocketOptions, SocketStatus, EventsSocket } from './events_socket';
 import WS from 'jest-websocket-mock';
@@ -583,7 +584,87 @@ describe('EventsSocket', () => {
       }),
     );
 
-    stopPolling(client);
+       stopPolling(client);
+  });
+
+  it('should apply remoteTimeAdapter to polled scoreboards in refreshRanking', async () => {
+    mocked(onRankingChanged, true).mockReset();
+    mocked(onRankingEvents, false).mockReset();
+    mocked(onRankingChanged, true).mockReturnValue({
+      users: [],
+      ranking: [],
+      currentRanking: {},
+      maxPoints: 100,
+      lastTimeUpdated: new Date(0),
+    });
+    mocked(onRankingEvents, false).mockReturnValue({
+      series: [],
+      navigatorData: [],
+    });
+
+    fetchMock.mockIf(/^\/api\/.*/, (req: Request) => {
+      if (req.url == '/api/contest/clarifications/') {
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            clarifications: [],
+            status: 'ok',
+          }),
+        });
+      } else if (req.url == '/api/problemset/scoreboard/') {
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            finish_time: 3000,
+            problems: [],
+            ranking: [],
+            start_time: 1000,
+            time: 2000,
+            title: 'someTitle',
+            status: 'ok',
+          }),
+        });
+      } else if (req.url == '/api/problemset/scoreboardEvents/') {
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            events: [],
+            status: 'ok',
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        body: JSON.stringify({
+          status: 'error',
+          error: `Invalid call to "${req.url}" in test`,
+          errorcode: 403,
+        }),
+      });
+    });
+
+    const deltaMs = 5000;
+    time._setRemoteDeltaTime(deltaMs);
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    try {
+      (client as any).socket = null;
+      (client as any).setupPolls();
+      await flushPromises();
+
+      expect(onRankingChanged).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scoreboard: expect.objectContaining({
+            start_time: new Date(1000 * 1000 + deltaMs),
+            time: new Date(2000 * 1000 + deltaMs),
+            finish_time: new Date(3000 * 1000 + deltaMs),
+          }),
+        }),
+      );
+    } finally {
+      time._setRemoteDeltaTime(0);
+      stopPolling(client);
+    }
   });
 
   it('should start polling when the socket gives up reconnecting', () => {
