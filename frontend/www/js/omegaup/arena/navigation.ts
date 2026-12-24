@@ -52,6 +52,10 @@ export function getScoreModeEnum(scoreMode: string): ScoreMode {
   return ScoreMode.Partial;
 }
 
+// Identifies the most recent navigation, so that responses (or errors) that
+// belong to an older one can be discarded.
+let currentNavigationId = 0;
+
 export async function navigateToProblem(
   request: NavigationRequest,
 ): Promise<void> {
@@ -64,6 +68,7 @@ export async function navigateToProblem(
     guid = request.guid;
   }
   const { target, problem, problems } = request;
+  const navigationId = ++currentNavigationId;
   if (
     Object.prototype.hasOwnProperty.call(
       problemsStore.state.problems,
@@ -71,6 +76,13 @@ export async function navigateToProblem(
     )
   ) {
     target.problemInfo = problemsStore.state.problems[problem.alias];
+    if (!guid) {
+      // Navigations with a guid come from the hashchange listener, which builds
+      // a new problem object every time. Assigning it would trigger the
+      // `problem` watcher, which navigates again and drops the run from the
+      // hash, causing an endless loop.
+      target.problem = problem;
+    }
     if (target.popupDisplayed === PopupDisplayed.RunSubmit) {
       setLocationHash(`#problems/${problem.alias}/new-run`);
       return;
@@ -90,6 +102,9 @@ export async function navigateToProblem(
   })
     .then(time.remoteTimeAdapter)
     .then((problemInfo) => {
+      if (navigationId !== currentNavigationId) {
+        return;
+      }
       for (const run of problemInfo.runs ?? []) {
         trackRun({ run });
       }
@@ -114,6 +129,9 @@ export async function navigateToProblem(
       setLocationHash(`#problems/${problem.alias}`);
     })
     .catch(() => {
+      if (navigationId !== currentNavigationId) {
+        return;
+      }
       ui.dismissNotifications();
       target.problem = null;
       setLocationHash('#problems');
