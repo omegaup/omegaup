@@ -180,14 +180,17 @@ OmegaUp.on('ready', () => {
           },
           'submit-edit-course': (request: messages.CourseUpdateRequest) => {
             new Promise<number | null>((accept) => {
-              if (request.school.key) {
+              if (request.school?.key) {
                 accept(request.school.key);
-              } else if (request.school.value) {
+              } else if (request.school?.value) {
                 api.School.create({ name: request.school.value })
                   .then((response) => {
                     accept(response.school_id);
                   })
-                  .catch(ui.apiError);
+                  .catch((error) => {
+                    ui.apiError(error);
+                    this.invalidParameterName = 'school';
+                  });
               } else {
                 accept(null);
               }
@@ -199,6 +202,7 @@ OmegaUp.on('ready', () => {
 
                 api.Course.update(request)
                   .then(() => {
+                    this.invalidParameterName = null;
                     ui.success(
                       ui.formatString(T.courseEditCourseEditedAndGoToCourse, {
                         alias: request.alias,
@@ -208,7 +212,10 @@ OmegaUp.on('ready', () => {
                     window.scrollTo(0, 0);
                     this.refreshCourseAdminDetails();
                   })
-                  .catch(ui.apiError);
+                  .catch((error) => {
+                    ui.apiError(error);
+                    this.invalidParameterName = error.parameter || null;
+                  });
               })
               .catch(ui.apiError);
           },
@@ -623,6 +630,9 @@ OmegaUp.on('ready', () => {
               .catch(ui.apiError);
           },
           'update-search-result-schools': (query: string) => {
+            if (this.invalidParameterName === 'school') {
+              this.invalidParameterName = null;
+            }
             api.School.list({ query })
               .then(({ results }) => {
                 if (!results.length) {
@@ -649,6 +659,22 @@ OmegaUp.on('ready', () => {
           },
           'clear-language-error': () => {
             if (this.invalidParameterName === 'languages') {
+              this.invalidParameterName = null;
+              ui.dismissNotifications();
+            }
+          },
+          'empty-school': () => {
+            ui.error(T.schoolNotSelected, {
+              onDismiss: () => {
+                if (this.invalidParameterName === 'school') {
+                  this.invalidParameterName = null;
+                }
+              },
+            });
+            this.invalidParameterName = 'school';
+          },
+          'clear-school-error': () => {
+            if (this.invalidParameterName === 'school') {
               this.invalidParameterName = null;
               ui.dismissNotifications();
             }

@@ -128,6 +128,22 @@ OmegaUp.on('ready', () => {
               ui.dismissNotifications();
             }
           },
+          'empty-school': () => {
+            ui.error(T.schoolNotSelected, {
+              onDismiss: () => {
+                if (this.invalidParameterName === 'school') {
+                  this.invalidParameterName = null;
+                }
+              },
+            });
+            this.invalidParameterName = 'school';
+          },
+          'clear-school-error': () => {
+            if (this.invalidParameterName === 'school') {
+              this.invalidParameterName = null;
+              ui.dismissNotifications();
+            }
+          },
         },
       });
     },

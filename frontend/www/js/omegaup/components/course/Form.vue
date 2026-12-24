@@ -146,6 +146,7 @@
                   :options="searchResultSchools"
                   :readonly="readOnly"
                   :value.sync="school"
+                  :is-invalid="invalidParameterName === 'school'"
                   @update-existing-options="
                     (query) => $emit('update-search-result-schools', query)
                   "
@@ -328,7 +329,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Emit } from 'vue-property-decorator';
+import { Vue, Component, Prop, Emit, Watch } from 'vue-property-decorator';
 import { types, messages } from '../../api_types';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
@@ -568,7 +569,7 @@ export default class CourseDetails extends Vue {
     this.showScoreboard = this.course.show_scoreboard;
     this.startTime = this.course.start_time;
     this.name = this.course.name;
-    this.school = this.searchResultSchools[0];
+    this.school = this.searchResultSchools[0] ?? null;
     this.needsBasicInformation = this.course.needs_basic_information;
     this.requestsUserInformation = this.course.requests_user_information;
     this.unlimitedDuration = this.course.finish_time === null;
@@ -581,8 +582,25 @@ export default class CourseDetails extends Vue {
     return false;
   }
 
+  get isEmptySchool(): boolean {
+    return (
+      !this.school || (!this.school.key && !(this.school.value ?? '').trim())
+    );
+  }
+
+  @Watch('school')
+  onSchoolChange(): void {
+    if (!this.isEmptySchool) {
+      this.$emit('clear-school-error');
+    }
+  }
+
   onSubmit(): void {
     if (this.invalidDate) {
+      return;
+    }
+    if (this.isEmptySchool) {
+      this.$emit('empty-school');
       return;
     }
     if (!this.selectedLanguages || this.selectedLanguages.length === 0) {
