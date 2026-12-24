@@ -234,6 +234,7 @@ For more information about the API controllers, please refer to the [Controllers
   - [`/api/run/executeForIDE/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunexecuteforide)
   - [`/api/run/getSubmissionFeedback/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirungetsubmissionfeedback)
   - [`/api/run/list/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunlist)
+  - [`/api/run/notifyGraded/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunnotifygraded)
   - [`/api/run/rejudge/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunrejudge)
   - [`/api/run/requalify/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunrequalify)
   - [`/api/run/source/`](https://github.com/omegaup/omegaup/blob/main/frontend/server/src/Controllers/README.md#apirunsource)

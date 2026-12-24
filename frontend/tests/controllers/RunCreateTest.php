@@ -1049,4 +1049,57 @@ class RunCreateTest extends \OmegaUp\Test\ControllerTestCase {
             // OK
         }
     }
+
+    /**
+     * Test that creating a run does not prematurely invalidate the rank cache,
+     * and that non-AC grades also preserve the cache.
+     */
+    public function testRankCacheNotPrematurelyInvalidatedOnRunCreate(): void {
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        // 1. Warm the rank cache
+        \OmegaUp\Controllers\User::getRankByProblemsSolved(null, '', 1, 100);
+        $rankCacheKey = '1-100--';
+        $cachedData = \OmegaUp\Cache::getFromCacheOrSet(
+            \OmegaUp\Cache::PROBLEMS_SOLVED_RANK,
+            $rankCacheKey,
+            fn () => null
+        );
+        $this->assertNotNull($cachedData, 'Rank cache should be populated.');
+
+        // 2. Create a new run (prior to fix, this prematurely clears the cache)
+        $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+            $problemData,
+            $identity
+        );
+
+        // 3. Verify cache status after creation
+        $cacheAfterCreate = \OmegaUp\Cache::getFromCacheOrSet(
+            \OmegaUp\Cache::PROBLEMS_SOLVED_RANK,
+            $rankCacheKey,
+            fn () => null
+        );
+        $this->assertNotNull(
+            $cacheAfterCreate,
+            'Cache must not be invalidated on run creation!'
+        );
+
+        // 4. Grade with WA (Wrong Answer)
+        \OmegaUp\Test\Factories\Run::gradeRun(
+            $runData,
+            points: 0,
+            verdict: 'WA'
+        );
+
+        $cacheAfterWA = \OmegaUp\Cache::getFromCacheOrSet(
+            \OmegaUp\Cache::PROBLEMS_SOLVED_RANK,
+            $rankCacheKey,
+            fn () => null
+        );
+        $this->assertNotNull(
+            $cacheAfterWA,
+            'Cache must not be invalidated on WA verdict!'
+        );
+    }
 }

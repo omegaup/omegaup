@@ -1998,6 +1998,10 @@ export const Run = {
     })(x.runs);
     return x;
   }),
+  notifyGraded: apiCall<
+    messages.RunNotifyGradedRequest,
+    messages.RunNotifyGradedResponse
+  >('/api/run/notifyGraded/'),
   rejudge: apiCall<messages.RunRejudgeRequest, messages.RunRejudgeResponse>(
     '/api/run/rejudge/',
   ),

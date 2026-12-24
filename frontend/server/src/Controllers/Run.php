@@ -647,9 +647,6 @@ class Run extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
         }
 
-        // Expire rank cache
-        \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
-
         if (!is_null($problemsetId)) {
             $assignment = \OmegaUp\DAO\Assignments::getAssignmentForProblemset(
                 $problemsetId
@@ -1055,6 +1052,45 @@ class Run extends \OmegaUp\Controllers\Controller {
         return [
             'status' => 'ok'
         ];
+    }
+
+    /**
+     * Callback invoked by the Grader service when a run has finished evaluation.
+     * Invalidates rank caches only if the submission received an AC verdict.
+     *
+     * @return array{status: string}
+     *
+     * @omegaup-request-param string $run_alias
+     * @omegaup-request-param mixed $token
+     */
+    public static function apiNotifyGraded(\OmegaUp\Request $r): array {
+        if ($r['token'] !== OMEGAUP_GRADER_SECRET) {
+            throw new \OmegaUp\Exceptions\ForbiddenAccessException();
+        }
+
+        $runAlias = $r->ensureString(
+            'run_alias',
+            fn (string $alias) => \OmegaUp\Validators::alias($alias)
+        );
+
+        $submission = \OmegaUp\DAO\Submissions::getByGuid($runAlias);
+        if (is_null($submission) || is_null($submission->current_run_id)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
+        }
+
+        $run = \OmegaUp\DAO\Runs::getByPK($submission->current_run_id);
+        if (is_null($run)) {
+            throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
+        }
+
+        if (
+            $run->verdict === 'AC'
+            && $submission->type === 'normal'
+        ) {
+            \OmegaUp\Controllers\User::deleteProblemsSolvedRankCacheList();
+        }
+
+        return ['status' => 'ok'];
     }
 
     /**

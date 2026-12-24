@@ -228,6 +228,7 @@
   - [`/api/run/executeForIDE/`](#apirunexecuteforide)
   - [`/api/run/getSubmissionFeedback/`](#apirungetsubmissionfeedback)
   - [`/api/run/list/`](#apirunlist)
+  - [`/api/run/notifyGraded/`](#apirunnotifygraded)
   - [`/api/run/rejudge/`](#apirunrejudge)
   - [`/api/run/requalify/`](#apirunrequalify)
   - [`/api/run/source/`](#apirunsource)
@@ -4649,6 +4650,24 @@ Gets a list of latest runs overall
 | ----------- | ----------------- |
 | `runs`      | `List[types.Run]` |
 | `totalRuns` | `number`          |
+
+## `/api/run/notifyGraded/`
+
+### Description
+
+Callback invoked by the Grader service when a run has finished evaluation.
+Invalidates rank caches only if the submission received an AC verdict.
+
+### Parameters
+
+| Name        | Type     | Description | Required |
+| ----------- | -------- | ----------- | -------- |
+| `run_alias` | `string` |             | ✓        |
+| `token`     | `mixed`  |             |          |
+
+### Returns
+
+_Nothing_
 
 ## `/api/run/rejudge/`
 
