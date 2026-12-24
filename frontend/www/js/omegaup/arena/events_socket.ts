@@ -389,13 +389,14 @@ export class EventsSocket {
   }
 
   // The API layer has already turned time, start_time and finish_time into
-  // Date objects, so the payload goes to updateRankings as-is: the epoch
-  // conversion processRankings does would be wrong here.
+  // Date objects, so processRankings()'s epoch conversion would be wrong here;
+  // remoteTimeAdapter still adjusts them for client-server clock skew.
   private refreshRanking(): void {
     api.Problemset.scoreboard({
       problemset_id: this.problemsetId,
       token: this.scoreboardToken,
     })
+      .then(time.remoteTimeAdapter)
       .then((scoreboard) => this.updateRankings({ scoreboard }))
       .catch(ui.ignoreError);
   }
