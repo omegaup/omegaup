@@ -681,7 +681,7 @@ export default class ProblemDetails extends Vue {
   onPopupDismissed(): void {
     this.currentPopupDisplayed = PopupDisplayed.None;
     this.currentRunDetailsData = null;
-    this.$emit('update:activeTab', this.selectedTab);
+    this.$emit('update:activeTab', this.selectedTab, { replaceState: true });
   }
 
   onPopupPromotionDismissed(
@@ -799,6 +799,11 @@ export default class ProblemDetails extends Vue {
     }
     this.selectedTab = tabName;
     return this.selectedTab;
+  }
+
+  @Watch('activeTab')
+  onActiveTabChanged(newTab: string): void {
+    this.selectedTab = newTab;
   }
 
   @Watch('clarifications')

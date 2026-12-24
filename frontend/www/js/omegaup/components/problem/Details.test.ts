@@ -498,4 +498,58 @@ int main() {
     );
     expect(wrapper.find('.karel-js-link a').text()).toContain(T.openInKarelJs);
   });
+
+  it('Should update selected tab when activeTab prop changes', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        problem,
+        user: { loggedIn: true, admin: true, reviewer: false },
+        nominationStatus,
+        activeTab: 'problems',
+        runs: [],
+        allRuns: [],
+        clarifications: [] as types.Clarification[],
+        histogram,
+        shouldShowTabs: true,
+      },
+    });
+
+    expect(wrapper.find('a[aria-controls="problems"]').classes()).toContain(
+      'active',
+    );
+
+    await wrapper.setProps({ activeTab: 'runs' });
+    expect(wrapper.find('a[aria-controls="runs"]').classes()).toContain(
+      'active',
+    );
+    expect(wrapper.find('a[aria-controls="problems"]').classes()).not.toContain(
+      'active',
+    );
+  });
+
+  it('Should emit replaceState flag when dismissing popup vs selecting tab', async () => {
+    const wrapper = mount(problem_Details, {
+      propsData: {
+        problem,
+        user: { loggedIn: true, admin: true, reviewer: false },
+        nominationStatus,
+        activeTab: 'runs',
+        runs: [],
+        allRuns: [],
+        clarifications: [] as types.Clarification[],
+        histogram,
+        shouldShowTabs: true,
+      },
+    });
+
+    await wrapper.find('a[aria-controls="problems"]').trigger('click');
+    const emittedEvents = wrapper.emitted('update:activeTab');
+    expect(emittedEvents).toBeTruthy();
+    expect(emittedEvents?.[0]).toEqual(['problems', 'problems']);
+
+    (wrapper.vm as InstanceType<typeof problem_Details> & {
+      onPopupDismissed: () => void;
+    }).onPopupDismissed();
+    expect(emittedEvents?.[1]).toEqual(['problems', { replaceState: true }]);
+  });
 });
