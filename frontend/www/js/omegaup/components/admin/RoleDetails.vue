@@ -41,14 +41,34 @@
 
     <ul class="nav nav-tabs">
       <li class="nav-item">
-        <span class="nav-link active">
+        <a
+          href="#"
+          class="nav-link"
+          :class="{ active: activeTab === 'permissions' }"
+          data-tab="permissions"
+          @click.prevent="activeTab = 'permissions'"
+        >
           {{ T.roleCatalogColumnPermissions }}
           <span class="badge badge-secondary">{{ permissions.length }}</span>
-        </span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a
+          href="#"
+          class="nav-link"
+          :class="{ active: activeTab === 'assignments' }"
+          data-tab="assignments"
+          @click.prevent="activeTab = 'assignments'"
+        >
+          {{ T.roleCatalogAssignments }}
+          <span class="badge badge-secondary">{{
+            role.users_count + role.groups_count
+          }}</span>
+        </a>
       </li>
     </ul>
 
-    <div class="card border-top-0">
+    <div v-if="activeTab === 'permissions'" class="card border-top-0">
       <div class="card-body">
         <input
           v-model="filter"
@@ -121,7 +141,19 @@
       </div>
     </div>
 
-    <p class="small text-muted mt-3">{{ T.roleCatalogPermissionNamesNote }}</p>
+    <omegaup-admin-role-assignments
+      v-else
+      :users-count="role.users_count"
+      :groups-count="role.groups_count"
+      :assignments="assignments"
+      :total-rows="assignmentsTotal"
+      :loading="assignmentsLoading"
+      @load="$emit('load-assignments', $event)"
+    ></omegaup-admin-role-assignments>
+
+    <p v-if="activeTab === 'permissions'" class="small text-muted mt-3">
+      {{ T.roleCatalogPermissionNamesNote }}
+    </p>
   </div>
 </template>
 
@@ -134,6 +166,7 @@ import { library } from '@fortawesome/fontawesome-svg-core';
 import T from '../../lang';
 import * as ui from '../../ui';
 import type { types } from '../../api_types';
+import admin_RoleAssignments from './RoleAssignments.vue';
 
 library.add(faArrowLeft);
 
@@ -155,6 +188,7 @@ export default defineComponent({
   name: 'AdminRoleDetails',
   components: {
     'font-awesome-icon': FontAwesomeIcon,
+    'omegaup-admin-role-assignments': admin_RoleAssignments,
   },
   props: {
     role: {
@@ -165,6 +199,18 @@ export default defineComponent({
       type: Array as PropType<types.RolePermission[]>,
       default: () => [],
     },
+    assignments: {
+      type: Array as PropType<types.RoleAssignment[]>,
+      default: () => [],
+    },
+    assignmentsTotal: {
+      type: Number,
+      default: 0,
+    },
+    assignmentsLoading: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
@@ -173,6 +219,7 @@ export default defineComponent({
       filter: '',
       typeFilter: 'all' as PermissionType | 'all',
       expanded: {} as Record<string, boolean>,
+      activeTab: 'permissions' as 'permissions' | 'assignments',
     };
   },
   computed: {

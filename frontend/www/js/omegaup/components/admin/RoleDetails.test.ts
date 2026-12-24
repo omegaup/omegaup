@@ -115,4 +115,59 @@ describe('RoleDetails.vue', () => {
 
     expect(wrapper.emitted('back')).toEqual([[]]);
   });
+
+  it('Should show the number of assignments in its tab', () => {
+    const wrapper = mountDetails();
+
+    expect(wrapper.find('[data-tab="assignments"]').text()).toContain('9');
+  });
+
+  it('Should load the assignments only when their tab is opened', async () => {
+    const wrapper = mountDetails();
+
+    expect(wrapper.emitted('load-assignments')).toBeUndefined();
+    expect(wrapper.find('[data-assignments-pagination]').exists()).toBe(false);
+
+    await wrapper.find('[data-tab="assignments"]').trigger('click');
+
+    expect(wrapper.find('[data-permission-filter]').exists()).toBe(false);
+    expect(wrapper.emitted('load-assignments')).toEqual([
+      [{ assignmentType: 'user', query: '', page: 1, pageSize: 20 }],
+    ]);
+  });
+
+  it('Should list the assignments it receives', async () => {
+    const wrapper = mount(admin_RoleDetails, {
+      propsData: {
+        role,
+        permissions: buildPermissions(),
+        assignments: [
+          {
+            acl_id: 10,
+            name: 'alice',
+            resource_type: 'Contest',
+            resource_alias: 'contest-1',
+          },
+        ],
+        assignmentsTotal: 1,
+      },
+    });
+
+    await wrapper.find('[data-tab="assignments"]').trigger('click');
+
+    const rows = wrapper.findAll('[data-assignment-row]');
+    expect(rows.length).toBe(1);
+    expect(rows.at(0).text()).toContain('alice');
+    expect(rows.at(0).text()).toContain('contest-1');
+  });
+
+  it('Should go back to the permissions tab', async () => {
+    const wrapper = mountDetails();
+
+    await wrapper.find('[data-tab="assignments"]').trigger('click');
+    await wrapper.find('[data-tab="permissions"]').trigger('click');
+
+    expect(wrapper.find('[data-permission-filter]').exists()).toBe(true);
+    expect(wrapper.find('[data-assignment-filter]').exists()).toBe(false);
+  });
 });
