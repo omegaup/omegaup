@@ -397,13 +397,23 @@ class Group extends \OmegaUp\Controllers\Controller {
             'description'
         );
 
-        \OmegaUp\DAO\GroupsScoreboards::create(new \OmegaUp\DAO\VO\GroupsScoreboards([
-            'group_id' => $group->group_id,
-            'name' => $r['name'],
-            'description' => $r['description'],
-            'alias' => $groupScoreboardAlias,
-            'create_time' => \OmegaUp\Time::get(),
-        ]));
+        try {
+            \OmegaUp\DAO\GroupsScoreboards::create(new \OmegaUp\DAO\VO\GroupsScoreboards([
+                'group_id' => $group->group_id,
+                'name' => $r['name'],
+                'description' => $r['description'],
+                'alias' => $groupScoreboardAlias,
+                'create_time' => \OmegaUp\Time::get(),
+            ]));
+        } catch (\Exception $e) {
+            if (\OmegaUp\DAO\DAO::isDuplicateEntryException($e)) {
+                throw new \OmegaUp\Exceptions\DuplicatedEntryInDatabaseException(
+                    'aliasInUse',
+                    $e
+                );
+            }
+            throw $e;
+        }
 
         self::$log->info("New scoreboard created {$groupScoreboardAlias}");
 

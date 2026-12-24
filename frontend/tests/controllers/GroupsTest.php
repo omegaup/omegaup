@@ -411,6 +411,71 @@ class GroupsTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
+    public function testCreateScoreboardWithDuplicateAlias(): void {
+        $groupData = \OmegaUp\Test\Factories\Groups::createGroup();
+        $login = self::login($groupData['owner']);
+
+        $alias = 'test-board';
+        $originalName = \OmegaUp\Test\Utils::createRandomString();
+        $originalDescription = \OmegaUp\Test\Utils::createRandomString();
+
+        $response = \OmegaUp\Controllers\Group::apiCreateScoreboard(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'group_alias' => $groupData['group']->alias,
+                'name' => $originalName,
+                'alias' => $alias,
+                'description' => $originalDescription,
+            ])
+        );
+        $this->assertSame('ok', $response['status']);
+
+        try {
+            \OmegaUp\Controllers\Group::apiCreateScoreboard(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'group_alias' => $groupData['group']->alias,
+                    'name' => \OmegaUp\Test\Utils::createRandomString(),
+                    'alias' => $alias,
+                    'description' => \OmegaUp\Test\Utils::createRandomString(),
+                ])
+            );
+            $this->fail('Duplicate scoreboard alias should have failed');
+        } catch (\OmegaUp\Exceptions\DuplicatedEntryInDatabaseException $e) {
+            $this->assertSame('aliasInUse', $e->getMessage());
+        }
+
+        // Verify the original scoreboard remains intact.
+        $groupScoreboard = \OmegaUp\DAO\GroupsScoreboards::getByAlias($alias);
+        $this->assertNotNull($groupScoreboard);
+        $this->assertSame($originalName, $groupScoreboard->name);
+        $this->assertSame($originalDescription, $groupScoreboard->description);
+        $this->assertSame(
+            $groupData['group']->group_id,
+            $groupScoreboard->group_id
+        );
+
+        // Scoreboard aliases are globally unique across all groups.
+        $otherGroupData = \OmegaUp\Test\Factories\Groups::createGroup();
+        $otherLogin = self::login($otherGroupData['owner']);
+        try {
+            \OmegaUp\Controllers\Group::apiCreateScoreboard(
+                new \OmegaUp\Request([
+                    'auth_token' => $otherLogin->auth_token,
+                    'group_alias' => $otherGroupData['group']->alias,
+                    'name' => \OmegaUp\Test\Utils::createRandomString(),
+                    'alias' => $alias,
+                    'description' => \OmegaUp\Test\Utils::createRandomString(),
+                ])
+            );
+            $this->fail(
+                'Duplicate scoreboard alias across groups should have failed'
+            );
+        } catch (\OmegaUp\Exceptions\DuplicatedEntryInDatabaseException $e) {
+            $this->assertSame('aliasInUse', $e->getMessage());
+        }
+    }
+
     /**
      * Adding a contest to a scoreboard
      */
