@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import T from '../../lang';
 
 import { types } from '../../api_types';
@@ -41,5 +41,26 @@ describe('ScoreboardContests.vue', () => {
       T.wordsYes,
     );
     expect(wrapper.find('tbody tr td[data-contest-weight]').text()).toBe('2');
+  });
+
+  it('Should reset Only count ACs radio selection when reset() is called', async () => {
+    const wrapper = mount(group_ScoreboardContests, {
+      propsData: {
+        scoreboard: 'Hello',
+        availableContests: [] as types.ContestListItem[],
+        contests: [] as types.ScoreboardContest[],
+      },
+    });
+
+    const radios = wrapper.findAll('input[type="radio"]');
+    await radios.at(0).setChecked();
+    expect((radios.at(0).element as HTMLInputElement).checked).toBe(true);
+    expect((radios.at(1).element as HTMLInputElement).checked).toBe(false);
+
+    (wrapper.vm as unknown as { reset: () => void }).reset();
+    await wrapper.vm.$nextTick();
+
+    expect((radios.at(0).element as HTMLInputElement).checked).toBe(false);
+    expect((radios.at(1).element as HTMLInputElement).checked).toBe(true);
   });
 });

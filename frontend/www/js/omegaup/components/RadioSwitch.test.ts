@@ -43,4 +43,21 @@ describe('RadioSwitch.vue', () => {
 
     expect(wrapper.emitted('update:value')).toEqual([[true]]);
   });
+
+  it('Should update checked radio when selectedValue prop changes', async () => {
+    const wrapper = shallowMount(RadioSwitch, {
+      propsData: {
+        selectedValue: true,
+      },
+    });
+
+    const radios = wrapper.findAll('input[type="radio"]');
+    expect((radios.at(0).element as HTMLInputElement).checked).toBe(true);
+    expect((radios.at(1).element as HTMLInputElement).checked).toBe(false);
+
+    await wrapper.setProps({ selectedValue: false });
+
+    expect((radios.at(0).element as HTMLInputElement).checked).toBe(false);
+    expect((radios.at(1).element as HTMLInputElement).checked).toBe(true);
+  });
 });

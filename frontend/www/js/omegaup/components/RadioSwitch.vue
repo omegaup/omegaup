@@ -70,6 +70,12 @@ export default defineComponent({
     };
   },
   watch: {
+    selectedValue(newValue: any): void {
+      const nextValue = newValue ?? this.valueForFalse;
+      if (nextValue !== this.radioValue) {
+        this.radioValue = nextValue;
+      }
+    },
     radioValue(newValue: any): void {
       this.$emit('update:value', newValue);
     },
