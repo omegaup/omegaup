@@ -250,10 +250,45 @@ describe('ranking', () => {
             virtual: true,
           },
         ],
-        start_time: expect.any(String),
-        time: expect.any(String),
+        start_time: expect.any(Date),
+        time: expect.any(Date),
         title: 'contest',
       });
+    });
+
+    it('Should preserve Date instances without mutating source scoreboard', () => {
+      const startTime = new Date(now - 60 * 1000);
+      const finishTime = new Date(now + 60 * 1000);
+      const currentTime = new Date(now);
+      const sourceScoreboard: types.Scoreboard = {
+        ...scoreboard,
+        start_time: startTime,
+        finish_time: finishTime,
+        time: currentTime,
+        ranking: scoreboard.ranking.map((entry) => ({
+          ...entry,
+          problems: entry.problems.map((problem) => ({ ...problem })),
+          total: { ...entry.total },
+        })),
+      };
+
+      const { mergedScoreboard } = mergeRankings({
+        scoreboard: sourceScoreboard,
+        originalScoreboardEvents,
+        navbarProblems,
+      });
+
+      expect(mergedScoreboard.start_time).toBeInstanceOf(Date);
+      expect(mergedScoreboard.time).toBeInstanceOf(Date);
+      expect(mergedScoreboard.finish_time).toBeInstanceOf(Date);
+      expect(mergedScoreboard.start_time).toEqual(startTime);
+      expect(mergedScoreboard.time).toEqual(currentTime);
+      expect(mergedScoreboard.finish_time).toEqual(finishTime);
+      expect(mergedScoreboard.start_time).not.toBe(startTime);
+      expect(mergedScoreboard.time).not.toBe(currentTime);
+      expect(mergedScoreboard.finish_time).not.toBe(finishTime);
+      expect(sourceScoreboard.ranking).toHaveLength(1);
+      expect(sourceScoreboard.ranking[0].place).toBeUndefined();
     });
 
     it('Should handle onVirtualRankingChanged function', () => {
@@ -343,6 +378,8 @@ describe('ranking', () => {
         },
       ]);
       expect(store.state.rankingChartOptions.series).toBeTruthy();
+      expect(store.state.lastTimeUpdated).toBeInstanceOf(Date);
+      expect(store.state.lastTimeUpdated).toEqual(scoreboard.time);
     });
 
     it('Should plot virtual events once and exclude future original events', () => {

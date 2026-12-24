@@ -107,6 +107,7 @@ OmegaUp.on('ready', async () => {
     api.Problemset.scoreboard({
       problemset_id: contest.problemset_id,
     })
+      .then(time.remoteTimeAdapter)
       .then((scoreboard) => {
         const originalEventsPromise: Promise<{
           events: types.ScoreboardEvent[];
