@@ -262,7 +262,7 @@ span.verdict {
   float: left;
   width: 2em;
   text-align: center;
-  margin: -7px 5px -6px -10px;
+  margin: -7px 5px 0 -10px;
 }
 
 span.verdict span.score {
