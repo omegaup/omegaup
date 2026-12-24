@@ -221,10 +221,21 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         ?\OmegaUp\DAO\VO\Contests $contest = null
     ): bool {
         $problemsetId = $contest?->problemset_id;
-        // Acquire row-level locks using `FOR UPDATE` so that multiple
-        // concurrent queries cannot all obtain the same submission time and
-        // incorrectly insert several submissions, thinking that they were all
-        // within the submission gap.
+        // Lock the identity row to serialize concurrent submissions from the
+        // same identity. Locking the Submissions index range with `FOR UPDATE`
+        // instead acquires gap locks that can deadlock across different
+        // identities under REPEATABLE READ.
+        /** @var int|null */
+        \OmegaUp\MySQLConnection::getInstance()->GetOne(
+            'SELECT
+                `identity_id`
+            FROM
+                `Identities`
+            WHERE
+                `identity_id` = ?
+            FOR UPDATE;',
+            [$identityId]
+        );
         $problemsetIdFilter = '';
         $val = [$identityId, $problemId];
 
@@ -241,8 +252,7 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
                     s.identity_id = ? AND s.problem_id = ? {$problemsetIdFilter}
                 ORDER BY
                     s.time DESC
-                LIMIT 1
-                FOR UPDATE;
+                LIMIT 1;
         ";
 
         /** @var \OmegaUp\Timestamp|null */

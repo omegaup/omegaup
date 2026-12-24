@@ -459,19 +459,6 @@ class Session extends \OmegaUp\Controllers\Controller {
 
         self::invalidateLocalCache();
 
-        //erase expired tokens
-        try {
-            \OmegaUp\DAO\AuthTokens::expireAuthTokens(
-                intval($identity->identity_id)
-            );
-        } catch (\Exception $e) {
-            // Best effort
-            self::$log->error(
-                'Failed to delete expired tokens',
-                ['exception' => $e],
-            );
-        }
-
         // Create the new token
         $entropy = bin2hex(random_bytes(self::AUTH_TOKEN_ENTROPY_SIZE));
         /** @var int $identity->identity_id */
@@ -481,11 +468,33 @@ class Session extends \OmegaUp\Controllers\Controller {
         );
         $token = "{$entropy}-{$identity->identity_id}-{$hash}";
 
-        \OmegaUp\DAO\AuthTokens::replace(new \OmegaUp\DAO\VO\AuthTokens([
-            'user_id' => $identity->user_id,
-            'identity_id' => $identity->identity_id,
-            'token' => $token,
-        ]));
+        // Remove the old tokens and insert the new one atomically. Locking the
+        // identity row serializes concurrent logins for the same identity, and
+        // starting a transaction discards the request's old snapshot so tokens
+        // committed by another login are seen and deleted.
+        \OmegaUp\TransactionHelper::executeWithRetry(
+            function () use ($identity, $token) {
+                /** @var int|null */
+                \OmegaUp\MySQLConnection::getInstance()->GetOne(
+                    'SELECT
+                        `identity_id`
+                    FROM
+                        `Identities`
+                    WHERE
+                        `identity_id` = ?
+                    FOR UPDATE;',
+                    [intval($identity->identity_id)]
+                );
+                \OmegaUp\DAO\AuthTokens::expireAuthTokens(
+                    intval($identity->identity_id)
+                );
+                \OmegaUp\DAO\AuthTokens::replace(new \OmegaUp\DAO\VO\AuthTokens([
+                    'user_id' => $identity->user_id,
+                    'identity_id' => $identity->identity_id,
+                    'token' => $token,
+                ]));
+            }
+        );
 
         if (self::$_setCookieOnRegisterSession) {
             self::getSessionManagerInstance()->setCookie(

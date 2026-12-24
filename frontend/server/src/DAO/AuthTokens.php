@@ -114,13 +114,20 @@ class AuthTokens extends \OmegaUp\DAO\Base\AuthTokens {
     }
 
     public static function expireAuthTokens(int $identityId): int {
+        $deleted = 0;
         $sql = 'DELETE FROM
                     `Auth_Tokens`
                 WHERE
-                    identity_id = ?;';
-        \OmegaUp\MySQLConnection::getInstance()->Execute($sql, [$identityId]);
+                    `token` = ?;';
+        foreach (self::getByIdentityId($identityId) as $authToken) {
+            \OmegaUp\MySQLConnection::getInstance()->Execute(
+                $sql,
+                [$authToken->token]
+            );
+            $deleted += \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();
+        }
 
-        return \OmegaUp\MySQLConnection::getInstance()->Affected_Rows();
+        return $deleted;
     }
 
     /**
