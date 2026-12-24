@@ -253,4 +253,52 @@ class CertificatePdfCreateTest extends \OmegaUp\Test\ControllerTestCase {
             }
         );
     }
+
+    /**
+     * A PHPUnit data provider for dates whose ISO-8601 week-numbering year is
+     * different from their calendar year.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    public function yearBoundaryDateProvider(): array {
+        return [
+            ['2024-12-30', 'December 30, 2024'],
+            ['2024-12-31', 'December 31, 2024'],
+            ['2027-01-01', 'January 1, 2027'],
+            ['2027-01-03', 'January 3, 2027'],
+        ];
+    }
+
+    /**
+     * Test to check that the certificate date uses the calendar year
+     *
+     * @dataProvider yearBoundaryDateProvider
+     */
+    public function testCertificateDateUsesCalendarYear(
+        string $date,
+        string $expectedDate
+    ): void {
+        $this->withEnglishTranslations(
+            function (\OmegaUp\Translations $_) use (
+                $date,
+                $expectedDate
+            ): void {
+                $pdf = $this->createMock(\setasign\Fpdi\Fpdi::class);
+                $pdf->expects($this->once())
+                    ->method('Cell')
+                    ->with(
+                        $this->anything(),
+                        $this->anything(),
+                        $this->stringContains($expectedDate)
+                    );
+
+                $method = new \ReflectionMethod(
+                    \OmegaUp\Controllers\Certificate::class,
+                    'printCertificatePlaceAndDate'
+                );
+                $method->setAccessible(true);
+                $method->invoke(null, $pdf, strtotime("{$date} UTC"));
+            }
+        );
+    }
 }
