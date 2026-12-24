@@ -28,6 +28,7 @@
             ></toggle-button>
             <multiselect
               v-model="selectedTags"
+              class="omegaup-multiselect"
               :options="filteredTags"
               :multiple="true"
               :internal-search="false"
@@ -94,6 +95,7 @@ import 'vue-multiselect/dist/vue-multiselect.min.css';
 import VueSlider from 'vue-slider-component';
 import 'vue-slider-component/theme/default.css';
 import omegaup_OverlayPopup from '../OverlayPopup.vue';
+import { normalizeForSearch } from '../../common/search';
 
 interface Priority {
   type: string;
@@ -103,13 +105,6 @@ interface Priority {
 interface TagObject {
   key: string;
   value: string;
-}
-
-function normalizeForSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }
 
 @Component({
@@ -226,6 +221,11 @@ export default class ProblemFinderWizard extends Vue {
 }
 </script>
 
+<style lang="scss">
+@import '../../../../sass/main.scss';
+@import '../common/omegaup-multiselect';
+</style>
+
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 .modal-mask {
@@ -258,14 +258,13 @@ export default class ProblemFinderWizard extends Vue {
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__tag {
-  font-size: 1em;
+::v-deep .multiselect__option--highlight,
+.vue-slider-process {
   background-color: var(--finder-wizard-slider-process-background-color);
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__option--highlight,
-.vue-slider-process {
+::v-deep .multiselect__option--highlight::after {
   background-color: var(--finder-wizard-slider-process-background-color);
 }
 
