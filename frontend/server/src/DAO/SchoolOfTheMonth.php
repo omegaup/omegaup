@@ -108,7 +108,8 @@ class SchoolOfTheMonth extends \OmegaUp\DAO\Base\SchoolOfTheMonth {
             FROM
                 School_Of_The_Month
             WHERE
-                `time` = ?;';
+                `time` = ? AND
+                selected_by IS NOT NULL;';
 
         return \OmegaUp\MySQLConnection::getInstance()->getOne(
             $sql,

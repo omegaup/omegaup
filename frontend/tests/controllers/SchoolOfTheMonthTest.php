@@ -410,4 +410,58 @@ class SchoolOfTheMonthTest extends \OmegaUp\Test\ControllerTestCase {
             $results[0]['name']
         );
     }
+
+    /**
+     * The candidates inserted by the cronjob must not be considered as an
+     * already selected school of the month.
+     */
+    public function testSchoolIsSelectedOnlyWhenMentorSelectsIt() {
+        [
+            'identity' => $mentorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createMentorIdentity();
+
+        // Mentors can only choose the school at the end of the month
+        $date = new \DateTime(date('Y-m-d', \OmegaUp\Time::get()));
+        $date->modify('last day of this month');
+        \OmegaUp\Time::setTimeForTesting($date->getTimestamp());
+        $date->modify('first day of next month');
+        $dateToSelect = $date->format('Y-m-d');
+
+        // Insert the candidates in the same way the cronjob does it, that is,
+        // without selected_by.
+        $schoolIds = [];
+        for ($ranking = 1; $ranking <= 2; $ranking++) {
+            $schoolData = \OmegaUp\Test\Factories\Schools::createSchool();
+            $schoolIds[] = $schoolData['school']->school_id;
+            \OmegaUp\DAO\SchoolOfTheMonth::create(
+                new \OmegaUp\DAO\VO\SchoolOfTheMonth([
+                    'school_id' => $schoolData['school']->school_id,
+                    'time' => $dateToSelect,
+                    'ranking' => $ranking,
+                ])
+            );
+        }
+
+        $login = self::login($mentorIdentity);
+
+        $payload = \OmegaUp\Controllers\School::getSchoolOfTheMonthDetailsForTypeScript(
+            new \OmegaUp\Request(['auth_token' => $login->auth_token])
+        )['templateProperties']['payload'];
+        $this->assertTrue($payload['isMentor']);
+        $this->assertCount(2, $payload['candidatesToSchoolOfTheMonth']);
+        $this->assertTrue($payload['options']['canChooseSchool']);
+        $this->assertFalse($payload['options']['schoolIsSelected']);
+
+        \OmegaUp\Controllers\School::apiSelectSchoolOfTheMonth(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'school_id' => $schoolIds[1],
+            ])
+        );
+
+        $payload = \OmegaUp\Controllers\School::getSchoolOfTheMonthDetailsForTypeScript(
+            new \OmegaUp\Request(['auth_token' => $login->auth_token])
+        )['templateProperties']['payload'];
+        $this->assertTrue($payload['options']['schoolIsSelected']);
+    }
 }
