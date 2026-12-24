@@ -256,6 +256,73 @@ describe('ranking', () => {
       });
     });
 
+    it('Should break ties by penalty and username and share places for tied scores', () => {
+      const virtualScoreboard: types.Scoreboard = {
+        problems: scoreboard.problems,
+        ranking: [
+          {
+            classname: 'user-rank-unranked',
+            username: 'charlie',
+            country: 'MX',
+            is_invited: true,
+            problems: [],
+            total: { points: 100, penalty: 20 },
+          },
+          {
+            classname: 'user-rank-unranked',
+            username: 'Bob',
+            country: 'MX',
+            is_invited: true,
+            problems: [],
+            total: { points: 100, penalty: 10 },
+          },
+        ],
+        start_time: new Date(now - 30 * 1000),
+        time: new Date(now),
+        title: 'contest',
+      };
+      const tieEvents: types.ScoreboardEvent[] = [
+        {
+          classname: 'user-rank-unranked',
+          username: 'alice',
+          country: 'MX',
+          delta: 0.1,
+          is_invited: true,
+          problem: { alias: 'problem_alias', points: 100, penalty: 10 },
+          total: { points: 100, penalty: 10 },
+        },
+        {
+          classname: 'user-rank-unranked',
+          username: 'dave',
+          country: 'MX',
+          delta: 0.2,
+          is_invited: true,
+          problem: { alias: 'problem_alias', points: 50, penalty: 5 },
+          total: { points: 50, penalty: 5 },
+        },
+      ];
+
+      const { mergedScoreboard } = mergeRankings({
+        scoreboard: virtualScoreboard,
+        originalScoreboardEvents: tieEvents,
+        navbarProblems,
+      });
+
+      expect(
+        mergedScoreboard.ranking.map((entry) => ({
+          username: entry.username,
+          place: entry.place,
+          points: entry.total.points,
+          penalty: entry.total.penalty,
+        })),
+      ).toEqual([
+        { username: 'alice', place: 1, points: 100, penalty: 10 },
+        { username: 'Bob', place: 1, points: 100, penalty: 10 },
+        { username: 'charlie', place: 3, points: 100, penalty: 20 },
+        { username: 'dave', place: 4, points: 50, penalty: 5 },
+      ]);
+    });
+
     it('Should preserve Date instances without mutating source scoreboard', () => {
       const startTime = new Date(now - 60 * 1000);
       const finishTime = new Date(now + 60 * 1000);
