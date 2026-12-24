@@ -13,10 +13,9 @@ sys.path.insert(0, REPO_ROOT)
 # Ensure the working directory is set to the repository root
 os.chdir(REPO_ROOT)
 
-try:
-    from omegaup_hook_tools import linters
-except ModuleNotFoundError as exc:
-    module_name = exc.name or str(exc)
+
+def _report_missing_dependency(module_name: str) -> None:
+    """Prints setup instructions for a missing Python dependency."""
     print(f'Missing Python dependency: {module_name}', file=sys.stderr)
     print('', file=sys.stderr)
     print('Create the local Python environment with:', file=sys.stderr)
@@ -26,9 +25,16 @@ except ModuleNotFoundError as exc:
         '-r stuff/i18n_requirements.txt',
         file=sys.stderr,
     )
+
+
+try:
+    from omegaup_hook_tools import linters
+except ModuleNotFoundError as missing_dep:
+    _report_missing_dependency(missing_dep.name or str(missing_dep))
     sys.exit(1)
 
-from stuff.i18n_linter import I18nLinter  # pylint: disable=wrong-import-position
+# pylint: disable=wrong-import-position
+from stuff.i18n_linter import I18nLinter
 
 
 def _report_linter_exception(exc: linters.LinterException) -> None:
