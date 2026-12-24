@@ -3,7 +3,9 @@ jest.mock('../location');
 
 import Vue from 'vue';
 import arena_ContestPractice from '../components/arena/ContestPractice.vue';
+import * as api from '../api';
 import { types } from '../api_types';
+import * as ui from '../ui';
 import { setLocationHash } from '../location';
 import {
   NavigationRequest,
@@ -14,7 +16,7 @@ import {
   getMaxPerGroupScore,
 } from './navigation';
 import { PopupDisplayed } from '../components/problem/Details.vue';
-import { storeConfig } from './problemStore';
+import problemsStore, { storeConfig } from './problemStore';
 import { createLocalVue } from '@vue/test-utils';
 import Vuex from 'vuex';
 import fetchMock from 'jest-fetch-mock';
@@ -237,6 +239,145 @@ describe('navigation.ts', () => {
       );
       expect(vueInstance.problem).not.toBeNull();
       expect(vueInstance.problem?.bestScore).toBe(80);
+    });
+  });
+
+  describe('navigateToProblem with overlapping navigations', () => {
+    interface PendingRequest {
+      resolve: (problemInfo: types.ProblemDetails) => void;
+      reject: (error: Error) => void;
+    }
+
+    let pendingRequests: Record<string, PendingRequest>;
+    let target: NavigationRequest['target'];
+    let problemA: types.NavbarProblemsetProblem;
+    let problemB: types.NavbarProblemsetProblem;
+    let testIndex = 0;
+
+    function getProblemInfo(alias: string): types.ProblemDetails {
+      return { ...problemDetails, alias, runs: [] };
+    }
+
+    function navigate(problem: types.NavbarProblemsetProblem): Promise<void> {
+      return navigateToProblem({
+        type: NavigationType.ForContest,
+        target,
+        problems: [problemA, problemB],
+        problem,
+        contestAlias: 'contest_alias',
+        contestMode: getScoreModeEnum('partial'),
+      });
+    }
+
+    function expectCurrentProblemToBeB(): void {
+      expect(target.problem?.alias).toBe(problemB.alias);
+      expect(target.problemInfo?.alias).toBe(problemB.alias);
+      expect(setLocationHash).toHaveBeenCalledTimes(1);
+      expect(setLocationHash).toHaveBeenCalledWith(
+        `#problems/${problemB.alias}`,
+      );
+    }
+
+    beforeEach(() => {
+      // The store is shared, so every test uses aliases that are not cached.
+      testIndex++;
+      problemA = { ...navbarProblems[0], alias: `race_a_${testIndex}` };
+      problemB = { ...navbarProblems[1], alias: `race_b_${testIndex}` };
+      target = new Vue({
+        data: () => ({
+          problemInfo: null as types.ProblemInfo | null,
+          problem: null as types.NavbarProblemsetProblem | null,
+          popupDisplayed: PopupDisplayed.None,
+        }),
+      });
+      pendingRequests = {};
+      jest.spyOn(api.Problem, 'details').mockImplementation(
+        (params) =>
+          new Promise((resolve, reject) => {
+            pendingRequests[params?.problem_alias] = { resolve, reject };
+          }),
+      );
+      jest.spyOn(ui, 'dismissNotifications').mockReturnValue(undefined);
+      (setLocationHash as jest.Mock).mockClear();
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('Should discard a late response after navigating to a cached problem', async () => {
+      problemsStore.commit('addProblem', getProblemInfo(problemB.alias));
+
+      const navigationToA = navigate(problemA);
+      await navigate(problemB);
+      pendingRequests[problemA.alias].resolve(getProblemInfo(problemA.alias));
+      await navigationToA;
+
+      expectCurrentProblemToBeB();
+    });
+
+    it('Should discard a late response when a newer request finished first', async () => {
+      const navigationToA = navigate(problemA);
+      const navigationToB = navigate(problemB);
+      pendingRequests[problemB.alias].resolve(getProblemInfo(problemB.alias));
+      await navigationToB;
+      pendingRequests[problemA.alias].resolve(getProblemInfo(problemA.alias));
+      await navigationToA;
+
+      expectCurrentProblemToBeB();
+    });
+
+    it('Should update the target problem when the problem is cached', async () => {
+      problemsStore.commit('addProblem', getProblemInfo(problemB.alias));
+      target.problem = problemA;
+
+      await navigate(problemB);
+
+      expect(api.Problem.details).not.toHaveBeenCalled();
+      expectCurrentProblemToBeB();
+    });
+
+    it('Should not replace the target problem when a cached navigation has a guid', async () => {
+      problemsStore.commit('addProblem', getProblemInfo(problemB.alias));
+      target.problem = problemB;
+
+      await navigateToProblem({
+        type: NavigationType.ForSingleProblemOrCourse,
+        target,
+        problems: [problemA, problemB],
+        problem: { ...problemB, text: '' },
+        problemsetId: 1,
+        guid: 'abcdef',
+      });
+
+      expect(target.problem?.text).toBe(problemB.text);
+      expect(setLocationHash).toHaveBeenCalledWith(
+        `#problems/${problemB.alias}/show-run:abcdef`,
+      );
+    });
+
+    it('Should ignore a late error from an older navigation', async () => {
+      problemsStore.commit('addProblem', getProblemInfo(problemB.alias));
+
+      const navigationToA = navigate(problemA);
+      await navigate(problemB);
+      pendingRequests[problemA.alias].reject(new Error('late error'));
+      await navigationToA;
+
+      expect(ui.dismissNotifications).not.toHaveBeenCalled();
+      expectCurrentProblemToBeB();
+    });
+
+    it('Should reset the problem when the current navigation fails', async () => {
+      target.problem = problemB;
+
+      const navigationToA = navigate(problemA);
+      pendingRequests[problemA.alias].reject(new Error('error'));
+      await navigationToA;
+
+      expect(ui.dismissNotifications).toHaveBeenCalledTimes(1);
+      expect(target.problem).toBeNull();
+      expect(setLocationHash).toHaveBeenCalledWith('#problems');
     });
   });
 
