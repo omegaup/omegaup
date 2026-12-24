@@ -1,0 +1,17 @@
+[sqlfluff]
+dialect = mysql
+
+# Exclude unnecessary quoting rule (RF06) since omegaUp uses backticks extensively,
+# and identifier capitalisation (CP02) since our schema intentionally uses mixed naming conventions.
+exclude_rules = RF06,CP02
+
+max_line_length = 120
+
+[sqlfluff:indentation]
+# Standardize on 2 spaces for indentation
+tab_space_size = 2
+indent_unit = space
+
+[sqlfluff:rules:capitalisation.keywords]
+# Enforce uppercase for SQL keywords (SELECT, FROM, WHERE)
+capitalisation_policy = upper
