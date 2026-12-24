@@ -10,6 +10,11 @@ import T from '../lang';
 interface TabMessage {
   type: 'ping' | 'pong';
   /**
+   * Identifies the tab that sent the ping. Pongs echo it back, since every tab
+   * in the channel receives them and only the one that asked must be blocked.
+   */
+  tabId: string;
+  /**
    * Unix timestamp in milliseconds. Currently not used by the enforcer logic,
    * but reserved for future features such as detecting stale messages or
    * aiding debugging of cross-tab communication.
@@ -52,7 +57,7 @@ export interface SingleTabEnforcerOptions {
  * enforcer.init();
  *
  * // Clean up when leaving the page
- * window.addEventListener('beforeunload', () => enforcer.destroy());
+ * enforcer.registerPageLifecycleHandlers();
  * ```
  */
 export class SingleTabEnforcer {
@@ -61,7 +66,8 @@ export class SingleTabEnforcer {
   private readonly onBlocked: (message: string) => void;
   private isBlocked: boolean = false;
   private readonly channelName: string;
-  private beforeUnloadHandler: (() => void) | null = null;
+  private readonly tabId: string = `${Date.now()}-${Math.random()}`;
+  private stopCallbacks: (() => void)[] = [];
 
   constructor(options: SingleTabEnforcerOptions) {
     this.contestAlias = options.contestAlias;
@@ -73,22 +79,25 @@ export class SingleTabEnforcer {
    * Initializes the single tab enforcement.
    *
    * Note: This method uses async messaging via BroadcastChannel, so blocking
-   * state is determined asynchronously. Callers should NOT rely on a return
-   * value; instead, use the `onBlocked` callback (passed in constructor) or
-   * check the `blocked` property after allowing time for the async response.
+   * state is determined asynchronously. Callers should NOT wait for it; they
+   * should react to the `onBlocked` callback (passed in constructor) and start
+   * any background work through `runWhileUnblocked`.
    *
    * @example
    * ```typescript
    * const enforcer = new SingleTabEnforcer({ contestAlias, onBlocked });
    * enforcer.init();
-   * // Wait for potential pong response
-   * await new Promise((resolve) => setTimeout(resolve, 100));
-   * if (enforcer.blocked) {
-   *   return; // Stop initialization
-   * }
+   * enforcer.runWhileUnblocked(() => {
+   *   socket.connect();
+   *   return () => socket.disconnect();
+   * });
    * ```
    */
   public init(): void {
+    if (this.channel) {
+      return;
+    }
+
     // Check if BroadcastChannel is supported
     if (typeof BroadcastChannel === 'undefined') {
       // BroadcastChannel not supported, allow the tab to continue
@@ -122,9 +131,9 @@ export class SingleTabEnforcer {
       // Only respond if this tab is not blocked - blocked tabs should not
       // claim to be active participants
       if (!this.isBlocked) {
-        this.sendPong();
+        this.sendPong(message.tabId);
       }
-    } else if (message.type === 'pong') {
+    } else if (message.type === 'pong' && message.tabId === this.tabId) {
       // Another tab already exists, block this one
       this.block();
     }
@@ -137,6 +146,7 @@ export class SingleTabEnforcer {
     if (this.channel) {
       const message: TabMessage = {
         type: 'ping',
+        tabId: this.tabId,
         timestamp: Date.now(),
       };
       this.channel.postMessage(message);
@@ -144,12 +154,13 @@ export class SingleTabEnforcer {
   }
 
   /**
-   * Sends a pong message to indicate this tab is active.
+   * Tells the tab that sent the ping that this one is already active.
    */
-  private sendPong(): void {
+  private sendPong(tabId: string): void {
     if (this.channel) {
       const message: TabMessage = {
         type: 'pong',
+        tabId,
         timestamp: Date.now(),
       };
       this.channel.postMessage(message);
@@ -157,13 +168,18 @@ export class SingleTabEnforcer {
   }
 
   /**
-   * Blocks this tab and invokes the onBlocked callback.
+   * Blocks this tab, stops its background work and invokes the onBlocked
+   * callback.
    */
   private block(): void {
     if (this.isBlocked) {
       return;
     }
     this.isBlocked = true;
+    for (const stop of this.stopCallbacks) {
+      stop();
+    }
+    this.stopCallbacks = [];
     this.onBlocked(T.arenaContestMultipleTabsDetected);
   }
 
@@ -175,42 +191,66 @@ export class SingleTabEnforcer {
   }
 
   /**
-   * Cleans up resources. Should be called when leaving the page.
-   * Removes the beforeunload listener if one was registered.
+   * Runs `start` right away unless this tab is already blocked, and calls the
+   * cleanup function it returns if the tab gets blocked later on.
+   *
+   * Detecting another tab is asynchronous, so this lets callers begin working
+   * without waiting for an answer that never arrives in the usual case.
+   */
+  public runWhileUnblocked(start: () => () => void): void {
+    if (this.isBlocked) {
+      return;
+    }
+    this.stopCallbacks.push(start());
+  }
+
+  /**
+   * Cleans up resources: closes the channel and removes the page lifecycle
+   * listeners if they were registered.
    */
   public destroy(): void {
+    this.closeChannel();
+    window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('pageshow', this.onPageShow);
+  }
+
+  /**
+   * Closes the channel when the page goes away, and opens it again if the page
+   * is restored from the back/forward cache.
+   *
+   * `pagehide` is used rather than `beforeunload` because the latter also fires
+   * when the user ends up cancelling the navigation, which would leave a live
+   * tab without a channel.
+   */
+  public registerPageLifecycleHandlers(): void {
+    window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('pageshow', this.onPageShow);
+  }
+
+  private readonly onPageHide = (): void => {
+    this.closeChannel();
+  };
+
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) {
+      this.init();
+    }
+  };
+
+  private closeChannel(): void {
     if (this.channel) {
       this.channel.close();
       this.channel = null;
     }
-    if (this.beforeUnloadHandler) {
-      window.removeEventListener('beforeunload', this.beforeUnloadHandler);
-      this.beforeUnloadHandler = null;
-    }
-  }
-
-  /**
-   * Registers a beforeunload handler for automatic cleanup.
-   * The handler will be removed when destroy() is called.
-   */
-  public registerBeforeUnloadHandler(): void {
-    // Prevent orphaning previous listeners by returning early if already registered
-    if (this.beforeUnloadHandler) {
-      return;
-    }
-    this.beforeUnloadHandler = () => {
-      this.destroy();
-    };
-    window.addEventListener('beforeunload', this.beforeUnloadHandler);
   }
 }
 
 /**
  * Creates and initializes a SingleTabEnforcer for a contest.
  *
- * This function creates an enforcer, initializes it, and registers a
- * beforeunload handler for automatic cleanup. The blocking state is
- * determined asynchronously via the onBlocked callback.
+ * This function creates an enforcer, initializes it, and registers the page
+ * lifecycle handlers for automatic cleanup. The blocking state is determined
+ * asynchronously via the onBlocked callback.
  *
  * @param contestAlias - The contest alias
  * @param onBlocked - Callback invoked asynchronously when another tab is detected
@@ -227,7 +267,7 @@ export function enforceSingleTab(
   });
 
   enforcer.init();
-  enforcer.registerBeforeUnloadHandler();
+  enforcer.registerPageLifecycleHandlers();
 
   return enforcer;
 }

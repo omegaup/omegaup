@@ -39,32 +39,17 @@ OmegaUp.on('ready', async () => {
   const commonPayload = types.payloadParsers.CommonPayload();
 
   // Enforce single tab for virtual contests
-  let isBlocked = false;
-  let blockedMessage: string | null = null;
-  const TAB_ENFORCER_TIMEOUT_MS = 1000;
-
-  await new Promise<void>((resolve) => {
-    let settled = false;
-
-    const timeoutId = window.setTimeout(() => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      resolve();
-    }, TAB_ENFORCER_TIMEOUT_MS);
-
-    enforceSingleTab(payload.contest.alias, (message: string) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      isBlocked = true;
-      blockedMessage = message;
-      window.clearTimeout(timeoutId);
-      resolve();
-    });
+  const tabState = Vue.observable({
+    isBlocked: false,
+    blockedMessage: null as string | null,
   });
+  const tabEnforcer = enforceSingleTab(
+    payload.contest.alias,
+    (message: string) => {
+      tabState.isBlocked = true;
+      tabState.blockedMessage = message;
+    },
+  );
 
   const activeTab = window.location.hash
     ? window.location.hash.substr(1).split('/')[0]
@@ -98,7 +83,6 @@ OmegaUp.on('ready', async () => {
     originalContest,
     currentUsername,
   }: {
-    virtualContestRefreshInterval: ReturnType<typeof setInterval> | null;
     problems: types.NavbarProblemsetProblem[];
     contest: types.ContestPublicDetails;
     originalContest: dao.Contests | null;
@@ -129,9 +113,6 @@ OmegaUp.on('ready', async () => {
   }
 
   // Cache scoreboard data for virtual contest
-  let virtualContestRefreshInterval: ReturnType<
-    typeof setInterval
-  > | null = null;
   if (
     payload.scoreboard &&
     payload.scoreboardEvents &&
@@ -147,15 +128,17 @@ OmegaUp.on('ready', async () => {
       currentUsername: commonPayload.currentUsername,
       scoreMode: getScoreModeEnum(payload.contest.score_mode),
     });
-    virtualContestRefreshInterval = setInterval(() => {
-      loadVirtualRanking({
-        virtualContestRefreshInterval,
-        problems: payload.problems,
-        contest: payload.contest,
-        originalContest: payload.original?.contest ?? null,
-        currentUsername: commonPayload.currentUsername,
-      });
-    }, refreshTime);
+    tabEnforcer.runWhileUnblocked(() => {
+      const rankingInterval = setInterval(() => {
+        loadVirtualRanking({
+          problems: payload.problems,
+          contest: payload.contest,
+          originalContest: payload.original?.contest ?? null,
+          currentUsername: commonPayload.currentUsername,
+        });
+      }, refreshTime);
+      return () => clearInterval(rankingInterval);
+    });
   }
 
   let nextSubmissionTimestamp: null | Date = null;
@@ -188,8 +171,6 @@ OmegaUp.on('ready', async () => {
       nextSubmissionTimestamp,
       nextExecutionTimestamp,
       runDetailsData: runDetails,
-      isBlocked,
-      blockedMessage,
     }),
     render: function (createElement) {
       return createElement('omegaup-arena-contest', {
@@ -217,8 +198,8 @@ OmegaUp.on('ready', async () => {
           nextSubmissionTimestamp: this.nextSubmissionTimestamp,
           nextExecutionTimestamp: this.nextExecutionTimestamp,
           runDetailsData: this.runDetailsData,
-          isBlocked: this.isBlocked,
-          blockedMessage: this.blockedMessage,
+          isBlocked: tabState.isBlocked,
+          blockedMessage: tabState.blockedMessage,
         },
         on: {
           'navigate-to-problem': ({
@@ -388,14 +369,22 @@ OmegaUp.on('ready', async () => {
     intervalInMilliseconds: 5 * 60 * 1000,
     scoreMode: getScoreModeEnum(payload.contest.score_mode),
   });
-  socket.connect();
 
-  setInterval(() => {
-    refreshContestClarifications({
-      type: ContestClarificationType.AllProblems,
-      contestAlias: payload.contest.alias,
-      offset: 0,
-      rowcount: 100,
-    });
-  }, 5 * 60 * 1000);
+  tabEnforcer.runWhileUnblocked(() => {
+    socket.connect();
+
+    const clarificationsInterval = setInterval(() => {
+      refreshContestClarifications({
+        type: ContestClarificationType.AllProblems,
+        contestAlias: payload.contest.alias,
+        offset: 0,
+        rowcount: 100,
+      });
+    }, 5 * 60 * 1000);
+
+    return () => {
+      socket.disconnect();
+      clearInterval(clarificationsInterval);
+    };
+  });
 });
