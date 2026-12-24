@@ -93,7 +93,7 @@ export default defineComponent({
     firstAssignationDate(): string {
       return this.badge.first_assignation
         ? time.formatDate(this.badge.first_assignation)
-        : '';
+        : '—';
     },
     assignationDate(): string {
       return this.badge.assignation_time

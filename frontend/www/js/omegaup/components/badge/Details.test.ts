@@ -53,5 +53,7 @@ describe('Details.vue', () => {
 
     expect(wrapper.find('img').classes()).toContain('badge-icon-gray');
     expect(wrapper.text()).not.toContain(time.formatDate(assignationTime));
+    const badgeData = wrapper.findAll('.badge-data');
+    expect(badgeData.at(1).text()).toBe('—');
   });
 });
