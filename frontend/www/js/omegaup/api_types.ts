@@ -3148,6 +3148,13 @@ export namespace types {
     certificates: types.CertificateListItem[];
   }
 
+  export interface CertificateSignerHistoryEntry {
+    effectiveFrom: number;
+    name: string;
+    recordedAt: number;
+    recordedBy: number;
+  }
+
   export interface CertificateValidationPayload {
     certificate?: string;
     valid: boolean;
@@ -5613,7 +5620,10 @@ export namespace messages {
   export type AdminGetRolesResponse = { roles: types.RoleSummary[] };
   export type AdminGetSystemSettingsRequest = { [key: string]: any };
   export type AdminGetSystemSettingsResponse = {
-    settings: { ephemeralGraderEnabled: boolean };
+    settings: {
+      certificateSignerHistory: types.CertificateSignerHistoryEntry[];
+      ephemeralGraderEnabled: boolean;
+    };
   };
   export type AdminPlatformReportStatsRequest = { [key: string]: any };
   export type AdminPlatformReportStatsResponse = {
