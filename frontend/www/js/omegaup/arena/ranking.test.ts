@@ -577,41 +577,58 @@ describe('ranking', () => {
       );
     });
 
-    it('should limit the chart series to the top placesToShowInChart users', () => {
-      const currentRanking: { [username: string]: number } = {};
-      const events: types.ScoreboardEvent[] = [];
-      const totalUsers = 12;
+    it.each([
+      [9, 9],
+      [10, 10],
+      [11, 10],
+      [12, 10],
+    ])(
+      'should limit the chart series for %i contestants to %i series',
+      (totalUsers, expectedSeriesCount) => {
+        const currentRanking: { [username: string]: number } = {};
+        const events: types.ScoreboardEvent[] = [];
 
-      for (let i = 0; i < totalUsers; i++) {
-        const username = `user_${i}`;
-        currentRanking[username] = i;
-        events.push({
-          classname: 'user-rank-unranked',
-          username,
-          delta: i + 1,
-          is_invited: false,
-          problem: {
-            alias: 'problem_alias',
-            points: 100 - i,
-            penalty: i,
-          },
-          total: {
-            points: 100 - i,
-            penalty: i,
-          },
+        for (let i = 0; i < totalUsers; i++) {
+          const username = `user_${i}`;
+          currentRanking[username] = i;
+          events.push({
+            classname: 'user-rank-unranked',
+            username,
+            delta: i + 1,
+            is_invited: false,
+            problem: {
+              alias: 'problem_alias',
+              points: 100 - i,
+              penalty: i,
+            },
+            total: {
+              points: 100 - i,
+              penalty: i,
+            },
+          });
+        }
+
+        const { series } = onRankingEvents({
+          events,
+          currentRanking,
+          startTimestamp: 0,
+          finishTimestamp: 1000,
+          placesToShowInChart: 10,
         });
-      }
 
-      const { series } = onRankingEvents({
-        events,
-        currentRanking,
-        startTimestamp: 0,
-        finishTimestamp: 1000,
-        placesToShowInChart: 10,
-      });
-
-      expect(series).toHaveLength(10);
-      expect(series.map((s) => s.rank)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    });
+        const expectedIndices = Array.from(
+          { length: expectedSeriesCount },
+          (_, index) => index,
+        );
+        expect(series).toHaveLength(expectedSeriesCount);
+        expect(series.map((s) => s.rank)).toEqual(expectedIndices);
+        expect(series.map((s) => s.name)).toEqual(
+          expectedIndices.map((index) => `user_${index}`),
+        );
+        if (totalUsers > 10) {
+          expect(series.map((s) => s.name)).not.toContain('user_10');
+        }
+      },
+    );
   });
 });
