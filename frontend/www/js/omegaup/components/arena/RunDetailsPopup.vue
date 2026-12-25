@@ -23,7 +23,7 @@
               :feedback-map="feedbackMap"
               :feedback-thread-map="feedbackThreadMap"
               @save-feedback-list="
-                (feedbackList) => onSaveFeedbackList(feedbackList, data.guid)
+                (request) => onSaveFeedbackList(request, data.guid)
               "
               @submit-feedback-thread="
                 (feedback) => onSubmitFeedbackThread(feedback, data.guid)
@@ -286,11 +286,14 @@ export default defineComponent({
       return problemCase.contest_score ?? problemCase.score;
     },
     onSaveFeedbackList(
-      feedbackList: { lineNumber: number; feedback: string }[],
+      request: {
+        feedbackList: { lineNumber: number; feedback: string }[];
+        generalFeedback: string | null;
+      },
       guid: string,
     ): void {
       this.$parent?.$parent?.$parent?.$parent?.$emit('save-feedback-list', {
-        feedbackList,
+        ...request,
         guid,
       });
     },
