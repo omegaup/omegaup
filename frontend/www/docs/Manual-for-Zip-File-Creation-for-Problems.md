@@ -10,6 +10,12 @@ omegaUp problems have several configurable variables:
     * **Token by token**: Reads all tokens (sequences of up to 4,194,304 printable contiguous characters separated by spaces) from the expected output file and the user's output, and validates that both sequences are identical.
     * **Token by token, ignoring case**: Same as above, but converts all tokens to lowercase before comparison.
     * **Numeric tokens with 1e-9 tolerance**: Reads numeric tokens (contiguous sequences of numbers and decimal separators), interprets them as numbers, and checks that both sequences have the same length and their corresponding values differ by no more than 1e-9 absolute or relative error.
+    * **Important:** All non-numeric text (such as letters, prompts, or labels) is **ignored** and stripped before comparing numbers. If your problem requires exact output formatting or must reject extra text, use **Token by token** or a **Custom validator** instead.
+    * **Example:** Suppose the expected output file (`.out`) is `3.14159 42`:
+      * `"3.1415900001 42"` → **Accepted (`AC`)** (numeric tokens match within `1e-9` tolerance).
+      * `"Result: 3.14159, Count = 42"` → **Accepted (`AC`)** (non-numeric text is ignored, leaving `3.14159` and `42`).
+      * `"3.14 42"` → **Wrong Answer (`WA`)** (difference exceeds `1e-9`).
+      * `"3.14159 42 0"` → **Wrong Answer (`WA`)** (different number of numeric tokens).
     * **Interpret stdout as score**: Reads standard output, converts it to a float number, restricts it to the range [0.0, 1.0], and uses it as the final score. Mostly used for interactive problems to avoid cheating.
     * **Custom validator (`validator.$lang$`)**: Allows a custom program that reads the contestant's stdout (and both the input and expected output files), and prints a float in [0.0, 1.0]. See the [validator.$lang$ (optional)](#validatorlang-optional) section for implementation.
 
