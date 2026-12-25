@@ -394,12 +394,28 @@ export function mergeRankings({
   }
 
   // Re-sort rank
-  dataRanking.sort((rank1, rank2) => {
-    return rank2.total.points - rank1.total.points;
+  dataRanking.sort((a, b) => {
+    const scoreOrder = b.total.points - a.total.points;
+    if (scoreOrder) return scoreOrder;
+    const penaltyOrder = a.total.penalty - b.total.penalty;
+    if (penaltyOrder) return penaltyOrder;
+    const left = a.username.toLowerCase();
+    const right = b.username.toLowerCase();
+    return left < right ? -1 : left > right ? 1 : 0;
   });
 
-  // Override ranking
-  dataRanking.forEach((rank, index) => (rank.place = index + 1));
+  let place = 0;
+  dataRanking.forEach((rank, index) => {
+    const previous = dataRanking[index - 1];
+    if (
+      !previous ||
+      previous.total.points !== rank.total.points ||
+      previous.total.penalty !== rank.total.penalty
+    ) {
+      place = index + 1;
+    }
+    rank.place = place;
+  });
   const mergedScoreboard = data;
   mergedScoreboard.ranking = dataRanking;
   return { mergedScoreboard, originalContestEvents };

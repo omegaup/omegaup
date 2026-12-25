@@ -169,6 +169,34 @@ describe('ranking', () => {
   ];
 
   describe('mergeRankings', () => {
+    it('breaks ties by penalty and shares places for equal totals', () => {
+      const ranking = ['bob', 'late', 'alice', 'lower'].map((username) => ({
+        ...scoreboard.ranking[0],
+        username,
+        total: {
+          ...scoreboard.ranking[0].total,
+          points: username === 'lower' ? 90 : 100,
+          penalty: username === 'late' ? 20 : 10,
+        },
+      }));
+      const { mergedScoreboard } = mergeRankings({
+        scoreboard: { ...scoreboard, ranking },
+        originalScoreboardEvents: [],
+        navbarProblems,
+      });
+      expect(
+        mergedScoreboard.ranking.map(({ username, place }) => [
+          username,
+          place,
+        ]),
+      ).toEqual([
+        ['alice', 1],
+        ['bob', 1],
+        ['late', 3],
+        ['lower', 4],
+      ]);
+    });
+
     it('Should merge original ranking with current scoreboard', () => {
       const { mergedScoreboard, originalContestEvents } = mergeRankings({
         scoreboard,
