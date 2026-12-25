@@ -8,6 +8,7 @@ import JSZip from 'jszip';
 import Form from './Form.vue';
 import { CreationMethods } from './Form.vue';
 import CreatorWrapper from './CreatorWrapper.vue';
+import Tags from './Tags.vue';
 
 const props: types.ProblemFormPayload = {
   title: 'title',
@@ -35,7 +36,8 @@ const props: types.ProblemFormPayload = {
       name: 'problemLevelBasicKarel',
     },
   ],
-  problem_level: '',
+  problem_level: 'problemLevelBasicKarel',
+  selectedTags: [{ tagname: 'problemTagInputAndOutput', public: true }],
   publicTags: ['problemTagInputAndOutput'],
 
   validatorTypes: {
@@ -57,6 +59,50 @@ const props: types.ProblemFormPayload = {
 
 // TODO: Add tests that simulates user interaction
 describe('Settings.vue', () => {
+  it('allows removing the last public tag but requires a replacement to create a problem', async () => {
+    const uiError = jest.spyOn(ui, 'error').mockImplementation(() => {});
+    const wrapper = shallowMount(Form, {
+      propsData: {
+        data: {
+          ...props,
+          selectedTags: [
+            { tagname: 'problemTagInputAndOutput', public: true },
+            { tagname: 'private', public: false },
+          ],
+        },
+      },
+      stubs: { 'omegaup-problem-tags': Tags },
+    });
+    const tags = wrapper.findComponent(Tags);
+    await tags.find('tbody button').trigger('click');
+    expect(tags.props('selectedPublicTags')).toEqual([]);
+    expect(tags.props('selectedPrivateTags')).toEqual(['private']);
+
+    const submit = () => {
+      const event = new Event('submit', { cancelable: true });
+      wrapper.find('form').element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(submit()).toBe(true);
+    expect(uiError).toHaveBeenCalledWith(T.problemEditTagPublicRequired);
+
+    tags.vm.$emit('emit-add-tag', props.alias, 'problemTagArrays', true);
+    await wrapper.vm.$nextTick();
+    expect(submit()).toBe(false);
+    uiError.mockRestore();
+  });
+
+  it('allows creating a lecture without public tags', () => {
+    const wrapper = shallowMount(Form, {
+      propsData: {
+        data: { ...props, languages: '', selectedTags: [], problem_level: '' },
+      },
+    });
+    const event = new Event('submit', { cancelable: true });
+    wrapper.find('form').element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('Should call the function that opens collapsed panels', async () => {
     // We need to use any here because `.options.methods` is not inside the public API, yet that's the only way
     // to access the method in order to spy on it and check whether or not it has been called.

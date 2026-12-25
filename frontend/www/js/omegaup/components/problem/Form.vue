@@ -194,13 +194,7 @@
                 </h2>
               </div>
               <div class="collapse show card-body px-2 px-sm-4 tags">
-                <div
-                  v-show="
-                    (selectedPublicTags.length === 0 || !problemLevel) &&
-                    currentLanguages !== ''
-                  "
-                  class="alert alert-info"
-                >
+                <div v-show="missingRequiredTags" class="alert alert-info">
                   {{ T.problemEditTagPublicRequired }}
                 </div>
                 <div class="introjs-tags-and-level">
@@ -763,11 +757,23 @@ export default class ProblemForm extends Vue {
       });
   }
 
+  get missingRequiredTags(): boolean {
+    return (
+      this.currentLanguages !== '' &&
+      (this.selectedPublicTags.length === 0 || !this.problemLevel)
+    );
+  }
+
   handleFormSubmit(ev: Event): void {
-    if (
-      this.isUpdate ||
-      this.currentCreationMethod !== CreationMethods.Creator
-    ) {
+    if (this.isUpdate) {
+      return;
+    }
+    if (this.missingRequiredTags) {
+      ev.preventDefault();
+      ui.error(T.problemEditTagPublicRequired);
+      return;
+    }
+    if (this.currentCreationMethod !== CreationMethods.Creator) {
       return;
     }
     if (this.isGeneratingCreatorZip) {
@@ -930,9 +936,13 @@ export default class ProblemForm extends Vue {
 
     let basicInfoCollapsed = this.basicInfoRef.classList.contains('collapsed');
     let limitsCollapsed = this.limitsRef.classList.contains('collapsed');
-    let tagsCollapsed = !this.isUpdate
-      ? this.tagsRef.classList.contains('collapsed')
-      : false;
+    if (
+      !this.isUpdate &&
+      this.missingRequiredTags &&
+      this.tagsRef.classList.contains('collapsed')
+    ) {
+      this.tagsRef.click();
+    }
     let validationCollapsed = this.validationRef
       ? this.validationRef.classList.contains('collapsed')
       : false;
@@ -952,12 +962,6 @@ export default class ProblemForm extends Vue {
         if (basicInfoCollapsed && !this.isUpdate && !this.hasFile) {
           this.basicInfoRef.click();
           basicInfoCollapsed = false;
-          continue;
-        }
-
-        if (tagsCollapsed && key === 'problem_level') {
-          this.tagsRef.click();
-          tagsCollapsed = false;
           continue;
         }
 
