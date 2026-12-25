@@ -39,6 +39,50 @@ describe('ui', () => {
     });
   });
 
+  describe('rankingUsername', () => {
+    const rank = {
+      username: 'juan',
+      name: 'Juan Pérez',
+    };
+
+    it('Should show the username and the name by default', () => {
+      expect(ui.rankingUsername(rank)).toBe('juan (Juan Pérez)');
+    });
+
+    it('Should show only the username', () => {
+      expect(ui.rankingUsername(rank, ui.NameDisplayOptions.Username)).toBe(
+        'juan',
+      );
+    });
+
+    it('Should show only the name', () => {
+      expect(ui.rankingUsername(rank, ui.NameDisplayOptions.Name)).toBe(
+        'Juan Pérez',
+      );
+      expect(
+        ui.rankingUsername(
+          { ...rank, virtual: true },
+          ui.NameDisplayOptions.Name,
+        ),
+      ).toBe('Juan Pérez [virtual]');
+    });
+
+    it('Should fall back to the username when there is no name to show', () => {
+      expect(
+        ui.rankingUsername(
+          { ...rank, name: undefined },
+          ui.NameDisplayOptions.Name,
+        ),
+      ).toBe('juan');
+      expect(
+        ui.rankingUsername(
+          { ...rank, name: 'juan' },
+          ui.NameDisplayOptions.Name,
+        ),
+      ).toBe('juan');
+    });
+  });
+
   describe('onDismiss callback via ui.* functions', () => {
     // After each test, hide any visible notification to reset the singleton store
     afterEach(() => {
