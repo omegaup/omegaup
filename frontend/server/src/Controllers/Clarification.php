@@ -136,6 +136,10 @@ class Clarification extends \OmegaUp\Controllers\Controller {
                 );
             }
 
+            \OmegaUp\Controllers\Contest::validateAccessContest(
+                $contest,
+                $r->identity
+            );
             $problemsetId = $contest->problemset_id;
 
             $admins = \OmegaUp\DAO\UserRoles::getContestAdmins($contest);

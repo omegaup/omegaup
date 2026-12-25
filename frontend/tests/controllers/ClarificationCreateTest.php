@@ -13,13 +13,18 @@ class ClarificationCreateTest extends \OmegaUp\Test\ControllerTestCase {
      * @return array{problemData: array{author: \OmegaUp\DAO\VO\Identities, authorUser: \OmegaUp\DAO\VO\Users, problem: \OmegaUp\DAO\VO\Problems, request: \OmegaUp\Request}, contestData: array{contest: \OmegaUp\DAO\VO\Contests, director: \OmegaUp\DAO\VO\Identities, request: \OmegaUp\Request, userDirector: \OmegaUp\DAO\VO\Users}, contestant: \OmegaUp\DAO\VO\Identities}
      */
     private function setupContest(
-        bool $isGraderExpectedToBeCalled
+        bool $isGraderExpectedToBeCalled,
+        string $admissionMode = 'public'
     ) {
         // Get a problem
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
 
         // Get a contest
-        $contestData = \OmegaUp\Test\Factories\Contest::createContest();
+        $contestData = \OmegaUp\Test\Factories\Contest::createContest(
+            new \OmegaUp\Test\Factories\ContestParams([
+                'admissionMode' => $admissionMode,
+            ])
+        );
 
         // Add the problem to the contest
         \OmegaUp\Test\Factories\Contest::addProblemToContest(
@@ -43,6 +48,55 @@ class ClarificationCreateTest extends \OmegaUp\Test\ControllerTestCase {
             'contestData' => $contestData,
             'contestant' => $contestant,
         ];
+    }
+
+    public function testPrivateContestRejectsClarificationFromUninvitedUser(): void {
+        [
+            'problemData' => $problemData,
+            'contestData' => $contestData,
+            'contestant' => $contestant,
+        ] = $this->setupContest(
+            isGraderExpectedToBeCalled: false,
+            admissionMode: 'private'
+        );
+
+        // The factory opens the contest first, which would check access
+        // before the clarification controller gets the request.
+        $login = self::login($contestant);
+        $this->expectException(
+            \OmegaUp\Exceptions\ForbiddenAccessException::class
+        );
+        $this->expectExceptionMessage('userNotAllowed');
+        \OmegaUp\Controllers\Clarification::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'contest_alias' => $contestData['contest']->alias,
+            'problem_alias' => $problemData['problem']->alias,
+            'message' => 'Question about the problem',
+        ]));
+    }
+
+    public function testPrivateContestAllowsClarificationsFromContestantAndAdmin(): void {
+        [
+            'problemData' => $problemData,
+            'contestData' => $contestData,
+            'contestant' => $contestant,
+        ] = $this->setupContest(
+            isGraderExpectedToBeCalled: false,
+            admissionMode: 'private'
+        );
+        \OmegaUp\Test\Factories\Contest::addUser($contestData, $contestant);
+
+        foreach ([$contestant, $contestData['director']] as $identity) {
+            $response = \OmegaUp\Controllers\Clarification::apiCreate(
+                new \OmegaUp\Request([
+                    'auth_token' => self::login($identity)->auth_token,
+                    'contest_alias' => $contestData['contest']->alias,
+                    'problem_alias' => $problemData['problem']->alias,
+                    'message' => 'Question about the problem',
+                ])
+            );
+            $this->assertSame($identity->username, $response['author']);
+        }
     }
 
     /**
