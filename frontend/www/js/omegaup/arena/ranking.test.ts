@@ -593,6 +593,7 @@ describe('ranking', () => {
           currentRanking[username] = i;
           events.push({
             classname: 'user-rank-unranked',
+            country: 'MX',
             username,
             delta: i + 1,
             is_invited: false,
