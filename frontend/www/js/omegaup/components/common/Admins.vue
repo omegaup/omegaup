@@ -81,41 +81,46 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import T from '../../lang';
 import common_Typeahead from '../common/Typeahead.vue';
 import user_Username from '../user/Username.vue';
 
-import {
-  FontAwesomeIcon,
-  FontAwesomeLayers,
-  FontAwesomeLayersText,
-} from '@fortawesome/vue-fontawesome';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { types } from '../../api_types';
 library.add(fas);
 
-@Component({
+export default defineComponent({
+  name: 'Admins',
   components: {
     'omegaup-common-typeahead': common_Typeahead,
     'omegaup-user-username': user_Username,
     'font-awesome-icon': FontAwesomeIcon,
-    'font-awesome-layers': FontAwesomeLayers,
-    'font-awesome-layers-text': FontAwesomeLayersText,
   },
-})
-export default class Admins extends Vue {
-  @Prop() admins!: types.ContestAdmin[];
-  @Prop() searchResultUsers!: types.ListItem[];
-
-  T = T;
-  username: null | types.ListItem = null;
-  showSiteAdmins = false;
-
-  @Watch('admins')
-  onAdminsChange(): void {
-    this.username = null;
-  }
-}
+  props: {
+    admins: {
+      type: Array as PropType<types.ContestAdmin[]>,
+      default: () => [],
+    },
+    searchResultUsers: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+  },
+  emits: ['add-admin', 'update-search-result-users', 'remove-admin'],
+  data() {
+    return {
+      T,
+      username: null as null | types.ListItem,
+      showSiteAdmins: false,
+    };
+  },
+  watch: {
+    admins() {
+      this.username = null;
+    },
+  },
+});
 </script>
