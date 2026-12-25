@@ -234,20 +234,19 @@ export function getFlag(country: string): string {
   return ` <img src="/media/flags/${country.toLowerCase()}.png" width="16" height="11" title="${country}" />`;
 }
 
-export function copyToClipboard(value: string): void {
+export async function copyToClipboard(value: string): Promise<boolean> {
   if (navigator.clipboard && window.isSecureContext) {
-    // Use the Clipboard API if available and in a secure context
-    navigator.clipboard.writeText(value).catch((err) => {
-      console.error('Failed to copy text in a secure context: ', err);
-      fallbackCopyToclipboard(value);
-    });
-    return;
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      // Some browsers deny clipboard permission but still allow execCommand.
+    }
   }
-
-  fallbackCopyToclipboard(value);
+  return fallbackCopyToclipboard(value);
 }
 
-function fallbackCopyToclipboard(value: string): void {
+function fallbackCopyToclipboard(value: string): boolean {
   // Fallback to the deprecated method for older browsers
   const tempInput = document.createElement('textarea');
 
@@ -256,13 +255,17 @@ function fallbackCopyToclipboard(value: string): void {
   tempInput.style.top = '-1000px';
   tempInput.value = value;
 
+  const focused = document.activeElement;
   document.body.appendChild(tempInput);
 
   try {
     tempInput.select(); // refactor-lint-disable
-    document.execCommand('copy');
+    return document.execCommand('copy');
+  } catch {
+    return false;
   } finally {
     document.body.removeChild(tempInput);
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   }
 }
 

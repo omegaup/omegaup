@@ -53,9 +53,7 @@ describe('Markdown.vue', () => {
     const copyButton = wrapper.find('button.copy-btn');
     expect(copyButton.exists()).toBeTruthy();
 
-    const copySpy = jest
-      .spyOn(ui, 'copyToClipboard')
-      .mockImplementation(() => {});
+    const copySpy = jest.spyOn(ui, 'copyToClipboard').mockResolvedValue(true);
 
     await copyButton.trigger('click');
 
