@@ -27,7 +27,7 @@ class Emails extends \OmegaUp\DAO\Base\Emails {
                 WHERE
                     user_id = ?";
 
-        /** @var list<array{email: null|string, email_id: int, user_id: int|null}> */
+        /** @var list<array{email: null|string, email_id: int, user_id: int|null, verification_expires_at: \OmegaUp\Timestamp|null, verification_id: null|string, verified: bool}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, [$userId]);
 
         $emails = [];
@@ -87,7 +87,7 @@ class Emails extends \OmegaUp\DAO\Base\Emails {
                     `email` = ?
                 LIMIT 1;";
         $params = [$email];
-        /** @var null|array{email: null|string, email_id: int, user_id: int|null} */
+        /** @var null|array{email: null|string, email_id: int, user_id: int|null, verification_expires_at: \OmegaUp\Timestamp|null, verification_id: null|string, verified: bool} */
         $row = \OmegaUp\MySQLConnection::getInstance()->GetRow($sql, $params);
         if (empty($row)) {
             return null;
