@@ -201,6 +201,9 @@ class CoderOfTheMonth extends \OmegaUp\DAO\Base\CoderOfTheMonth {
         string $category = 'all'
     ): bool {
         $date = date('Y-m-01', \OmegaUp\Time::get());
+        // A month's winner is the candidate selected by a mentor, or the
+        // ranking-1 candidate when nobody was selected, as in
+        // getCodersOfTheMonth.
         $sql = '
           SELECT
             i.username
@@ -211,7 +214,22 @@ class CoderOfTheMonth extends \OmegaUp\DAO\Base\CoderOfTheMonth {
           INNER JOIN
             Identities i ON u.main_identity_id = i.identity_id
           WHERE
-            cm.`ranking` = 1 AND
+            (
+              cm.selected_by IS NOT NULL OR
+              (
+                cm.`ranking` = 1 AND
+                NOT EXISTS (
+                  SELECT
+                    1
+                  FROM
+                    Coder_Of_The_Month AS selected
+                  WHERE
+                    selected.time = cm.time AND
+                    selected.category = cm.category AND
+                    selected.selected_by IS NOT NULL
+                )
+              )
+            ) AND
             cm.category = ? AND
             cm.time <= ?
           ORDER BY
