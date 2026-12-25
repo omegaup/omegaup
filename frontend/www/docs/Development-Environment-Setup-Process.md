@@ -107,7 +107,7 @@ If you want to run the JavaScript/TypeScript tests locally (outside of Docker), 
 
    When the project upgrades Node.js in the future, update your local runtime with `nvm install` after pulling the latest changes.
 
-2. **Yarn**: Install Yarn package manager
+2. **pnpm**: The project uses [pnpm](https://pnpm.io/) as its package manager. You do not need to install Yarn. pnpm is provided through [Corepack](https://nodejs.org/api/corepack.html), which ships with Node.js; the `corepack enable` step below activates the version pinned in `package.json`.
 
 ### Setup Steps
 
