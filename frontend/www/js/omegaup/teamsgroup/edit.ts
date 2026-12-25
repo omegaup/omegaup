@@ -395,6 +395,8 @@ OmegaUp.on('ready', () => {
               }
               ui.dismissNotifications();
               this.userErrorRow = null;
+            }).fail(() => {
+              ui.error(T.groupsInvalidCsv);
             });
           },
         },
