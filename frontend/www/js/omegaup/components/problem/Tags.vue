@@ -11,11 +11,18 @@
           :serializer="publicTagsSerializer"
           :auto-close="true"
           :placeholder="T.publicTagsPlaceholder"
-          :required="true"
+          :disabled="savingPublicTag"
           :input-class="errors.includes('public_tags') ? 'is-invalid' : ''"
           @hit="addPublicTag"
         >
         </vue-typeahead-bootstrap>
+        <div
+          v-if="!isCreate && !isLecture && !selectedPublicTags.length"
+          class="alert alert-info mt-2"
+          role="status"
+        >
+          {{ T.problemEditTagPublicRequired }}
+        </div>
       </div>
       <table class="table table-striped">
         <thead>
@@ -49,7 +56,7 @@
               <button
                 type="button"
                 class="btn btn-danger"
-                :disabled="selectedPublicTags.length < 2 && !isLecture"
+                :disabled="savingPublicTag"
                 @click="removeTag(tag, /*public=*/ true)"
               >
                 <font-awesome-icon :icon="['fas', 'trash']" />
@@ -194,6 +201,7 @@ export default class ProblemTags extends Vue {
   @Prop({ default: true }) initialAllowTags!: boolean;
   @Prop({ default: false }) canAddNewTags!: boolean;
   @Prop({ default: false }) isCreate!: boolean;
+  @Prop({ default: false }) savingPublicTag!: boolean;
   @Prop({ default: () => [] }) errors!: string[];
   @Prop() isLecture!: boolean;
 

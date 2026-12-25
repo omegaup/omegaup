@@ -199,9 +199,11 @@
           :can-add-new-tags="true"
           :public-tags="data.publicTags"
           :level-tags="data.levelTags"
-          :problem-level="data.problemLevel"
-          :selected-public-tags="data.selectedPublicTags"
-          :selected-private-tags="data.selectedPrivateTags"
+          :problem-level="problemLevel"
+          :selected-public-tags="selectedPublicTags"
+          :selected-private-tags="selectedPrivateTags"
+          :is-lecture="data.languages === ''"
+          :saving-public-tag="savingPublicTag"
           @emit-update-problem-level="
             (levelTag) => $emit('update-problem-level', levelTag)
           "
@@ -321,6 +323,10 @@ function isProblemTab(value: string): value is ProblemTab {
 })
 export default class ProblemEdit extends Vue {
   @Prop() data!: types.ProblemEditPayload;
+  @Prop() problemLevel?: string;
+  @Prop() selectedPublicTags!: string[];
+  @Prop() selectedPrivateTags!: string[];
+  @Prop({ default: false }) savingPublicTag!: boolean;
   @Prop() admins!: types.ProblemAdmin[];
   @Prop() initialTab!: string;
   @Prop() groups!: types.ProblemGroupAdmin[];

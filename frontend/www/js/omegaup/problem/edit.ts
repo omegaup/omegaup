@@ -7,7 +7,10 @@ import * as ui from '../ui';
 import * as api from '../api';
 
 OmegaUp.on('ready', () => {
-  const payload = types.payloadParsers.ProblemEditPayload();
+  mountProblemEdit(types.payloadParsers.ProblemEditPayload());
+});
+
+export function mountProblemEdit(payload: types.ProblemEditPayload): Vue {
   if (payload.statusError) {
     ui.error(payload.statusError);
   }
@@ -38,6 +41,8 @@ OmegaUp.on('ready', () => {
       problemLevel: payload.problemLevel,
       selectedPublicTags: payload.selectedPublicTags,
       selectedPrivateTags: payload.selectedPrivateTags,
+      pendingPublicTagRemoval: null as string | null,
+      savingPublicTag: false,
       searchResultUsers: [] as types.ListItem[],
       searchResultGroups: [] as types.ListItem[],
     }),
@@ -45,6 +50,67 @@ OmegaUp.on('ready', () => {
       window.removeEventListener('hashchange', onHashChange);
     },
     methods: {
+      updateTag: async (
+        action: 'add' | 'remove',
+        alias: string,
+        tagname: string,
+        isPublic: boolean,
+      ): Promise<void> => {
+        const tags = isPublic
+          ? problemEdit.selectedPublicTags
+          : problemEdit.selectedPrivateTags;
+        let tagToRemove = action === 'remove' ? tagname : null;
+        if (isPublic) {
+          if (problemEdit.savingPublicTag) {
+            return;
+          }
+          // Edits save immediately. Keep the last required tag on the
+          // server until its replacement has been added successfully.
+          if (
+            action === 'remove' &&
+            payload.languages !== '' &&
+            tags.length === 1
+          ) {
+            problemEdit.pendingPublicTagRemoval = tagname;
+            return;
+          }
+          if (action === 'add') {
+            tagToRemove = problemEdit.pendingPublicTagRemoval;
+            if (tagname === tagToRemove) {
+              problemEdit.pendingPublicTagRemoval = null;
+              return;
+            }
+          }
+          problemEdit.savingPublicTag = true;
+        }
+
+        try {
+          if (action === 'add') {
+            await api.Problem.addTag({
+              problem_alias: alias,
+              name: tagname,
+              public: isPublic,
+            });
+            tags.push(tagname);
+          }
+          if (tagToRemove) {
+            await api.Problem.removeTag({
+              problem_alias: alias,
+              name: tagToRemove,
+            });
+            const index = tags.indexOf(tagToRemove);
+            if (index !== -1) {
+              tags.splice(index, 1);
+            }
+          }
+          ui.success(action === 'add' ? T.tagAdded : T.tagRemoved);
+        } finally {
+          if (isPublic) {
+            problemEdit.pendingPublicTagRemoval = null;
+            problemEdit.savingPublicTag = false;
+          }
+        }
+      },
       refreshProblemAdmins: (): void => {
         api.Problem.admins({ problem_alias: payload.alias })
           .then((data) => {
@@ -68,8 +134,11 @@ OmegaUp.on('ready', () => {
           statement: this.statement,
           solution: this.solution,
           problemLevel: this.problemLevel,
-          selectedPublicTags: this.selectedPublicTags,
+          selectedPublicTags: this.pendingPublicTagRemoval
+            ? []
+            : this.selectedPublicTags,
           selectedPrivateTags: this.selectedPrivateTags,
+          savingPublicTag: this.savingPublicTag,
           searchResultUsers: this.searchResultUsers,
           searchResultGroups: this.searchResultGroups,
         },
@@ -183,42 +252,12 @@ OmegaUp.on('ready', () => {
                 });
             }
           },
-          'add-tag': (alias: string, tagname: string, isPublic: boolean) => {
-            api.Problem.addTag({
-              problem_alias: alias,
-              name: tagname,
-              public: isPublic,
-            })
-              .then(() => {
-                ui.success(T.tagAdded);
-                if (isPublic) {
-                  this.selectedPublicTags.push(tagname);
-                } else {
-                  this.selectedPrivateTags.push(tagname);
-                }
-              })
-              .catch(ui.apiError);
-          },
-          'remove-tag': (alias: string, tagname: string, isPublic: boolean) => {
-            api.Problem.removeTag({
-              problem_alias: alias,
-              name: tagname,
-            })
-              .then(() => {
-                ui.success(T.tagRemoved);
-                // FIXME: For some reason this is not being reactive
-                if (isPublic) {
-                  this.selectedPublicTags = this.selectedPublicTags.filter(
-                    (tag) => tag !== tagname,
-                  );
-                } else {
-                  this.selectedPrivateTags = this.selectedPrivateTags.filter(
-                    (tag) => tag !== tagname,
-                  );
-                }
-              })
-              .catch(ui.apiError);
-          },
+          'add-tag': (alias: string, tagname: string, isPublic: boolean) =>
+            this.updateTag('add', alias, tagname, isPublic).catch(ui.apiError),
+          'remove-tag': (alias: string, tagname: string, isPublic: boolean) =>
+            this.updateTag('remove', alias, tagname, isPublic).catch(
+              ui.apiError,
+            ),
           'change-allow-user-add-tag': (
             alias: string,
             title: string,
@@ -365,4 +404,5 @@ OmegaUp.on('ready', () => {
   }
 
   window.addEventListener('hashchange', onHashChange);
-});
+  return problemEdit;
+}
