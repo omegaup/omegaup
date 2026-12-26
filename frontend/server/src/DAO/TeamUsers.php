@@ -41,6 +41,10 @@ class TeamUsers extends \OmegaUp\DAO\Base\TeamUsers {
         int $teamId,
         array $usernames
     ): int {
+        // `IN ()` is a syntax error, and there is nothing to insert anyway.
+        if (empty($usernames)) {
+            return 0;
+        }
         $placeholders = array_fill(0, count($usernames), '?');
         $placeholders = join(',', $placeholders);
         $sql = "REPLACE INTO Team_Users (team_id, identity_id)
