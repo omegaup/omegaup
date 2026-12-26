@@ -4,6 +4,7 @@ import * as ui from '../ui';
 import * as time from '../time';
 import { types } from '../api_types';
 import { myRunsStore, runsStore } from './runsStore';
+import socketStore, { SocketStatus } from './socketStore';
 import { OmegaUp } from '../omegaup';
 import JSZip from 'jszip';
 import T from '../lang';
@@ -228,36 +229,104 @@ function displayRunDetails({
 export function updateRun({ run }: { run: types.Run }): void {
   trackRun({ run });
 
-  if (run.status != 'ready') {
-    updateRunFallback({ run });
+  if (run.status == 'ready') {
+    runsAwaitingSocket.delete(run.guid);
     return;
+  }
+  // Remember the run, so that its polling can start again if the socket
+  // drops before the run is ready.
+  runsAwaitingSocket.set(run.guid, run);
+  if (socketStore.state.socketStatus == SocketStatus.Connected) {
+    // The socket delivers this run's updates, so there's nothing to poll.
+    return;
+  }
+  startStatusPoll({ run, isAdmin: false });
+}
+
+// The status polls that are scheduled or in flight, one per pending run,
+// so that each run has a single polling chain no matter how many updates
+// (the submission, socket messages, admin actions) it receives. An admin
+// chain keeps polling until the run is ready even while the socket is
+// connected, because the socket isn't known to deliver every update that an
+// admin action causes.
+const pendingStatusPolls = new Map<string, { isAdmin: boolean }>();
+
+// The pending runs whose updates are expected from the socket.
+const runsAwaitingSocket = new Map<string, types.Run>();
+
+const STATUS_POLL_INTERVAL_MS = 5000;
+// A failed status request is retried after 10, 20, 40 and 80 seconds. After
+// that, polling for the run stops until another update for it arrives.
+export const MAX_STATUS_POLL_RETRIES = 4;
+
+// Polls a run's status until it's ready. Used directly by the admin actions
+// (rejudge, requalify, disqualify).
+export function updateRunFallback({ run }: { run: types.Run }): void {
+  startStatusPoll({ run, isAdmin: true });
+}
+
+// Polls each run that waits on the socket once more. Called when the socket
+// closes, so that these runs keep being polled while it's down, and when it
+// opens, because it doesn't replay the updates sent while it was down.
+export function pollRunsAwaitingSocket(): void {
+  for (const run of runsAwaitingSocket.values()) {
+    startStatusPoll({ run, isAdmin: false });
   }
 }
 
-// Guids of the runs that have a status poll scheduled or in flight, so that
-// each pending run has a single polling chain no matter how many updates
-// (the submission, socket messages, admin actions) it receives.
-const runsWithPendingStatusPoll = new Set<string>();
-
-export function updateRunFallback({ run }: { run: types.Run }): void {
-  if (runsWithPendingStatusPoll.has(run.guid)) {
+function startStatusPoll({
+  run,
+  isAdmin,
+}: {
+  run: types.Run;
+  isAdmin: boolean;
+}): void {
+  const pendingPoll = pendingStatusPolls.get(run.guid);
+  if (pendingPoll) {
+    pendingPoll.isAdmin = pendingPoll.isAdmin || isAdmin;
     return;
   }
-  runsWithPendingStatusPoll.add(run.guid);
+  pendingStatusPolls.set(run.guid, { isAdmin });
+  scheduleStatusPoll({ run, failedAttempts: 0 });
+}
+
+function scheduleStatusPoll({
+  run,
+  failedAttempts,
+}: {
+  run: types.Run;
+  failedAttempts: number;
+}): void {
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
-      .then((response) => {
-        // Free the slot before updateRun(), which schedules the next poll if
-        // the run is still pending.
-        runsWithPendingStatusPoll.delete(run.guid);
-        updateRun({ run: response });
-      })
-      .catch((error) => {
-        runsWithPendingStatusPoll.delete(run.guid);
-        ui.ignoreError(error);
-      });
-  }, 5000);
+      .then(
+        (response) => {
+          // Free the slot before scheduling the next poll.
+          const isAdmin = pendingStatusPolls.get(run.guid)?.isAdmin ?? false;
+          pendingStatusPolls.delete(run.guid);
+          if (isAdmin && response.status != 'ready') {
+            trackRun({ run: response });
+            startStatusPoll({ run: response, isAdmin: true });
+            return;
+          }
+          // updateRun() schedules the next poll only if the run is still
+          // pending and the socket isn't connected.
+          updateRun({ run: response });
+        },
+        (error) => {
+          if (failedAttempts < MAX_STATUS_POLL_RETRIES) {
+            // Keep the slot, so that updates arriving during the backoff
+            // don't start a second chain for this run.
+            scheduleStatusPoll({ run, failedAttempts: failedAttempts + 1 });
+            return;
+          }
+          pendingStatusPolls.delete(run.guid);
+          ui.ignoreError(error);
+        },
+      )
+      .catch(ui.ignoreError);
+  }, STATUS_POLL_INTERVAL_MS * 2 ** failedAttempts);
 }
 
 export function trackRun({ run }: { run: types.Run }): void {
