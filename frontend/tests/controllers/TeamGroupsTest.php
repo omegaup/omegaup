@@ -811,11 +811,60 @@ class TeamGroupsTest extends \OmegaUp\Test\ControllerTestCase {
             ])
         );
         $this->assertSame('ok', $response['status']);
-        $this->assertNotNull(
-            \OmegaUp\DAO\Identities::findByUsername(
-                "teams:{$teamGroup->alias}:team_1"
-            )
+        $identity = \OmegaUp\DAO\Identities::findByUsername(
+            "teams:{$teamGroup->alias}:team_1"
         );
+        $this->assertNotNull($identity);
+        $team = \OmegaUp\DAO\Teams::getByTeamGroupIdAndIdentityId(
+            $teamGroup->team_group_id,
+            $identity->identity_id
+        );
+        $this->assertNotNull($team);
+        $this->assertSame(
+            [],
+            \OmegaUp\DAO\TeamUsers::getByTeamId($team->team_id)
+        );
+    }
+
+    /**
+     * A country that is not a string should be rejected, as in the upload of
+     * identities, instead of being converted to the string "Array".
+     */
+    public function testUploadTeamsWithNonStringCountry() {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        [
+            'teamGroup' => $teamGroup,
+        ] = \OmegaUp\Test\Factories\Groups::createTeamsGroup(
+            $creatorIdentity,
+            login: $creatorLogin,
+        );
+
+        $teamIdentities = json_decode(
+            \OmegaUp\Test\Factories\Identity::getCsvData(
+                'team_identities_with_padded_state.csv',
+                $teamGroup->alias,
+                forTeams: true,
+            ),
+            associative: true
+        );
+        $teamIdentities[0]['country_id'] = ['MX'];
+
+        try {
+            \OmegaUp\Controllers\Identity::apiBulkCreateForTeams(
+                new \OmegaUp\Request([
+                    'auth_token' => $creatorLogin->auth_token,
+                    'team_identities' => json_encode($teamIdentities),
+                    'team_group_alias' => $teamGroup->alias,
+                ])
+            );
+            $this->fail('Should have failed because the country is invalid');
+        } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+            $this->assertSame('parameterInvalid', $e->getMessage());
+            $this->assertSame('country_id', $e->parameter);
+        }
     }
 
     /**

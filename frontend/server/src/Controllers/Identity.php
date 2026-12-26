@@ -500,6 +500,18 @@ class Identity extends \OmegaUp\Controllers\Controller {
             \OmegaUp\DAO\DAO::transBegin();
 
             foreach ($teamIdentities as $teamIdentity) {
+                foreach (['country_id', 'state_id'] as $field) {
+                    /** @psalm-suppress DocblockTypeContradiction runtime validation for malformed JSON */
+                    if (
+                        isset($teamIdentity[$field])
+                        && !is_string($teamIdentity[$field])
+                    ) {
+                        throw new \OmegaUp\Exceptions\InvalidParameterException(
+                            'parameterInvalid',
+                            $field
+                        );
+                    }
+                }
                 // Prepare DAOs
                 // CSV cells often carry stray whitespace, e.g. `AGU `.
                 $countryId = trim(strval($teamIdentity['country_id'] ?? ''));
