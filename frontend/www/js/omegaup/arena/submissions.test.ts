@@ -1,6 +1,11 @@
 import * as api from '../api';
 import { types } from '../api_types';
-import { showSubmission, SubmissionRequest, updateRun } from './submissions';
+import {
+  MAX_STATUS_POLL_RETRIES,
+  showSubmission,
+  SubmissionRequest,
+  updateRun,
+} from './submissions';
 
 describe('submissions', () => {
   const mockCreateObjectURL = jest.fn();
@@ -188,8 +193,45 @@ describe('submissions', () => {
       expect(statusSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('Should allow polling again after a failed request', async () => {
+    it('Should retry a failed request with backoff', async () => {
       const guid = 'dedup0000000000000000000000000003';
+      const networkError = { status: 'error', error: 'network' };
+      statusSpy
+        .mockRejectedValueOnce(networkError)
+        .mockRejectedValueOnce(networkError)
+        .mockResolvedValueOnce(makeRun(guid, 'running'))
+        .mockResolvedValue(makeRun(guid, 'ready'));
+
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      // The first retry waits 10 seconds.
+      jest.advanceTimersByTime(9999);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(1);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+
+      // The second retry waits 20 seconds, and succeeds.
+      jest.advanceTimersByTime(20000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(3);
+
+      // After a success, the run is polled every 5 seconds again.
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(4);
+
+      jest.advanceTimersByTime(60000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('Should not start a second chain while waiting to retry', async () => {
+      const guid = 'dedup0000000000000000000000000005';
       statusSpy
         .mockRejectedValueOnce({ status: 'error', error: 'network' })
         .mockResolvedValue(makeRun(guid, 'ready'));
@@ -199,10 +241,45 @@ describe('submissions', () => {
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(1);
 
+      // A socket update during the backoff doesn't schedule its own poll.
       updateRun({ run: makeRun(guid, 'waiting') });
       jest.advanceTimersByTime(5000);
       await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(2);
+
+      jest.advanceTimersByTime(60000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('Should stop retrying after the limit and allow polling again later', async () => {
+      const guid = 'dedup0000000000000000000000000006';
+      statusSpy.mockRejectedValue({ status: 'error', error: 'network' });
+
+      updateRun({ run: makeRun(guid, 'new') });
+      // The first request after 5 seconds, then retries after 10, 20, 40
+      // and 80 seconds.
+      for (const delay of [5000, 10000, 20000, 40000, 80000]) {
+        jest.advanceTimersByTime(delay);
+        await flushPromises();
+      }
+      expect(statusSpy).toHaveBeenCalledTimes(1 + MAX_STATUS_POLL_RETRIES);
+
+      // No more requests once the limit is reached.
+      jest.advanceTimersByTime(600000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1 + MAX_STATUS_POLL_RETRIES);
+
+      // A later update for the run starts polling again.
+      statusSpy.mockResolvedValue(makeRun(guid, 'ready'));
+      updateRun({ run: makeRun(guid, 'waiting') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2 + MAX_STATUS_POLL_RETRIES);
     });
   });
 });
