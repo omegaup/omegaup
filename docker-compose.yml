@@ -70,6 +70,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
 
   gitserver:
     image: omegaup/gitserver:v1.9.13
@@ -197,6 +199,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
+    hostname: rabbitmq
     restart: always
     environment:
       RABBITMQ_DEFAULT_USER: 'omegaup'
@@ -221,6 +224,25 @@ services:
         published: 15672
         protocol: tcp
         mode: host
+
+  rabbitmq-init:
+    image: rabbitmq:3-management-alpine
+    restart: "no"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    entrypoint:
+      - rabbitmqadmin
+      - --host=rabbitmq
+      - --username=omegaup
+      - --password=omegaup
+      - import
+      - /etc/rabbitmq/definitions.json
+    volumes:
+      - type: bind
+        source: ./stuff/docker/etc/rabbitmq/definitions.json
+        target: /etc/rabbitmq/definitions.json
+        read_only: true
 
   redis:
     image: redis
