@@ -180,6 +180,10 @@ export const Admin = {
     messages.AdminRerunCronRequest,
     messages.AdminRerunCronResponse
   >('/api/admin/rerunCron/'),
+  searchSchoolsForReview: apiCall<
+    messages.AdminSearchSchoolsForReviewRequest,
+    messages.AdminSearchSchoolsForReviewResponse
+  >('/api/admin/searchSchoolsForReview/'),
   setCronJobEnabled: apiCall<
     messages.AdminSetCronJobEnabledRequest,
     messages.AdminSetCronJobEnabledResponse
