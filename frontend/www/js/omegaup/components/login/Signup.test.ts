@@ -12,10 +12,13 @@ jest.mock('intro.js', () => {
 
 import { mount, shallowMount, Wrapper } from '@vue/test-utils';
 import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 
 import T from '../../lang';
 
 import login_Signup from './Signup.vue';
+
+const Signup = login_Signup as ComponentOptions<Vue>;
 
 describe('Signup.vue', () => {
   // Helper to get intro.js mocks
@@ -35,11 +38,47 @@ describe('Signup.vue', () => {
     setOptionsMock.mockClear();
   });
 
+  it.each([false, true])(
+    'updates password feedback as either input changes (birth-date form: %s)',
+    async (useSignupFormWithBirthDate) => {
+      const wrapper = mount(Signup, {
+        propsData: { validateRecaptcha: false, useSignupFormWithBirthDate },
+      });
+      const password = wrapper.get('input[data-signup-password]');
+      const confirmation = wrapper.get('input[data-signup-repeat-password]');
+      const status = wrapper.get('[role="status"]');
+      expect(confirmation.attributes('aria-describedby')).toBe(
+        status.attributes('id'),
+      );
+
+      await password.setValue('example');
+      expect(status.text()).toBe('');
+      expect(confirmation.classes()).not.toContain('is-valid');
+      expect(confirmation.classes()).not.toContain('is-invalid');
+
+      await confirmation.setValue('Example');
+      expect(status.text()).toBe(T.passwordMismatch);
+      expect(confirmation.classes()).toContain('is-invalid');
+      expect(confirmation.attributes('aria-invalid')).toBe('true');
+
+      await password.setValue('Example');
+      expect(status.text()).toBe(T.passwordResetPasswordsMatch);
+      expect(confirmation.classes()).toContain('is-valid');
+      expect(confirmation.attributes('aria-invalid')).toBe('false');
+
+      await confirmation.setValue('');
+      expect(status.text()).toBe('');
+      expect(confirmation.classes()).not.toContain('is-valid');
+      expect(confirmation.classes()).not.toContain('is-invalid');
+      wrapper.destroy();
+    },
+  );
+
   // Shared factory for mounting the component
   function createWrapper(
     propsData: Record<string, unknown> = {},
   ): Wrapper<Vue> {
-    return shallowMount(login_Signup, {
+    return shallowMount(Signup, {
       propsData: {
         validateRecaptcha: false,
         hasVisitedSection: true, // suppress intro by default
@@ -435,7 +474,7 @@ describe('Signup.vue', () => {
     ): Wrapper<Vue> {
       const container = document.createElement('div');
       document.body.appendChild(container);
-      introWrapper = mount(login_Signup, {
+      introWrapper = mount(Signup, {
         propsData: {
           validateRecaptcha: false,
           hasVisitedSection: true,

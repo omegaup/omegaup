@@ -1,6 +1,10 @@
 import { mount } from '@vue/test-utils';
+import Vue from 'vue';
+import type { ComponentOptions } from 'vue';
 import T from '../../lang';
-import PasswordReset from './PasswordReset.vue';
+import login_PasswordReset from './PasswordReset.vue';
+
+const PasswordReset = login_PasswordReset as ComponentOptions<Vue>;
 
 describe('PasswordReset', () => {
   it('leaves an empty confirmation neutral, including after clearing it', async () => {
@@ -39,5 +43,40 @@ describe('PasswordReset', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(T.passwordMismatch);
     expect(confirmation.classes()).toContain('is-invalid');
     expect(confirmation.attributes('aria-invalid')).toBe('true');
+  });
+
+  describe('with email and reset token', () => {
+    const propsData = {
+      email: 'user@omegaup.com',
+      resetToken: 'reset-token',
+    };
+
+    it('Should render the reset form', () => {
+      const wrapper = mount(PasswordReset, { propsData });
+
+      expect(wrapper.text()).toContain(T.passwordResetResetTitle);
+      expect(wrapper.find('input[name="password"]').exists()).toBe(true);
+      expect(wrapper.find('input[name="password_confirmation"]').exists()).toBe(
+        true,
+      );
+    });
+
+    it('Should emit reset-password with email, token, password and confirmation in order', async () => {
+      const wrapper = mount(PasswordReset, { propsData });
+
+      await wrapper.find('input[name="password"]').setValue('new-password');
+      await wrapper
+        .find('input[name="password_confirmation"]')
+        .setValue('confirmation-value');
+      await wrapper.find('button.btn-primary').trigger('click');
+
+      const emitted = wrapper.emitted('reset-password') ?? [];
+      expect(emitted).toHaveLength(1);
+      const [email, resetToken, password, passwordConfirmation] = emitted[0];
+      expect(email).toBe('user@omegaup.com');
+      expect(resetToken).toBe('reset-token');
+      expect(password).toBe('new-password');
+      expect(passwordConfirmation).toBe('confirmation-value');
+    });
   });
 });

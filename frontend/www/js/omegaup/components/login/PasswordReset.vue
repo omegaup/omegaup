@@ -2,7 +2,7 @@
   <div class="card">
     <h2 class="card-header">{{ T.passwordResetResetTitle }}</h2>
     <div class="card-body">
-      <form class="password-reset-form">
+      <form>
         <div class="form-group">
           <label class="h5" :for="passwordId">{{
             T.passwordResetPassword
@@ -18,25 +18,12 @@
           <label class="h5" :for="confirmationId">
             {{ T.passwordResetPasswordConfirmation }}
           </label>
-          <omegaup-password-input
+          <omegaup-password-confirmation
             :id="confirmationId"
             v-model="passwordConfirmation"
-            :input-class="confirmationClass"
-            :aria-describedby="feedbackId"
-            :aria-invalid="
-              confirmationClass === 'is-invalid' ? 'true' : 'false'
-            "
+            :password="password"
             name="password_confirmation"
-            autocomplete="new-password"
           />
-          <div :id="feedbackId" role="status">
-            <small v-if="confirmationClass === 'is-valid'" class="text-success">
-              {{ T.passwordResetPasswordsMatch }}
-            </small>
-            <small v-else-if="confirmationClass" class="text-danger">
-              {{ T.passwordMismatch }}
-            </small>
-          </div>
         </div>
         <div class="form-group">
           <button
@@ -61,40 +48,36 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import uniqueId from 'lodash/uniqueId';
 import T from '../../lang';
+import omegaup_PasswordConfirmation from '../common/PasswordConfirmation.vue';
 import omegaup_PasswordInput from '../common/PasswordInput.vue';
 
-@Component({
+export default defineComponent({
+  name: 'PasswordReset',
   components: {
+    'omegaup-password-confirmation': omegaup_PasswordConfirmation,
     'omegaup-password-input': omegaup_PasswordInput,
   },
-})
-export default class PasswordRecover extends Vue {
-  @Prop() email?: string;
-  @Prop() resetToken?: string;
-
-  T = T;
-  readonly passwordId = uniqueId('new-password-');
-  readonly confirmationId = uniqueId('password-confirmation-');
-  readonly feedbackId = uniqueId('password-confirmation-feedback-');
-  password = '';
-  passwordConfirmation = '';
-
-  get confirmationClass(): string {
-    if (!this.passwordConfirmation) return '';
-    return this.password === this.passwordConfirmation
-      ? 'is-valid'
-      : 'is-invalid';
-  }
-}
+  props: {
+    email: {
+      type: String,
+      default: undefined,
+    },
+    resetToken: {
+      type: String,
+      default: undefined,
+    },
+  },
+  data() {
+    return {
+      T,
+      passwordId: uniqueId('new-password-'),
+      confirmationId: uniqueId('password-confirmation-'),
+      password: '',
+      passwordConfirmation: '',
+    };
+  },
+});
 </script>
-
-<style lang="scss">
-.password-reset-form .form-control.is-valid,
-.password-reset-form .form-control.is-invalid {
-  padding-right: 4rem;
-  background-position: right 2.5rem center;
-}
-</style>

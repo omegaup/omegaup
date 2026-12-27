@@ -50,7 +50,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator';
+import { defineComponent, PropType } from 'vue';
 import Multiselect from 'vue-multiselect';
 import 'vue-multiselect/dist/vue-multiselect.min.css';
 import T from '../../lang';
@@ -61,44 +61,62 @@ function optionLabel(option: { value?: string; label?: string }): string {
   return option.value || option.label || '';
 }
 
-@Component({
+export default defineComponent({
+  name: 'MultiTypeahead',
   components: {
     Multiselect,
   },
-})
-export default class MultiTypeahead extends Vue {
-  @Prop() existingOptions!: types.ListItem[];
-  @Prop({ default: 3 }) activationThreshold!: number;
-  @Prop({ default: 10 }) maxResults!: number;
-  @Prop({ default: () => [] }) value!: null | types.ListItem[];
-
-  T = T;
-  optionLabel = optionLabel;
-  labelParts = typeaheadLabelParts;
-  selectedOptions: types.ListItem[] = this.value ?? [];
-  searchQuery = '';
-
-  get visibleOptions(): types.ListItem[] {
-    if (this.searchQuery.length < this.activationThreshold) return [];
-    return this.existingOptions;
-  }
-
-  updateExistingOptions(query: string): void {
-    this.searchQuery = query;
-    if (query.length < this.activationThreshold) return;
-    this.$emit('update-existing-options', query);
-  }
-
-  onInput(options: null | types.ListItem[]): void {
-    this.selectedOptions = options ?? [];
-    this.$emit('update:value', this.selectedOptions);
-  }
-
-  @Watch('value')
-  onValueChanged(newValue: null | types.ListItem[]): void {
-    this.selectedOptions = newValue ?? [];
-  }
-}
+  props: {
+    existingOptions: {
+      type: Array as PropType<types.ListItem[]>,
+      default: () => [],
+    },
+    activationThreshold: {
+      type: Number,
+      default: 3,
+    },
+    maxResults: {
+      type: Number,
+      default: 10,
+    },
+    value: {
+      type: Array as PropType<types.ListItem[] | null>,
+      default: () => [],
+    },
+  },
+  emits: ['update-existing-options', 'update:value'],
+  data() {
+    return {
+      T,
+      optionLabel,
+      labelParts: typeaheadLabelParts,
+      selectedOptions: (this.value ?? []) as types.ListItem[],
+      searchQuery: '',
+    };
+  },
+  computed: {
+    visibleOptions(): types.ListItem[] {
+      if (this.searchQuery.length < this.activationThreshold) return [];
+      return this.existingOptions;
+    },
+  },
+  watch: {
+    value(newValue: null | types.ListItem[]): void {
+      this.selectedOptions = newValue ?? [];
+    },
+  },
+  methods: {
+    updateExistingOptions(query: string): void {
+      this.searchQuery = query;
+      if (query.length < this.activationThreshold) return;
+      this.$emit('update-existing-options', query);
+    },
+    onInput(options: null | types.ListItem[]): void {
+      this.selectedOptions = options ?? [];
+      this.$emit('update:value', this.selectedOptions);
+    },
+  },
+});
 </script>
 
 <style lang="scss">
