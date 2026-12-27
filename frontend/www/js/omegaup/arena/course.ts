@@ -647,6 +647,7 @@ OmegaUp.on('ready', async () => {
     disableSockets: false,
     problemsetAlias: payload.courseDetails.alias,
     isVirtual: false,
+    isCourse: true,
     startTime: payload.currentAssignment.start_time,
     finishTime: payload.currentAssignment.finish_time,
     locationProtocol: window.location.protocol,

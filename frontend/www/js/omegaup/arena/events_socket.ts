@@ -4,7 +4,9 @@ import * as api from '../api';
 import T from '../lang';
 import {
   ContestClarificationType,
+  CourseClarificationType,
   refreshContestClarifications,
+  refreshCourseClarifications,
 } from './clarifications';
 import clarificationStore from './clarificationsStore';
 import {
@@ -29,6 +31,7 @@ export interface SocketOptions {
   disableSockets: boolean;
   problemsetAlias: string;
   isVirtual: boolean;
+  isCourse?: boolean;
   originalProblemsetId?: number;
   startTime: Date;
   finishTime?: Date;
@@ -55,6 +58,7 @@ export class EventsSocket {
   private readonly disableSockets: boolean;
   private readonly problemsetAlias: string;
   private readonly isVirtual: boolean;
+  private readonly isCourse: boolean;
   private readonly originalProblemsetId?: number;
   private readonly startTime: Date;
   private readonly finishTime?: Date;
@@ -76,6 +80,7 @@ export class EventsSocket {
     disableSockets = false,
     problemsetAlias,
     isVirtual = false,
+    isCourse = false,
     originalProblemsetId,
     startTime,
     finishTime,
@@ -96,6 +101,7 @@ export class EventsSocket {
     this.disableSockets = disableSockets;
     this.problemsetAlias = problemsetAlias;
     this.isVirtual = isVirtual;
+    this.isCourse = isCourse;
     this.originalProblemsetId = originalProblemsetId;
     this.startTime = startTime;
     this.finishTime = finishTime;
@@ -401,6 +407,24 @@ export class EventsSocket {
       .catch(ui.ignoreError);
   }
 
+  // Courses and contests share the same problemsetAlias field, but the
+  // clarifications live behind different API endpoints.
+  private refreshClarifications(): void {
+    if (this.isCourse) {
+      refreshCourseClarifications({
+        type: CourseClarificationType.AllProblems,
+        courseAlias: this.problemsetAlias,
+      });
+      return;
+    }
+    refreshContestClarifications({
+      type: ContestClarificationType.AllProblems,
+      contestAlias: this.problemsetAlias,
+      offset: this.clarificationsOffset,
+      rowcount: this.clarificationsRowcount,
+    });
+  }
+
   private setupPolls(): void {
     // `onclose` reaches here on every failed reconnect, and the initial
     // `connect()` failure schedules it as well. Without this the intervals
@@ -413,24 +437,14 @@ export class EventsSocket {
     if (!this.problemsetAlias) {
       return;
     }
-    refreshContestClarifications({
-      type: ContestClarificationType.AllProblems,
-      contestAlias: this.problemsetAlias,
-      offset: this.clarificationsOffset,
-      rowcount: this.clarificationsRowcount,
-    });
+    this.refreshClarifications();
 
     if (!this.socket) {
       this.pollingActive = true;
       this.clarificationInterval = setInterval(() => {
         this.clarificationsOffset = 0; // Return pagination to start on refresh
         if (this.problemsetAlias) {
-          refreshContestClarifications({
-            type: ContestClarificationType.AllProblems,
-            contestAlias: this.problemsetAlias,
-            offset: this.clarificationsOffset,
-            rowcount: this.clarificationsRowcount,
-          });
+          this.refreshClarifications();
         }
       }, this.intervalInMilliseconds);
 

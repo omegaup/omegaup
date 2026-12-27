@@ -474,6 +474,49 @@ describe('EventsSocket', () => {
     }
   });
 
+  it('should poll course clarifications through api.Course.clarifications', async () => {
+    const requestedUrls: string[] = [];
+    fetchMock.mockIf(/^\/api\/.*/, (req: Request) => {
+      requestedUrls.push(req.url);
+      if (req.url.includes('/api/course/clarifications/')) {
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            clarifications: [],
+            status: 'ok',
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        body: JSON.stringify({
+          status: 'error',
+          error: `Invalid call to "${req.url}" in test`,
+          errorcode: 403,
+        }),
+      });
+    });
+
+    const client = new EventsSocket({
+      ...options,
+      disableSockets: false,
+      isCourse: true,
+    });
+    try {
+      (client as any).socket = null;
+      (client as any).setupPolls();
+      await flushPromises();
+
+      const hasUrl = (path: string) =>
+        requestedUrls.some((url) => url.includes(path));
+      expect(hasUrl('/api/course/clarifications/')).toBe(true);
+      expect(hasUrl('/api/contest/clarifications/')).toBe(false);
+    } finally {
+      stopPolling(client);
+    }
+  });
+
   it('should start polling when the socket gives up reconnecting', () => {
     const client = new EventsSocket({ ...options, disableSockets: false });
 
