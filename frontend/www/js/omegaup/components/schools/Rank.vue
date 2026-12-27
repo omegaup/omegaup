@@ -214,9 +214,11 @@ export default defineComponent({
 
   .school-name-link {
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .school-rank-table .school-score-cell {
