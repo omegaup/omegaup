@@ -59,7 +59,10 @@
         </option>
       </select>
     </div>
-    <div class="form-group">
+    <div
+      v-show="learningTeachingObjective !== ObjectivesAnswers.None"
+      class="form-group"
+    >
       <label>{{ scholarCompetitiveObjectiveQuestion }}</label>
       <select
         v-model="scholarCompetitiveObjective"
