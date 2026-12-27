@@ -139,3 +139,25 @@ describe('Problem Collection Test', () => {
     cy.logout();
   });
 });
+
+describe('Problem List keyword search', () => {
+  [375, 1000].forEach((width) => {
+    it(`submits the typed keyword with suggestions open at ${width}px`, () => {
+      const results = Array.from({ length: 8 }, (_, i) => ({
+        key: `sum-${i}`,
+        value: `Sum problem ${i}`,
+      }));
+      cy.viewport(width, 800);
+      cy.intercept('/api/problem/listForTypeahead/', { body: { results } });
+      cy.visit('/problem/');
+      cy.get('[data-problem-keyword-search] .multiselect__input').type('sum');
+      cy.contains('.multiselect__option', results[0].value).should(
+        'be.visible',
+      );
+      cy.get('[data-filter-submit-button]').click();
+      cy.location('search').should((search) => {
+        expect(new URLSearchParams(search).get('query')).to.equal('sum');
+      });
+    });
+  });
+});

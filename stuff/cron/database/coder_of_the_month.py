@@ -71,14 +71,19 @@ def get_last_12_coders_of_the_month(
     cur_readonly: mysql.connector.cursor.MySQLCursorDict,
     first_day_of_current_month: datetime.date,
     category: str,
-) -> List[str]:
-    '''Returns the last 12 coders of the month, to avoid repeating users'''
+) -> List[int]:
+    '''Returns the user ids of the last 12 coders of the month.
+
+    They are user ids rather than usernames so that a winner stays excluded
+    whichever of their identities they solve problems with.
+    '''
 
     # Note: This query should be always syncronized with the one in the
     # function getCodersOfTheMonth located in the /DAO/CoderOfTheMonth.php file
     sql = '''
           SELECT
               cm.time,
+              cm.user_id,
               i.username,
               IFNULL(i.country_id, 'xx') AS country_id,
               e.email,
@@ -120,9 +125,9 @@ def get_last_12_coders_of_the_month(
                                first_day_of_current_month,
                                first_day_of_current_month))
 
-    coders = []
+    coders: List[int] = []
     for row in cur_readonly.fetchall():
-        coders.append(row['username'])
+        coders.append(row['user_id'])
 
     return coders
 
@@ -168,12 +173,20 @@ def get_cotm_eligible_users(
     first_day_of_current_month: datetime.date,
     first_day_of_next_month: datetime.date,
     category: str,
-    last_12_coders: List[str],
+    last_12_coders: List[int],
 ) -> List[UserRank]:
-    '''Returns the list of eligible users for coder of the month'''
+    '''Returns the list of eligible users for coder of the month.
+
+    A user can own several identities (for example a group identity linked
+    with `User::apiAssociateIdentity`), so the accepted runs of all of them
+    count for the user, who appears once with their main identity. Identities
+    that are not linked to a user are not eligible. The `female` category
+    looks at the gender of the user's main identity, so it does not depend
+    on which identity solved the problems.
+    '''
 
     if category == 'female':
-        gender_clause = " AND i.gender = 'female'"
+        gender_clause = " AND mi.gender = 'female'"
     else:
         gender_clause = ""
 
@@ -181,17 +194,17 @@ def get_cotm_eligible_users(
         last_12_coders_clause = ''
     else:
         placeholders = ', '.join(['%s'] * len(last_12_coders))
-        last_12_coders_clause = f'AND i.username NOT IN ({placeholders})'
+        last_12_coders_clause = f'AND u.user_id NOT IN ({placeholders})'
     logging.info(
         'Getting the list of eligible users in the category [%s] for coder of '
         'the month', category
     )
     sql = f'''
-            SELECT DISTINCT
-                IFNULL(i.user_id, 0) AS user_id,
-                i.identity_id,
-                i.username,
-                IFNULL(i.country_id, 'xx') AS country_id,
+            SELECT
+                u.user_id,
+                mi.identity_id,
+                mi.username,
+                IFNULL(mi.country_id, 'xx') AS country_id,
                 isc.school_id,
                 IFNULL(
                     (
@@ -204,7 +217,7 @@ def get_cotm_eligible_users(
                                     FROM
                                         User_Rank ur
                                     WHERE
-                                        ur.user_id = i.user_id
+                                        ur.user_id = u.user_id
                                 )
                         ORDER BY
                             urc.percentile ASC
@@ -223,14 +236,21 @@ def get_cotm_eligible_users(
                 Problems p
             ON
                 p.problem_id = s.problem_id
+            INNER JOIN
+                Users u
+            ON
+                u.user_id = i.user_id
+            INNER JOIN
+                Identities mi
+            ON
+                mi.identity_id = u.main_identity_id
             LEFT JOIN
                 Identities_Schools isc
             ON
-                isc.identity_school_id = i.current_identity_school_id
+                isc.identity_school_id = mi.current_identity_school_id
             WHERE
                 s.verdict = 'AC' AND s.type= 'normal' AND s.time >= %s AND
-                s.time < %s AND p.visibility >= 1 AND p.quality_seal = 1 AND
-                i.user_id IS NOT NULL
+                s.time < %s AND p.visibility >= 1 AND p.quality_seal = 1
                 -- Exclude site-admins (acl_id = 1 is SYSTEM_ACL,
                 -- role_id = 1 is ADMIN_ROLE)
                 -- TODO: Replace magic numbers with constants
@@ -238,12 +258,16 @@ def get_cotm_eligible_users(
                     SELECT 1
                     FROM User_Roles ur
                     WHERE ur.acl_id = 1 AND ur.role_id = 1
-                        AND ur.user_id = i.user_id
+                        AND ur.user_id = u.user_id
                 )
                 {last_12_coders_clause}
                 {gender_clause}
             GROUP BY
-                i.identity_id;
+                u.user_id
+            -- Users are listed in the order of their first accepted run, which
+            -- breaks ties between equal scores.
+            ORDER BY
+                MIN(s.submission_id);
             '''
     cur_readonly.execute(sql, (
         first_day_of_current_month,
@@ -300,20 +324,25 @@ def get_eligible_problems(
 
 def get_user_problems(
     cur_readonly: mysql.connector.cursor.MySQLCursorDict,
-    identity_ids: List[int],
+    user_ids: List[int],
     problem_ids: List[int],
     eligible_users: List[UserRank],
     first_day_of_current_month: datetime.date,
 ) -> Dict[int, UserProblems]:
-    '''Returns the problems solved by a user'''
+    '''Returns the problems solved by each user, keyed by user id.
+
+    The runs of all the identities of a user count together: a problem counts
+    once, and only if the user's first accepted run on it, with any of their
+    identities, is in the selected month.
+    '''
 
     # Initialize a dictionary to store the problems solved and the score for
     # each user
     user_problems: Dict[int, UserProblems] = {
-        user.identity_id:
+        user.user_id:
             {'solved': [], 'score': 0.0} for user in eligible_users}
 
-    if not identity_ids or not problem_ids:
+    if not user_ids or not problem_ids:
         return user_problems
 
     first_day_of_next_month = get_first_day_of_next_month(
@@ -323,7 +352,7 @@ def get_user_problems(
 
     sql = '''
             SELECT
-                s.identity_id,
+                i.user_id,
                 s.problem_id,
                 MIN(s.time) AS first_time_solved
             FROM
@@ -335,23 +364,23 @@ def get_user_problems(
                 ON  pf.user_id    = i.user_id
                 AND pf.problem_id = s.problem_id
             WHERE
-                s.identity_id IN ({identity_ids_str})
+                i.user_id IN ({user_ids_str})
                 AND s.problem_id  IN ({problem_ids_str})
                 AND s.verdict     = 'AC'
                 AND s.type        = 'normal'
                 AND pf.problem_id IS NULL
             GROUP BY
-                s.identity_id,
+                i.user_id,
                 s.problem_id
             HAVING
                 MIN(s.time) >= %s
                 AND MIN(s.time) < %s;
     '''
     sql = sql.format(
-        identity_ids_str=', '.join(['%s'] * len(identity_ids)),
+        user_ids_str=', '.join(['%s'] * len(user_ids)),
         problem_ids_str=', '.join(['%s'] * len(problem_ids)))
     params = (
-        tuple(identity_ids)
+        tuple(user_ids)
         + tuple(problem_ids)
         + (first_day_of_current_month, first_day_of_next_month)
     )
@@ -371,16 +400,16 @@ def get_user_problems(
     cur_readonly.execute(sql, params)
     # Populate user_problems dictionary with the problems solved by each user
     for row in cur_readonly.fetchall():
-        identity_id = row['identity_id']
+        user_id = row['user_id']
         problem_id = row['problem_id']
         solved = row['first_time_solved'].date()
-        assert identity_id in user_problems, (
-            'Identity %s not found in user_problems', identity_id)
+        assert user_id in user_problems, (
+            'User %s not found in user_problems', user_id)
         # Filter the problems solved for the first time in the selected month
         if first_day_of_current_month <= solved < first_day_of_next_month:
             # Filter the problems that are not administred by the user
-            if identity_id not in problems_admins.get(problem_id, []):
-                user_problems[identity_id]['solved'].append(problem_id)
+            if user_id not in problems_admins.get(problem_id, []):
+                user_problems[user_id]['solved'].append(problem_id)
 
     return user_problems
 
@@ -389,38 +418,38 @@ def get_problems_admins(
     cur_readonly: mysql.connector.cursor.MySQLCursorDict,
     problem_ids: List[int],
 ) -> Dict[int, List[int]]:
-    '''Get the list of problems admins'''
+    '''Get the user ids of the admins of each problem.
+
+    A group admin counts through the user its identity is linked to, so a
+    problem administered by any identity of a user is dropped for that user.
+    '''
 
     problem_ids_str = ', '.join(['%s'] * len(problem_ids))
     cur_readonly.execute(f'''
         SELECT
             p.problem_id,
-            ai.identity_id
+            a.owner_id AS user_id
         FROM
             Problems AS p
         INNER JOIN
             ACLs AS a ON a.acl_id = p.acl_id
-        INNER JOIN
-            Identities AS ai ON a.owner_id = ai.user_id
         WHERE
             p.problem_id IN ({problem_ids_str})
         UNION DISTINCT
         SELECT
             p.problem_id,
-            uri.identity_id
+            ur.user_id
         FROM
             Problems AS p
         INNER JOIN
             User_Roles ur ON ur.acl_id = p.acl_id
             AND ur.role_id = 1
-        INNER JOIN
-            Identities uri ON ur.user_id = uri.user_id
         WHERE
             p.problem_id IN ({problem_ids_str})
         UNION DISTINCT
         SELECT
             p.problem_id,
-            gi.identity_id
+            gii.user_id
         FROM
             Problems AS p
         INNER JOIN
@@ -428,8 +457,11 @@ def get_problems_admins(
             AND gr.role_id = 1
         INNER JOIN
             Groups_Identities gi ON gi.group_id = gr.group_id
+        INNER JOIN
+            Identities gii ON gii.identity_id = gi.identity_id
         WHERE
             p.problem_id IN ({problem_ids_str})
+            AND gii.user_id IS NOT NULL
         ORDER BY
             problem_id;
     ''', tuple(problem_ids) * 3)
@@ -440,8 +472,7 @@ def get_problems_admins(
         problem_id = row['problem_id']
         if problem_id not in problems_admins:
             problems_admins[problem_id] = []
-        identity_id = row['identity_id']
-        problems_admins[problem_id].append(identity_id)
+        problems_admins[problem_id].append(row['user_id'])
 
     return problems_admins
 

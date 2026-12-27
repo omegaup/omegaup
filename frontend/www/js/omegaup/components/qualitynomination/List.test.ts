@@ -5,6 +5,7 @@ import T from '../../lang';
 import qualitynomination_List from './List.vue';
 import type { types } from '../../api_types';
 import common_EmptyState from '../common/EmptyState.vue';
+import common_Typeahead from '../common/Typeahead.vue';
 
 const List = qualitynomination_List as ComponentOptions<Vue>;
 
@@ -251,5 +252,42 @@ describe('List.vue', () => {
 
     expect(wrapper.findComponent(common_EmptyState).exists()).toBe(true);
     expect(wrapper.find('table').exists()).toBe(false);
+  });
+
+  it('Should default search column to problem_alias and toggle typeahead inputs', async () => {
+    const wrapper = mount(List, {
+      propsData: {
+        nominations: [],
+        pagerItems: [],
+        pages: 0,
+        length: 100,
+        isAdmin: true,
+        myView: false,
+      },
+    });
+
+    const columnSelect = wrapper.find('select[name="column"]');
+    expect(columnSelect.exists()).toBe(true);
+    expect((columnSelect.element as HTMLSelectElement).value).toBe(
+      'problem_alias',
+    );
+
+    const typeaheads = wrapper.findAllComponents(common_Typeahead);
+    expect(typeaheads).toHaveLength(2);
+    expect(typeaheads.at(0).element).toBeVisible();
+    expect(typeaheads.at(1).element).not.toBeVisible();
+
+    await wrapper.find('button.btn-primary').trigger('click');
+    expect(wrapper.emitted('go-to-page')).toEqual([
+      [1, 'all', null, 'problem_alias'],
+    ]);
+
+    await columnSelect.setValue('nominator_username');
+    expect(typeaheads.at(0).element).not.toBeVisible();
+    expect(typeaheads.at(1).element).toBeVisible();
+
+    await columnSelect.setValue('author_username');
+    expect(typeaheads.at(0).element).not.toBeVisible();
+    expect(typeaheads.at(1).element).toBeVisible();
   });
 });

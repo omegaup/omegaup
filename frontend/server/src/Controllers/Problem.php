@@ -5262,6 +5262,9 @@ class Problem extends \OmegaUp\Controllers\Controller {
         }
 
         $onlyQualitySeal = $r->ensureOptionalBool('only_quality_seal') ?? false;
+        if (\OmegaUp\Authorization::isUnderThirteenUser($r->user)) {
+            $onlyQualitySeal = true;
+        }
 
         [
             'sortOrder' => $sortOrder,
@@ -6839,7 +6842,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             'keyword' => $keyword,
             'mode' => $sortOrder,
             'column' => $orderBy,
-            'language' => $language,
+            'language' => $language ?: 'all',
             'languages' => array_merge(
                 ['all'],
                 \OmegaUp\Controllers\Problem::VALID_LANGUAGES

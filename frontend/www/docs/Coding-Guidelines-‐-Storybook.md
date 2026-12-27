@@ -22,7 +22,7 @@ This will spin up the collection of available stories in our component library a
 
 - In each story file, import the Vue component and define a function that renders the component with different props and states to show the component's variations.
 
-- Run the npm run storybook command in your project to start the Storybook server and see the stories for your existing Vue components.
+- Run `pnpm storybook` from the repository root to view your component stories.
 
 And that's it! Now you can add stories to your existing Vue components in Storybook and visualize and test their different states and variations interactively.
 

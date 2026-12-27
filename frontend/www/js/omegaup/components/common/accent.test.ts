@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import Vue, { ComponentOptions } from 'vue';
 import common_Typeahead from './Typeahead.vue';
 
 describe('Typeahead accent-insensitive results', () => {
@@ -12,7 +13,7 @@ describe('Typeahead accent-insensitive results', () => {
   ];
 
   function mountTypeahead() {
-    return mount(common_Typeahead, {
+    return mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: tags,
         activationThreshold: 2,
@@ -48,7 +49,7 @@ describe('Typeahead accent-insensitive results', () => {
   });
 
   it('decodes escaped text in the selected label', () => {
-    const wrapper = mount(common_Typeahead, {
+    const wrapper = mount(common_Typeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
         value: { key: 'ab', value: 'A &amp; B (<strong>ab</strong>)' },

@@ -236,7 +236,7 @@ export default defineComponent({
       columnName: 'title',
       queryProblem: null as null | types.ListItem,
       queryUsername: null as null | types.ListItem,
-      selectColumn: '',
+      selectColumn: 'problem_alias',
       columns: {
         problem_alias: T.wordsProblem,
         nominator_username: T.qualityNominationNominatedBy,

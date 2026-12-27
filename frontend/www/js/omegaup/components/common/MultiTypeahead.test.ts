@@ -1,11 +1,11 @@
 import Multiselect from 'vue-multiselect';
 import { mount } from '@vue/test-utils';
-import Vue from 'vue';
+import Vue, { ComponentOptions } from 'vue';
 import common_MultiTypeahead from './MultiTypeahead.vue';
 
 describe('MultiTypeahead.vue', () => {
   it('Should not call update-existing-options with a short query', async () => {
-    const wrapper = mount(common_MultiTypeahead, {
+    const wrapper = mount(common_MultiTypeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -17,7 +17,7 @@ describe('MultiTypeahead.vue', () => {
   });
 
   it('Should call update-existing-options with a longer query', async () => {
-    const wrapper = mount(common_MultiTypeahead, {
+    const wrapper = mount(common_MultiTypeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -31,7 +31,7 @@ describe('MultiTypeahead.vue', () => {
   });
 
   it('Should call update:value with a non-empty tag', async () => {
-    const wrapper = mount(common_MultiTypeahead, {
+    const wrapper = mount(common_MultiTypeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [],
       },
@@ -46,7 +46,7 @@ describe('MultiTypeahead.vue', () => {
   });
 
   it('Should call update:value with an empty tag', async () => {
-    const wrapper = mount(common_MultiTypeahead, {
+    const wrapper = mount(common_MultiTypeahead as ComponentOptions<Vue>, {
       propsData: {
         existingOptions: [{ key: 'key', value: 'value' }],
       },

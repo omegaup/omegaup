@@ -6,10 +6,18 @@
         {{ date }}
       </div>
       <button
+        type="button"
         class="close"
+        :aria-label="T.wordsClose"
+        :title="T.wordsClose"
         @click.prevent="$emit('remove', notification, null)"
       >
-        ❌
+        <font-awesome-icon
+          v-if="useFontAwesomeIcons"
+          icon="times"
+          aria-hidden="true"
+        />
+        <template v-else>❌</template>
       </button>
     </div>
     <div
@@ -17,23 +25,33 @@
       :class="{ 'notification-link': url }"
       @click="handleClick"
     >
+      <span
+        v-if="fontAwesomeIcon"
+        class="notification-icon d-flex align-items-center justify-content-center flex-shrink-0 mr-2"
+        :class="fontAwesomeIconColorClass"
+        aria-hidden="true"
+      >
+        <font-awesome-icon :icon="fontAwesomeIcon" />
+      </span>
       <img
-        class="d-block"
-        width="50"
+        v-else
+        class="notification-image d-block flex-shrink-0 mr-2"
         :src="iconUrl"
         alt=""
         aria-hidden="true"
       />
-      <template v-if="notificationMarkdown">
-        <omegaup-markdown :markdown="notificationMarkdown"></omegaup-markdown>
-      </template>
-      <div v-else-if="url">
-        <a :href="url">
+      <div class="notification-content flex-grow-1 text-break">
+        <template v-if="notificationMarkdown">
+          <omegaup-markdown :markdown="notificationMarkdown"></omegaup-markdown>
+        </template>
+        <template v-else-if="url">
+          <a :href="url">
+            {{ text }}
+          </a>
+        </template>
+        <template v-else>
           {{ text }}
-        </a>
-      </div>
-      <div v-else>
-        {{ text }}
+        </template>
       </div>
     </div>
   </div>
@@ -49,9 +67,21 @@ import * as time from '../../time';
 
 import omegaup_Markdown from '../Markdown.vue';
 
+import { library } from '@fortawesome/fontawesome-svg-core';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import {
+  faBan,
+  faEnvelope,
+  faExclamationTriangle,
+  faInfoCircle,
+  faTimes,
+} from '@fortawesome/free-solid-svg-icons';
+library.add(faBan, faEnvelope, faExclamationTriangle, faInfoCircle, faTimes);
+
 export default defineComponent({
   name: 'Notification',
   components: {
+    FontAwesomeIcon,
     'omegaup-markdown': omegaup_Markdown,
   },
   props: {
@@ -59,8 +89,63 @@ export default defineComponent({
       type: Object as PropType<types.Notification>,
       required: true,
     },
+    useFontAwesomeIcons: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  data() {
+    return {
+      T,
+    };
   },
   computed: {
+    fontAwesomeIcon(): string | null {
+      if (!this.useFontAwesomeIcons) {
+        return null;
+      }
+
+      const iconMap: Record<string, string> = {
+        '/media/banned.svg': 'ban',
+        '/media/warning.svg': 'exclamation-triangle',
+        '/media/email.svg': 'envelope',
+        '/media/info.png': 'info-circle',
+      };
+
+      if (this.notification.contents.body) {
+        return iconMap[this.notification.contents.body.iconUrl] ?? null;
+      }
+
+      switch (this.notification.contents.type) {
+        case 'badge':
+          return null;
+        case 'demotion':
+          if (this.notification.contents.status === 'banned') {
+            return 'ban';
+          }
+          return 'exclamation-triangle';
+        case 'general_notification':
+          return 'envelope';
+        default:
+          return 'info-circle';
+      }
+    },
+
+    fontAwesomeIconColorClass(): string {
+      switch (this.fontAwesomeIcon) {
+        case 'ban':
+          return 'text-danger';
+        case 'exclamation-triangle':
+          return 'text-warning';
+        case 'envelope':
+          return 'text-secondary';
+        case 'info-circle':
+          return 'text-info';
+        default:
+          return '';
+      }
+    },
+
     iconUrl(): string {
       if (this.notification.contents.body) {
         return this.notification.contents.body.iconUrl;
@@ -150,6 +235,32 @@ export default defineComponent({
 .notification-date {
   font-size: 0.8rem;
   color: var(--notifications-notification-date-font-color);
+}
+
+.notification-icon,
+.notification-image {
+  width: 50px;
+  height: 50px;
+}
+
+.notification-icon {
+  font-size: 2rem;
+}
+
+.notification-content {
+  min-width: 0;
+}
+
+@media only screen and (max-width: 575.98px) {
+  .notification-icon,
+  .notification-image {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .notification-icon {
+    font-size: 1.5rem;
+  }
 }
 
 .notification-link {
