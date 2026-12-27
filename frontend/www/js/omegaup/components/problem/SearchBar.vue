@@ -215,8 +215,8 @@ export default class ProblemSearchBar extends Vue {
   get clearFiltersUrl(): string {
     const current = new URLSearchParams(window.location.search);
     const params = new URLSearchParams();
-    if (this.currentKeywordValue) {
-      params.set('query', this.currentKeywordValue);
+    if (this.query) {
+      params.set('query', this.query);
     }
     for (const key of ['order_by', 'sort_order', 'rowcount']) {
       const value = current.get(key);
@@ -387,6 +387,16 @@ export default class ProblemSearchBar extends Vue {
   border: 1px solid var(--header-problem-card-color);
   border-bottom: none;
   background-color: var(--header-problem-card-color-no-opacity);
+}
+
+@media (min-width: 992px) {
+  .problem-search-filters-row {
+    flex-wrap: wrap;
+  }
+
+  .problem-search-keyword {
+    min-width: 16rem;
+  }
 }
 
 @media (max-width: 991.98px) {

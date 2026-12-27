@@ -233,6 +233,17 @@ describe('SearchBar.vue', () => {
       expect(wrapper.find('[data-clear-filters]').exists()).toBe(true);
     });
 
+    it('keeps a typed keyword without selecting a suggestion', async () => {
+      const { wrapper, input } = mountSearch();
+      await input.trigger('focus');
+      await input.setValue('sum');
+      await input.trigger('blur');
+      expect(wrapper.get('[data-clear-filters]').attributes('href')).toBe(
+        '/problem/?query=sum',
+      );
+      wrapper.destroy();
+    });
+
     it('returns to page one with the current keyword, sort and page size', async () => {
       window.history.replaceState(
         {},
