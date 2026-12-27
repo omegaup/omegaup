@@ -8,6 +8,10 @@ import * as ui from '../ui';
 OmegaUp.on('ready', () => {
   const payload = types.payloadParsers.UserComparePayload();
 
+  const onPopState = (): void => {
+    window.location.reload();
+  };
+
   new Vue({
     el: '#main-container',
     components: {
@@ -27,6 +31,7 @@ OmegaUp.on('ready', () => {
     mounted() {
       // Preload usernames from URL params to show them as chips
       // Fetch user info to get proper name formatting (same as manual search)
+      window.addEventListener('popstate', onPopState);
       if (this.username1) {
         api.User.list({ query: this.username1 })
           .then(({ results }) => {
@@ -57,6 +62,9 @@ OmegaUp.on('ready', () => {
           })
           .catch(ui.apiError);
       }
+    },
+    beforeDestroy() {
+      window.removeEventListener('popstate', onPopState);
     },
     render: function (createElement) {
       return createElement('omegaup-user-compare', {
