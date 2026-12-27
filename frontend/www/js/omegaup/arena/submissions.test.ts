@@ -348,17 +348,79 @@ describe('submissions', () => {
       jest.useRealTimers();
     });
 
-    it('Should not poll while the socket is connected', async () => {
+    it('Should not poll while the socket is connected and sending updates', async () => {
       respondWith();
       setSocketStatus(socketStoreModule.SocketStatus.Connected);
 
-      // The submission and the socket updates for the run.
+      // The submission and the socket updates for the run, each arriving
+      // before the socket counts as silent.
       for (const status of ['new', 'waiting', 'compiling', 'ready']) {
         submissions.updateRun({ run: makeRun(guid, status) });
-        await advance(5000);
+        await advance(4000);
       }
       await advance(60000);
       expect(statusSpy).not.toHaveBeenCalled();
+    });
+
+    it('Should poll a run the connected socket is silent about, backing off', async () => {
+      respondWith(...Array(6).fill('running'));
+      setSocketStatus(socketStoreModule.SocketStatus.Connected);
+
+      submissions.updateRun({ run: makeRun(guid, 'new') });
+      // Requests 5, 10, 20, 40, 80 and 140 seconds after the submission:
+      // the wait doubles after each poll, up to a minute.
+      let elapsed = 0;
+      for (const [i, at] of [5, 10, 20, 40, 80, 140].entries()) {
+        await advance(at * 1000 - elapsed - 1);
+        expect(statusSpy).toHaveBeenCalledTimes(i);
+        await advance(1);
+        expect(statusSpy).toHaveBeenCalledTimes(i + 1);
+        elapsed = at * 1000;
+      }
+      // The 7th request says 'ready', and polling stops.
+      await advance(60000);
+      expect(statusSpy).toHaveBeenCalledTimes(7);
+      await advance(600000);
+      expect(statusSpy).toHaveBeenCalledTimes(7);
+    });
+
+    it('Should restart the silence timer on each socket update', async () => {
+      respondWith('running', 'running');
+      setSocketStatus(socketStoreModule.SocketStatus.Connected);
+
+      submissions.updateRun({ run: makeRun(guid, 'new') });
+      await advance(4000);
+      submissions.updateRun({ run: makeRun(guid, 'waiting') });
+      await advance(4999);
+      expect(statusSpy).not.toHaveBeenCalled();
+      await advance(1);
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      // The poll says the run is still pending, so the next one waits 5 s.
+      // A socket update in between starts the count again.
+      await advance(3000);
+      submissions.updateRun({ run: makeRun(guid, 'compiling') });
+      await advance(4999);
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('Should not poll twice when the socket drops during a silence', async () => {
+      respondWith('running');
+      setSocketStatus(socketStoreModule.SocketStatus.Connected);
+      submissions.updateRun({ run: makeRun(guid, 'new') });
+
+      // The socket drops right away, so regular polling takes over and the
+      // silence timer doesn't add a request of its own.
+      setSocketStatus(socketStoreModule.SocketStatus.Waiting);
+      submissions.pollRunsAwaitingSocket();
+      await advance(5000);
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+      await advance(5000);
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+      await advance(60000);
+      expect(statusSpy).toHaveBeenCalledTimes(2);
     });
 
     it.each(['Waiting', 'Failed'] as const)(
@@ -415,26 +477,32 @@ describe('submissions', () => {
       expect(statusSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('Should stop polling once the socket connects', async () => {
-      respondWith('compiling', 'running');
+    it('Should stop the regular polling once the socket connects', async () => {
+      respondWith('compiling', 'running', 'running');
 
       submissions.updateRun({ run: makeRun(guid, 'new') });
       await advance(5000);
       expect(statusSpy).toHaveBeenCalledTimes(1);
 
-      // The poll that's already scheduled still runs, and is the last one.
+      // The poll that's already scheduled still runs. After it, the run is
+      // only polled if the socket stays silent about it: 5 s later, then
+      // 5 s, then 10 s.
       setSocketStatus(socketStoreModule.SocketStatus.Connected);
       await advance(5000);
       expect(statusSpy).toHaveBeenCalledTimes(2);
-      await advance(60000);
-      expect(statusSpy).toHaveBeenCalledTimes(2);
+      await advance(5000);
+      expect(statusSpy).toHaveBeenCalledTimes(3);
+      await advance(5000);
+      expect(statusSpy).toHaveBeenCalledTimes(4);
+      await advance(600000);
+      expect(statusSpy).toHaveBeenCalledTimes(4);
     });
 
     it('Should poll while the socket is down and check once when it reconnects', async () => {
       respondWith('compiling', 'compiling', 'running');
       setSocketStatus(socketStoreModule.SocketStatus.Connected);
       submissions.updateRun({ run: makeRun(guid, 'new') });
-      await advance(60000);
+      await advance(4000);
       expect(statusSpy).not.toHaveBeenCalled();
 
       // The socket drops.
@@ -445,13 +513,18 @@ describe('submissions', () => {
       await advance(5000);
       expect(statusSpy).toHaveBeenCalledTimes(2);
 
-      // The socket comes back: one more request, then polling stops.
+      // The socket comes back: one request right after, then the run is
+      // polled only because the socket stays silent about it (5 s later).
       setSocketStatus(socketStoreModule.SocketStatus.Connected);
       submissions.pollRunsAwaitingSocket();
       await advance(5000);
       expect(statusSpy).toHaveBeenCalledTimes(3);
-      await advance(60000);
+      await advance(4999);
       expect(statusSpy).toHaveBeenCalledTimes(3);
+      await advance(1);
+      expect(statusSpy).toHaveBeenCalledTimes(4);
+      await advance(600000);
+      expect(statusSpy).toHaveBeenCalledTimes(4);
     });
 
     it('Should check a waiting run when the socket reconnects', async () => {
