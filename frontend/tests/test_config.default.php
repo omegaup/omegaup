@@ -44,8 +44,15 @@ try_define(
     'OMEGAUP_MYSQL_TYPES_LOG_FILE',
     OMEGAUP_TEST_ROOT . 'mysql_types.log'
 );
+try_define(
+    'OMEGAUP_MYSQL_SQL_SOURCES_LOG_FILE',
+    OMEGAUP_TEST_ROOT . 'mysql_sql_sources.jsonl'
+);
 try_define('OMEGAUP_LOG_LEVEL', 'debug');
 try_define('DUMP_MYSQL_QUERY_RESULT_TYPES', true);
+if (getenv('DUMP_MYSQL_SQL_SOURCES') === '1') {
+    try_define('DUMP_MYSQL_SQL_SOURCES', true);
+}
 
 # ####################################
 # GRADER CONFIG (test-only secrets - do not use in production)

@@ -1602,6 +1602,11 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
     }
 
     /**
+     * Returns the activity (contest opens and submissions) that happened
+     * while the contest was running. Events logged before `start_time` or
+     * after `finish_time` (e.g. contestants practicing after the contest
+     * ended) are excluded so they don't pollute the report.
+     *
      * @return array{activity: list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int, name: null|string, time: \OmegaUp\Timestamp, username: string}>, totalRows: int}
      */
     public static function getActivityReport(
@@ -1628,6 +1633,7 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 User_Rank ur ON ur.user_id = i.user_id
             WHERE
                 pal.problemset_id = ?
+                AND pal.`time` BETWEEN ? AND ?
         ) UNION ALL (
             SELECT
                 i.username,
@@ -1651,7 +1657,16 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
                 Problems p ON p.problem_id = s.problem_id
             WHERE
                 sl.problemset_id = ?
+                AND sl.`time` BETWEEN ? AND ?
         )';
+        $params = [
+            $contest->problemset_id,
+            $contest->start_time,
+            $contest->finish_time,
+            $contest->problemset_id,
+            $contest->start_time,
+            $contest->finish_time,
+        ];
 
         $sqlOrder = ' ORDER BY time DESC';
 
@@ -1666,18 +1681,16 @@ class Contests extends \OmegaUp\DAO\Base\Contests {
         /** @var int */
         $totalRows = \OmegaUp\MySQLConnection::getInstance()->GetOne(
             $sqlCount,
-            [$contest->problemset_id, $contest->problemset_id]
+            $params
         );
 
         /** @var list<array{alias: null|string, classname: string, clone_result: null|string, clone_token_payload: null|string, event_type: string, ip: int, name: null|string, time: \OmegaUp\Timestamp, username: string}> */
         $activity = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql . $sqlOrder . $sqlLimit,
-            [
-                $contest->problemset_id,
-                $contest->problemset_id,
+            array_merge($params, [
                 max(0, $page - 1) * $rowsPerPage,
                 $rowsPerPage,
-            ]
+            ])
         );
 
         return [
