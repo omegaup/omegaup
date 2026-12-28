@@ -126,8 +126,9 @@ describe('Notification.vue', () => {
       },
     });
 
-    await wrapper.find('.notification-link').trigger('click');
-    expect(wrapper.emitted('remove')?.[0]).toEqual([notification, '']);
+    expect(wrapper.find('.notification-link').exists()).toBe(false);
+    await wrapper.find('.notification-content').trigger('click');
+    expect(wrapper.emitted('remove')).toBeUndefined();
   });
 
   it.each([
