@@ -257,14 +257,7 @@ export default class ProblemFinderWizard extends Vue {
   padding-left: 0.25em;
 }
 
-/* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__option--highlight,
 .vue-slider-process {
-  background-color: var(--finder-wizard-slider-process-background-color);
-}
-
-/* stylelint-disable-next-line selector-pseudo-element-no-unknown */
-::v-deep .multiselect__option--highlight::after {
   background-color: var(--finder-wizard-slider-process-background-color);
 }
 

@@ -242,7 +242,7 @@ export default defineComponent({
     display: none;
   }
 
-  .multiselect__option--highlight {
+  &:not(.omegaup-typeahead--multiple) .multiselect__option--highlight {
     background: $omegaup-primary--darker;
   }
 

@@ -1,11 +1,18 @@
 .omegaup-multiselect {
-  .multiselect__tag {
-    background: var(--omegaup-multiselect-tag-background-color);
-  }
-
   .multiselect__option--highlight,
   .multiselect__option--highlight::after {
-    background: $omegaup-primary--darker;
+    background: var(--omegaup-multiselect-tag-background-color);
+    color: var(--omegaup-multiselect-text-color);
+  }
+
+  .multiselect__option--selected.multiselect__option--highlight {
+    background: var(--omegaup-multiselect-tag-background-color);
+    color: var(--omegaup-multiselect-text-color);
+  }
+
+  .multiselect__tag {
+    background: var(--omegaup-multiselect-tag-background-color);
+    color: var(--omegaup-multiselect-text-color);
   }
 
   .multiselect__tag-icon:focus,

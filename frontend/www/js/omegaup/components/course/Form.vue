@@ -180,7 +180,7 @@
               v-model="requestsUserInformation"
               data-course-participant-information
               :disabled="readOnly"
-              class="form-control"
+              class="form-control omega-dropdown-select"
             >
               <option value="no">
                 {{ T.wordsNo }}
@@ -207,7 +207,7 @@
               v-model="level"
               :disabled="readOnly"
               data-course-problem-level
-              class="form-control introjs-level"
+              class="form-control introjs-level omega-dropdown-select"
             >
               <option value="" disabled>
                 {{ T.courseNewFormLevelPlaceholder }}
@@ -243,6 +243,8 @@
                 :select-label="T.multiselectSelectLabel"
                 :selected-label="T.multiselectSelectedLabel"
                 :deselect-label="T.multiselectDeselectLabel"
+                :no-options="T.multiselectNoOptions"
+                :no-result="T.multiselectNoResult"
                 :placeholder="T.courseNewFormLanguages"
                 :close-on-select="false"
                 @select="onSelect"
@@ -627,10 +629,6 @@ export default class CourseDetails extends Vue {
 <style lang="scss" scoped>
 @import '../../../../sass/main.scss';
 @import '../../../../../../node_modules/vue-multiselect/dist/vue-multiselect.min.css';
-
-.multiselect__tag {
-  background: var(--multiselect-tag-background-color);
-}
 
 .course-language-row {
   position: relative;
