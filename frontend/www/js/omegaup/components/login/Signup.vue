@@ -192,8 +192,8 @@
                 type="date"
                 class="form-control"
                 autocomplete="date-of-birth"
-                :max="maxDateForTimepicker"
-                :min="minDateForTimepicker"
+                :max="birthDateLimits.max"
+                :min="birthDateLimits.min"
               />
             </div>
           </div>
@@ -303,6 +303,9 @@
 
 <script lang="ts">
 import Vue, { defineComponent } from 'vue';
+import addDays from 'date-fns/addDays';
+import format from 'date-fns/format';
+import subYears from 'date-fns/subYears';
 import uniqueId from 'lodash/uniqueId';
 import omegaup_Markdown from '../Markdown.vue';
 import T from '../../lang';
@@ -374,31 +377,15 @@ export default defineComponent({
         CodeofConductPolicyURL: conductUrl,
       });
     },
-    maxDateForTimepicker(): string {
-      const currentDate = new Date();
-      const currentYear = currentDate.getFullYear();
-      const currentMonth = (currentDate.getMonth() + 1)
-        .toString()
-        .padStart(2, '0');
-      const currentDay = currentDate.getDate().toString().padStart(2, '0');
-
+    birthDateLimits(): { min: string; max: string } {
+      const today = new Date();
+      const cutoff = subYears(today, 13);
       return this.over13Checked
-        ? `${currentYear - 13}-${currentMonth}-${currentDay}`
-        : `${currentYear}-${currentMonth}-${currentDay}`;
-    },
-    minDateForTimepicker(): string {
-      const currentDate = new Date();
-      const currentYear = currentDate.getFullYear();
-      const currentMonth = (currentDate.getMonth() + 1)
-        .toString()
-        .padStart(2, '0');
-      const dayFollowingTheCurrent = (currentDate.getDate() + 1)
-        .toString()
-        .padStart(2, '0');
-
-      return this.over13Checked
-        ? '1900-01-01'
-        : `${currentYear - 13}-${currentMonth}-${dayFollowingTheCurrent}`;
+        ? { min: '1900-01-01', max: format(cutoff, 'yyyy-MM-dd') }
+        : {
+            min: format(addDays(cutoff, 1), 'yyyy-MM-dd'),
+            max: format(today, 'yyyy-MM-dd'),
+          };
     },
   },
   watch: {

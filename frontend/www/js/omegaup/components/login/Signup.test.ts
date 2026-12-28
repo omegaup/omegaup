@@ -240,65 +240,33 @@ describe('Signup.vue', () => {
       expect(markdown).toContain('http');
     });
 
-    describe('maxDateForTimepicker', () => {
-      it('Should return today when over13Checked is false', () => {
-        const wrapper = createWrapper({
-          useSignupFormWithBirthDate: true,
-        });
-        const vm = wrapper.vm as any;
-        vm.over13Checked = false;
-
-        const now = new Date();
-        const expectedYear = now.getFullYear();
-        const expectedMonth = (now.getMonth() + 1).toString().padStart(2, '0');
-        const expectedDay = now.getDate().toString().padStart(2, '0');
-        const expected = `${expectedYear}-${expectedMonth}-${expectedDay}`;
-
-        expect(vm.maxDateForTimepicker).toBe(expected);
+    describe('birth date limits', () => {
+      beforeEach(() => {
+        jest.useFakeTimers('modern');
       });
 
-      it('Should return today minus 13 years when over13Checked is true', () => {
-        const wrapper = createWrapper({
-          useSignupFormWithBirthDate: true,
-        });
-        const vm = wrapper.vm as any;
-        vm.over13Checked = true;
-
-        const now = new Date();
-        const expectedYear = now.getFullYear() - 13;
-        const expectedMonth = (now.getMonth() + 1).toString().padStart(2, '0');
-        const expectedDay = now.getDate().toString().padStart(2, '0');
-        const expected = `${expectedYear}-${expectedMonth}-${expectedDay}`;
-
-        expect(vm.maxDateForTimepicker).toBe(expected);
-      });
-    });
-
-    describe('minDateForTimepicker', () => {
-      it('Should return 1900-01-01 when over13Checked is true', () => {
-        const wrapper = createWrapper({
-          useSignupFormWithBirthDate: true,
-        });
-        const vm = wrapper.vm as any;
-        vm.over13Checked = true;
-
-        expect(vm.minDateForTimepicker).toBe('1900-01-01');
+      afterEach(() => {
+        jest.useRealTimers();
       });
 
-      it('Should return today-13y+1d when over13Checked is false', () => {
-        const wrapper = createWrapper({
-          useSignupFormWithBirthDate: true,
-        });
-        const vm = wrapper.vm as any;
-        vm.over13Checked = false;
+      it.each([
+        ['2026-01-15', '2013-01-15', '2013-01-16'],
+        ['2026-01-31', '2013-01-31', '2013-02-01'],
+        ['2026-04-30', '2013-04-30', '2013-05-01'],
+        ['2026-12-31', '2013-12-31', '2014-01-01'],
+        ['2024-02-29', '2011-02-28', '2011-03-01'],
+        ['2025-02-28', '2012-02-28', '2012-02-29'],
+      ])('sets adjacent age ranges on %s', async (today, cutoff, nextDay) => {
+        jest.setSystemTime(new Date(`${today}T12:00:00`));
+        const wrapper = createWrapper({ useSignupFormWithBirthDate: true });
+        const input = wrapper.find('input[name="reg_date_of_birth"]');
 
-        const now = new Date();
-        const expectedYear = now.getFullYear() - 13;
-        const expectedMonth = (now.getMonth() + 1).toString().padStart(2, '0');
-        const expectedDay = (now.getDate() + 1).toString().padStart(2, '0');
+        expect(input.attributes('min')).toBe(nextDay);
+        expect(input.attributes('max')).toBe(today);
 
-        const expected = `${expectedYear}-${expectedMonth}-${expectedDay}`;
-        expect(vm.minDateForTimepicker).toBe(expected);
+        await wrapper.setData({ over13Checked: true });
+        expect(input.attributes('min')).toBe('1900-01-01');
+        expect(input.attributes('max')).toBe(cutoff);
       });
     });
   });
@@ -456,8 +424,8 @@ describe('Signup.vue', () => {
       const vm = wrapper.vm as any;
 
       const dateInput = wrapper.find('input[name="reg_date_of_birth"]');
-      expect(dateInput.attributes('max')).toBe(vm.maxDateForTimepicker);
-      expect(dateInput.attributes('min')).toBe(vm.minDateForTimepicker);
+      expect(dateInput.attributes('max')).toBe(vm.birthDateLimits.max);
+      expect(dateInput.attributes('min')).toBe(vm.birthDateLimits.min);
     });
   });
 
