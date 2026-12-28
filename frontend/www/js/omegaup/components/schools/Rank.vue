@@ -227,6 +227,7 @@ export default defineComponent({
     padding-right: 1.75rem;
     text-align: right;
     font-size: 0.875rem;
+    white-space: nowrap;
   }
 }
 
