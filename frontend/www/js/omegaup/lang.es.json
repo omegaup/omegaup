@@ -1093,6 +1093,8 @@
 	"monacoEditorToolbarAriaLabel": "Controles del editor",
 	"monacoEditorUntitled": "sin t\u00edtulo",
 	"multiselectDeselectLabel": "Presiona Enter para quitar",
+	"multiselectNoOptions": "No hay opciones disponibles.",
+	"multiselectNoResult": "No se encontraron resultados.",
 	"multiselectSelectLabel": "Presiona Enter para seleccionar",
 	"multiselectSelectedLabel": "Seleccionado",
 	"mustLoginToJoinContest": "Debes iniciar sesi\u00f3n para poder participar en este concurso",
