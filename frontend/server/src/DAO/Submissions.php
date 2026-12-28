@@ -463,4 +463,52 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         }
         return $submissions;
     }
+
+    /**
+     * Gets distinct UTC submission dates (YYYY-MM-DD) for an identity within
+     * [startTimestamp, endTimestamp), ordered newest first.
+     *
+     * @return list<string>
+     */
+    public static function getDistinctSubmissionDatesInRange(
+        int $identityId,
+        int $startTimestamp,
+        int $endTimestamp,
+        bool $onlyAccepted = true
+    ): array {
+        $verdictClause = $onlyAccepted ? 'AND s.verdict = "AC"' : '';
+        $sql = "
+            SELECT DISTINCT
+                DATE(s.time) AS submission_date
+            FROM
+                Submissions s
+            WHERE
+                s.identity_id = ?
+                AND s.status = 'ready'
+                AND s.`type` = 'normal'
+                {$verdictClause}
+                AND s.time >= ?
+                AND s.time < ?
+            ORDER BY
+                submission_date DESC;
+        ";
+
+        /** @var list<array{submission_date: null|string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [
+                $identityId,
+                \OmegaUp\DAO\DAO::toMySQLTimestamp($startTimestamp),
+                \OmegaUp\DAO\DAO::toMySQLTimestamp($endTimestamp),
+            ]
+        );
+
+        $dates = [];
+        foreach ($rows as $row) {
+            if (!is_null($row['submission_date'])) {
+                $dates[] = $row['submission_date'];
+            }
+        }
+        return $dates;
+    }
 }
