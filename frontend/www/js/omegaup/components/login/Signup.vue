@@ -46,12 +46,15 @@
           </div>
           <div class="col-md-4 introjs-confirmpassword">
             <div class="form-group">
-              <label class="control-label">{{ T.loginRepeatPassword }}</label>
-              <omegaup-password-input
+              <label class="control-label" :for="confirmationId">{{
+                T.loginRepeatPassword
+              }}</label>
+              <omegaup-password-confirmation
+                :id="confirmationId"
                 v-model="passwordConfirmation"
+                :password="password"
                 data-signup-repeat-password
                 name="reg_password_confirmation"
-                autocomplete="new-password"
               />
             </div>
           </div>
@@ -209,12 +212,15 @@
           </div>
           <div class="col-md-4 introjs-confirmpassword">
             <div class="form-group">
-              <label class="control-label">{{ T.loginRepeatPassword }}</label>
-              <omegaup-password-input
+              <label class="control-label" :for="confirmationId">{{
+                T.loginRepeatPassword
+              }}</label>
+              <omegaup-password-confirmation
+                :id="confirmationId"
                 v-model="passwordConfirmation"
+                :password="password"
                 data-signup-repeat-password
                 name="reg_password_confirmation"
-                autocomplete="new-password"
               />
             </div>
           </div>
@@ -297,6 +303,7 @@
 
 <script lang="ts">
 import Vue, { defineComponent } from 'vue';
+import uniqueId from 'lodash/uniqueId';
 import omegaup_Markdown from '../Markdown.vue';
 import T from '../../lang';
 import * as ui from '../../ui';
@@ -304,6 +311,7 @@ import 'intro.js/introjs.css';
 import introJs from 'intro.js';
 import VueCookies from 'vue-cookies';
 import { getBlogUrl } from '../../urlHelper';
+import omegaup_PasswordConfirmation from '../common/PasswordConfirmation.vue';
 import omegaup_PasswordInput from '../common/PasswordInput.vue';
 Vue.use(VueCookies, { expires: -1 });
 
@@ -311,6 +319,7 @@ export default defineComponent({
   name: 'Signup',
   components: {
     'omegaup-markdown': omegaup_Markdown,
+    'omegaup-password-confirmation': omegaup_PasswordConfirmation,
     'omegaup-password-input': omegaup_PasswordInput,
   },
   props: {
@@ -339,6 +348,7 @@ export default defineComponent({
       dateOfBirth: '',
       parentEmail: '',
       password: '',
+      confirmationId: uniqueId('signup-password-confirmation-'),
       passwordConfirmation: '',
       recaptchaResponse: '',
       isUnder13: true,

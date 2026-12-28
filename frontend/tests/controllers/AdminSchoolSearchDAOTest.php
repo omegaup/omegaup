@@ -119,4 +119,16 @@ class AdminSchoolSearchDAOTest extends \OmegaUp\Test\ControllerTestCase {
             2
         ));
     }
+
+    public function testEmptySearchReturnsNoResults() {
+        $this->assertSame(
+            [],
+            \OmegaUp\DAO\Schools::searchForAdminReview('', 0, 10)
+        );
+
+        $this->assertSame(
+            [],
+            \OmegaUp\DAO\Schools::searchForAdminReview('   ', 0, 10)
+        );
+    }
 }
