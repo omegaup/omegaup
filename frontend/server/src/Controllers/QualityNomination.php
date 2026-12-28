@@ -1068,7 +1068,8 @@ class QualityNomination extends \OmegaUp\Controllers\Controller {
                 [
                     'type' => \OmegaUp\DAO\Notifications::DEMOTION,
                     'message' => $notificationContents,
-                    'status' => $status
+                    'status' => $status,
+                    'url' => "/arena/problem/{$problem->alias}/",
                 ]
             )
         );
