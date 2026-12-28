@@ -3,9 +3,10 @@
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, List, Optional, Tuple
 
 import pytest
+from mysql.connector import Error as MySQLError  # type: ignore
 
 from process_mysql_explain_logs import (
     AllowlistValidationError,
@@ -16,6 +17,7 @@ from process_mysql_explain_logs import (
     build_query_family,
     compare_results_with_allowlist,
     deduplicate_results,
+    explain_queries,
     get_comparison_exit_code,
     load_allowlist,
     log_allowlist_comparison,
@@ -840,3 +842,114 @@ def test_main_exits_nonzero_when_allowlist_fails_to_load(
     exit_exception: SystemExit = excinfo.value
     assert exit_exception.code == 1
     assert 'Failed to load allowlist' in caplog.text
+
+
+class _FakeExplainCursor:
+    '''Minimal DB cursor stub that records executed EXPLAIN queries.'''
+
+    description = [
+        ('id',),
+        ('select_type',),
+        ('table',),
+        ('type',),
+        ('possible_keys',),
+        ('key',),
+        ('Extra',),
+    ]
+
+    def __init__(
+        self,
+        executed: List[str],
+        fail_substring: Optional[str] = None,
+    ) -> None:
+        self._executed = executed
+        self._fail_substring = fail_substring
+
+    def execute(self, sql: str) -> None:
+        '''Record an executed SQL statement and optionally raise an error.'''
+        self._executed.append(sql)
+        if self._fail_substring and self._fail_substring in sql:
+            raise MySQLError('syntax error')
+
+    def fetchall(self) -> List[Tuple[Any, ...]]:
+        '''Return a single full-table-scan EXPLAIN row.'''
+        return [(1, 'SIMPLE', 'Users', 'ALL', None, None, 'Using where')]
+
+    def close(self) -> None:
+        '''No-op cursor close.'''
+
+
+class _FakeExplainConn:
+    '''Minimal DB connection stub returning _FakeExplainCursor.'''
+
+    def __init__(
+        self,
+        executed: List[str],
+        fail_substring: Optional[str] = None,
+    ) -> None:
+        self._executed = executed
+        self._fail_substring = fail_substring
+
+    def cursor(self) -> _FakeExplainCursor:
+        '''Return a recording cursor stub.'''
+        return _FakeExplainCursor(self._executed, self._fail_substring)
+
+
+def test_explain_queries_deduplicates_normalized_sql_before_explain(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    '''Identical normalized SQL runs EXPLAIN once while distinct forms run.'''
+    executed: List[str] = []
+
+    with caplog.at_level(logging.WARNING):
+        rows = explain_queries(
+            _FakeExplainConn(executed),  # type: ignore[arg-type]
+            [
+                ('SELECT * FROM Users WHERE username = "alice"',),
+                ("SELECT * FROM Users WHERE username = 'bob'",),
+                ('SELECT * FROM Users WHERE user_id IN (1)',),
+                ('SELECT * FROM Users WHERE user_id IN (2, 3)',),
+            ],
+        )
+
+    assert executed == [
+        'EXPLAIN SELECT * FROM Users WHERE username = "alice"',
+        'EXPLAIN SELECT * FROM Users WHERE user_id IN (1)',
+        'EXPLAIN SELECT * FROM Users WHERE user_id IN (2, 3)',
+    ]
+    assert len(rows) == 3
+    assert (
+        '3 unique normalized queries explained out of 4 logged queries'
+        in caplog.text
+    )
+
+
+def test_explain_queries_skips_duplicate_after_explain_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    '''Errors during EXPLAIN do not skip distinct queries or retry dupes.'''
+    executed: List[str] = []
+
+    with caplog.at_level(logging.WARNING):
+        rows = explain_queries(
+            _FakeExplainConn(
+                executed,
+                fail_substring='broken_table',
+            ),  # type: ignore[arg-type]
+            [
+                ('SELECT * FROM broken_table WHERE id = 1',),
+                ('SELECT * FROM broken_table WHERE id = 2',),
+                ('SELECT * FROM Users WHERE user_id = 5',),
+            ],
+        )
+
+    assert executed == [
+        'EXPLAIN SELECT * FROM broken_table WHERE id = 1',
+        'EXPLAIN SELECT * FROM Users WHERE user_id = 5',
+    ]
+    assert len(rows) == 1
+    assert rows[0]['Table'] == 'Users'
+    assert (
+        '2 unique normalized queries explained out of 3 logged queries'
+        in caplog.text
+    )
