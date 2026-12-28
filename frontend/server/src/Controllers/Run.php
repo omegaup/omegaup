@@ -647,6 +647,17 @@ class Run extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
         }
 
+        // Invalidate scoreboard caches on every new submission (verdict is
+        // unknown at this point). Rank caches (PROBLEMS_SOLVED_RANK,
+        // USER_COMPARE_DATA) are invalidated in Run::apiNotifyGraded() only
+        // when a normal submission receives an AC verdict.
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::CONTESTANT_SCOREBOARD_PREFIX
+        );
+        \OmegaUp\Cache::invalidateAllKeys(
+            \OmegaUp\Cache::ADMIN_SCOREBOARD_PREFIX
+        );
+
         if (!is_null($problemsetId)) {
             $assignment = \OmegaUp\DAO\Assignments::getAssignmentForProblemset(
                 $problemsetId

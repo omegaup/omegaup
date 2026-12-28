@@ -3049,8 +3049,10 @@ class User extends \OmegaUp\Controllers\Controller {
      *
      * Rank caches (PROBLEMS_SOLVED_RANK, USER_COMPARE_DATA) only
      * change when a submission receives an AC verdict, so callers
-     * must guard invocations accordingly. Invoked on AC verdict
-     * via Run::apiNotifyGraded(), Run::apiRejudge(),
+     * must guard invocations accordingly. Scoreboard caches are
+     * invalidated separately in Run::apiCreate() on every new
+     * submission (verdict is unknown at that point). Invoked on AC
+     * verdict via Run::apiNotifyGraded(), Run::apiRejudge(),
      * Run::apiDisqualify(), and Run::apiRequalify().
      *
      * @return void
