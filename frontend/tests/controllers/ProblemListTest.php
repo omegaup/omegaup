@@ -1976,6 +1976,33 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         $this->assertTrue($response['results'][1]['quality_seal']);
         $this->assertTrue($response['results'][2]['quality_seal']);
 
+        foreach ([true, false] as $onlyQualitySeal) {
+            $payload = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'rowcount' => 1,
+                    'order_by' => 'problem_id',
+                    'sort_order' => 'asc',
+                    'only_quality_seal' => $onlyQualitySeal,
+                ])
+            )['templateProperties']['payload'];
+            $nextPage = end($payload['pagerItems']);
+            $this->assertNotFalse($nextPage);
+            $this->assertSame(2, $nextPage['page']);
+            $this->assertArrayHasKey('url', $nextPage);
+
+            $query = parse_url($nextPage['url'], PHP_URL_QUERY);
+            $this->assertIsString($query);
+            parse_str($query, $params);
+            $this->assertSame('problem_id', $params['order_by']);
+            $this->assertSame('asc', $params['sort_order']);
+            if ($onlyQualitySeal) {
+                $this->assertSame('true', $params['only_quality_seal'] ?? null);
+            } else {
+                $this->assertArrayNotHasKey('only_quality_seal', $params);
+            }
+        }
+
         $result = \OmegaUp\Controllers\Problem::getCollectionsDetailsByLevelForTypeScript(
             new \OmegaUp\Request([
                 'auth_token' => $login->auth_token,

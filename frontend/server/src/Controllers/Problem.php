@@ -5262,6 +5262,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
         }
 
         $onlyQualitySeal = $r->ensureOptionalBool('only_quality_seal') ?? false;
+        $additionalPagerParams = $onlyQualitySeal ? ['only_quality_seal' => 'true'] : [];
         if (\OmegaUp\Authorization::isUnderThirteenUser($r->user)) {
             $onlyQualitySeal = true;
         }
@@ -5303,7 +5304,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
             level: null,
             difficulty: 'all',
             authors: $authors,
-            solvedStatus: $solvedStatus
+            solvedStatus: $solvedStatus,
+            additionalPagerParams: $additionalPagerParams
         );
 
         $solvedProblemAliases = [];
@@ -6750,6 +6752,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
      * @param array{0: int, 1: int}|null $difficultyRange
      * @param list<string> $authors
      * @param list<string> $excludedTags
+     * @param array<string, string> $additionalPagerParams
      *
      * @return array{column: string, columns: list<string>, selectedTags: list<string>, keyword: string, language: string, languages: list<string>, mode: string, modes: list<string>, problems: list<ProblemListItem>, pagerItems: list<PageItem>, tagData: list<Tag>, tags: list<string>, difficulty: string, authors: list<string>}
      */
@@ -6775,7 +6778,8 @@ class Problem extends \OmegaUp\Controllers\Controller {
         string $difficulty,
         array $authors,
         string $solvedStatus,
-        array $excludedTags = []
+        array $excludedTags = [],
+        array $additionalPagerParams = []
     ) {
         $response = self::getListImpl(
             $page ?: 1,
@@ -6819,7 +6823,7 @@ class Problem extends \OmegaUp\Controllers\Controller {
             $page ?: 1,
             $url,
             5,
-            $params
+            $params + $additionalPagerParams
         );
 
         $tagData = [];
