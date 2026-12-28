@@ -90,6 +90,45 @@ describe('Notification.vue', () => {
     expect(wrapper.emitted('remove')).toBeTruthy();
     expect(wrapper.emitted('remove')?.[0]).toEqual([notification, testUrl]);
   });
+  it('Should link demotion notifications to the problem', async () => {
+    const problemUrl = '/arena/problem/test-problem/';
+    const notification = {
+      contents: {
+        type: 'demotion',
+        status: 'banned',
+        message: 'Problem banned',
+        url: problemUrl,
+      },
+      timestamp: new Date(),
+    };
+    const wrapper = mount(Component, {
+      propsData: {
+        notification,
+      },
+    });
+
+    await wrapper.find('.notification-link').trigger('click');
+    expect(wrapper.emitted('remove')?.[0]).toEqual([notification, problemUrl]);
+  });
+
+  it('Should keep old demotion notifications without url working', async () => {
+    const notification = {
+      contents: {
+        type: 'demotion',
+        status: 'warning',
+        message: 'Problem warning',
+      },
+      timestamp: new Date(),
+    };
+    const wrapper = mount(Component, {
+      propsData: {
+        notification,
+      },
+    });
+
+    await wrapper.find('.notification-link').trigger('click');
+    expect(wrapper.emitted('remove')?.[0]).toEqual([notification, '']);
+  });
 
   it.each([
     {

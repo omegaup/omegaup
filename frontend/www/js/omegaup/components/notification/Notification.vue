@@ -205,8 +205,7 @@ export default defineComponent({
         case 'badge':
           return `/badge/${this.notification.contents.badge}/`;
         case 'demotion':
-          // TODO: Add link to problem page.
-          return '';
+          return this.notification.contents.url || '';
         default:
           return '';
       }

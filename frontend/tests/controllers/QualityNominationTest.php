@@ -697,7 +697,72 @@ class QualityNominationTest extends \OmegaUp\Test\ControllerTestCase {
 
         unset($scopedSender);
     }
+        /**
+     * Check that the demotion notification links to the affected problem.
+     * @dataProvider qualityNominationsDemotionStatusProvider
+     */
+    public function testDemotionNotificationLinksToProblem(string $status) {
+        $emailSender = new \OmegaUp\Test\FakeEmailSender();
+        $scopedSender = new \OmegaUp\Test\ScopedEmailSender($emailSender);
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
 
+        $login = self::login($identity);
+        $qualitynomination = \OmegaUp\Controllers\QualityNomination::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $login->auth_token,
+            'problem_alias' => $problemData['request']['problem_alias'],
+            'nomination' => 'demotion',
+            'contents' => json_encode([
+                 'statements' => [
+                    'es' => [
+                        'markdown' => 'a + b',
+                    ],
+                 ],
+                 'rationale' => 'qwert',
+                 'reason' => 'offensive',
+            ]),
+        ]));
+        $reviewerLogin = self::login(
+            \OmegaUp\Test\Factories\QualityNomination::$reviewers[0]
+        );
+
+        \OmegaUp\Controllers\QualityNomination::apiResolve(
+            new \OmegaUp\Request([
+                'auth_token' => $reviewerLogin->auth_token,
+                'status' => $status,
+                'problem_alias' => $problemData['request']['problem_alias'],
+                'qualitynomination_id' => $qualitynomination['qualitynomination_id'],
+                'rationale' => 'qwert plus something else'
+            ])
+        );
+
+        $author = \OmegaUp\DAO\Users::FindByUsername(
+            $problemData['author']->username
+        );
+        $this->assertNotNull($author);
+
+        $demotionContents = [];
+        foreach (
+            \OmegaUp\DAO\Notifications::getUnreadNotifications(
+                $author
+            ) as $notification
+        ) {
+            /** @var array{status?: string, type: string, url?: string} */
+            $contents = json_decode($notification['contents'], true);
+            if ($contents['type'] === \OmegaUp\DAO\Notifications::DEMOTION) {
+                $demotionContents[] = $contents;
+            }
+        }
+
+        $this->assertCount(1, $demotionContents);
+        $this->assertSame($status, $demotionContents[0]['status'] ?? null);
+        $this->assertSame(
+            "/arena/problem/{$problemData['request']['problem_alias']}/",
+            $demotionContents[0]['url'] ?? null
+        );
+
+        unset($scopedSender);
+    }
     /**
      * Check that a multiple demotion banned or warning by a reviewer sends an email to the problem creator.
      * @dataProvider qualityNominationsDemotionStatusProvider
