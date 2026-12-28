@@ -18,34 +18,42 @@ jobs:
     name: Label the PR size
     steps:
       - name: Create PR size labels if they don't exist
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           create_or_update_label() {
             local name=$1
             local color=$2
             local description=$3
             # URL encode the label name (replace / with %2F)
-            local encoded_name=$(echo "$name" | sed 's|/|%2F|g')
+            local encoded_name
+            encoded_name=$(echo "$name" | sed 's|/|%2F|g')
             
             # Try to create the label first
-            local create_response=$(curl -s -w "\n%{http_code}" -X POST \
-              -H "Authorization: token ${{ github.token }}" \
-              -H "Accept: application/vnd.github.v3+json" \
-              "https://api.github.com/repos/${{ github.repository }}/labels" \
-              -d "{\"name\":\"$name\",\"color\":\"$color\",\"description\":\"$description\"}")
+            local create_response
+            create_response=$(
+              printf 'header = "Authorization: token %s"\n' "$GITHUB_TOKEN" | \
+                curl --config - -s -w "\n%{http_code}" -X POST \
+                  -H "Accept: application/vnd.github.v3+json" \
+                  "https://api.github.com/repos/${REPOSITORY}/labels" \
+                  -d "{\"name\":\"$name\",\"color\":\"$color\",\"description\":\"$description\"}"
+            )
             
-            local http_code=$(echo "$create_response" | tail -n1)
+            local http_code
+            http_code=$(echo "$create_response" | tail -n1)
             
             if [ "$http_code" = "201" ]; then
               echo "Created label '$name'"
             elif [ "$http_code" = "422" ]; then
               # Label already exists, update it
               echo "Label '$name' already exists, updating..."
-              curl -X PATCH \
-                -H "Authorization: token ${{ github.token }}" \
-                -H "Accept: application/vnd.github.v3+json" \
-                "https://api.github.com/repos/${{ github.repository }}/labels/$encoded_name" \
-                -d "{\"name\":\"$name\",\"color\":\"$color\",\"description\":\"$description\"}" \
-                -f -s -o /dev/null || true
+              printf 'header = "Authorization: token %s"\n' "$GITHUB_TOKEN" | \
+                curl --config - -X PATCH \
+                  -H "Accept: application/vnd.github.v3+json" \
+                  "https://api.github.com/repos/${REPOSITORY}/labels/$encoded_name" \
+                  -d "{\"name\":\"$name\",\"color\":\"$color\",\"description\":\"$description\"}" \
+                  -f -s -o /dev/null || true
             else
               echo "Warning: Failed to create/update label '$name' (HTTP $http_code)"
             fi

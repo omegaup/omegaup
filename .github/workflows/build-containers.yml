@@ -18,6 +18,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
 
       - name: Extract branch name
         shell: bash
@@ -29,9 +31,10 @@ jobs:
           COMPOSE_DOCKER_CLI_BUILD: 1
           DOCKER_BUILDKIT: 1
           TAG: ${{ github.sha }}
+          BRANCH: ${{ steps.extract_branch.outputs.branch }}
         run: |
           docker compose --file=docker-compose.k8s.yml build \
-            --build-arg BRANCH=${{ steps.extract_branch.outputs.branch }} \
+            --build-arg "BRANCH=${BRANCH}" \
             frontend \
             frontend-sidecar \
             nginx \
@@ -39,40 +42,61 @@ jobs:
             ai-editorial-worker
 
       - name: Push containers to GitHub registry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ steps.extract_branch.outputs.branch }}
+          TAG: ${{ github.sha }}
         run: |
-          echo "${{ github.token }}" | \
-            docker login ghcr.io "--username=${{ github.actor }}" --password-stdin
+          printf '%s' "$GITHUB_TOKEN" | \
+            docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
           for container in frontend frontend-sidecar nginx php ai-editorial-worker; do
-            for tag in "latest-${{ steps.extract_branch.outputs.branch }}" "${{ github.sha }}"; do
-              container_name="ghcr.io/${{ github.repository_owner }}/${container}:${tag}"
-              docker tag "omegaup/${container}:${{ github.sha }}" "${container_name}"
+            for tag in "latest-${BRANCH}" "${TAG}"; do
+              container_name="ghcr.io/${REPOSITORY_OWNER}/${container}:${tag}"
+              docker tag "omegaup/${container}:${TAG}" "${container_name}"
               docker push "${container_name}"
             done
           done
 
       - name: Push containers to Docker registry
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          BRANCH: ${{ steps.extract_branch.outputs.branch }}
+          TAG: ${{ github.sha }}
         run: |
-          echo "${{ secrets.DOCKER_PASSWORD }}" | \
-            docker login "--username=${{ secrets.DOCKER_USERNAME }}" --password-stdin
+          printf '%s' "$DOCKER_PASSWORD" | \
+            docker login --username "$DOCKER_USERNAME" --password-stdin
 
           for container in frontend frontend-sidecar nginx php ai-editorial-worker; do
-            docker push "omegaup/${container}:${{ github.sha }}"
+            docker push "omegaup/${container}:${TAG}"
 
-            container_name="omegaup/${container}:latest-${{ steps.extract_branch.outputs.branch }}"
-            docker tag "omegaup/${container}:${{ github.sha }}" "${container_name}"
+            container_name="omegaup/${container}:latest-${BRANCH}"
+            docker tag "omegaup/${container}:${TAG}" "${container_name}"
             docker push "${container_name}"
           done
 
+      - name: Checkout prod repository (sandbox)
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: omegaup/prod
+          path: prod
+          token: ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}
+          persist-credentials: false
+
       - name: Update k8s sandbox manifests
         if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          RELEASE_TOKEN: ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}
+          TAG: ${{ github.sha }}
         run: |
           curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
           sudo mv kustomize /usr/local/bin/
 
-          git clone --depth=1 https://omegaup-bot:${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}@github.com/omegaup/prod /tmp/prod
-          TAG=${{ github.sha }}
-          (cd /tmp/prod/k8s/omegaup/overlays/sandbox/frontend &&
+          (cd prod/k8s/omegaup/overlays/sandbox/frontend &&
            git config --local user.name "omegaup-bot" && \
            git config --local user.email "omegaup-bot@users.noreply.github.com" && \
            kustomize edit set image \
@@ -83,18 +107,31 @@ jobs:
              omegaup/ai-editorial-worker:${TAG} &&
            sed -i "s/app.kubernetes.io\/version: .*/app.kubernetes.io\/version: ${TAG}/" frontend-deployment.yaml &&
            git commit -am "omegaUp sandbox release ${TAG}" &&
-           git push)
-          rm -rf /tmp/prod
+           auth_header="$(printf 'omegaup-bot:%s' "$RELEASE_TOKEN" | base64 -w0)" &&
+           GIT_CONFIG_COUNT=1 \
+             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}" \
+             git push)
+
+      - name: Checkout prod repository (production)
+        if: ${{ github.ref == 'refs/heads/release' }}
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: omegaup/prod
+          path: prod
+          token: ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}
+          persist-credentials: false
 
       - name: Update k8s manifests
         if: ${{ github.ref == 'refs/heads/release' }}
+        env:
+          RELEASE_TOKEN: ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}
+          TAG: ${{ github.sha }}
         run: |
           curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
           sudo mv kustomize /usr/local/bin/
 
-          git clone --depth=1 https://omegaup-bot:${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}@github.com/omegaup/prod /tmp/prod
-          TAG=${{ github.sha }}
-          (cd /tmp/prod/k8s/omegaup/overlays/production/frontend &&
+          (cd prod/k8s/omegaup/overlays/production/frontend &&
            git config --local user.name "omegaup-bot" && \
            git config --local user.email "omegaup-bot@users.noreply.github.com" && \
            kustomize edit set image \
@@ -105,5 +142,12 @@ jobs:
              omegaup/ai-editorial-worker:${TAG} &&
            sed -i "s/app.kubernetes.io\/version: .*/app.kubernetes.io\/version: ${TAG}/" frontend-deployment.yaml &&
            git commit -am "omegaUp production release ${TAG}" &&
-           git push)
-          rm -rf /tmp/prod
+           auth_header="$(printf 'omegaup-bot:%s' "$RELEASE_TOKEN" | base64 -w0)" &&
+           GIT_CONFIG_COUNT=1 \
+             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}" \
+             git push)
+
+      - name: Cleanup prod checkout
+        if: always()
+        run: rm -rf prod

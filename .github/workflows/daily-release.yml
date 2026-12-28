@@ -11,12 +11,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-merge
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-22.04
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
 
       - name: Fetch all refs
         run: |
@@ -37,23 +43,27 @@ jobs:
           fi
 
       - name: Merge main into release
+        env:
+          RELEASE_TOKEN: ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           response_file="$(mktemp)"
+          trap 'rm -f "${response_file}"' EXIT
           http_code="$(
-            curl --request POST \
-              --silent --show-error --location \
-              --output "${response_file}" \
-              --write-out '%{http_code}' \
-              --url "https://api.github.com/repos/${{ github.repository }}/merges" \
-              --header "Accept: application/vnd.github+json" \
-              --header "Authorization: Bearer ${{ secrets.OMEGAUPBOT_RELEASE_TOKEN }}" \
-              --data "{\"base\":\"release\",\"head\":\"main\",\"commit_message\":\"Merge branch 'main' of github.com:omegaup/omegaup into release\"}"
+            printf 'header = "Authorization: Bearer %s"\n' "$RELEASE_TOKEN" | \
+              curl --config - \
+                --request POST \
+                --silent --show-error --location \
+                --output "${response_file}" \
+                --write-out '%{http_code}' \
+                --url "https://api.github.com/repos/${REPOSITORY}/merges" \
+                --header "Accept: application/vnd.github+json" \
+                --data "{\"base\":\"release\",\"head\":\"main\",\"commit_message\":\"Merge branch 'main' of github.com:omegaup/omegaup into release\"}"
           )"
 
           if [[ "${http_code}" -lt 200 || "${http_code}" -ge 300 ]]; then
             echo "::error::Merge API request failed with HTTP ${http_code}"
             cat "${response_file}"
-            rm -f "${response_file}"
             exit 1
           fi
 
@@ -76,5 +86,3 @@ jobs:
 
           print(f"Merge successful: {response['sha']}")
           PY
-
-          rm -f "${response_file}"
