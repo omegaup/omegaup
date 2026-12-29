@@ -172,8 +172,8 @@ export class CoursePage {
     // The verdict arrives through the events socket, or through a status poll
     // when the socket is down or silent about the run, so wait for it to show
     // rather than for a particular request.
-    cy.get('[data-run-status] > span', { timeout: 30000 })
-      .first()
+    cy.get('[data-run-status] > span')
+      .first({ timeout: 30000 })
       .should('have.text', expectedStatus);
   }
 
