@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { ComponentOptions } from 'vue';
 import type { types } from '../../api_types';
 
+import T from '../../lang';
 import arena_EphemeralGrader from './EphemeralGrader.vue';
 
 describe('EphemeralGrader.vue', () => {
@@ -135,5 +136,56 @@ Here we can add code.
     expect(wrapper.get('option[value="cpp17-gcc"]').exists()).toBe(true);
 
     wrapper.destroy();
+  });
+
+  it('Should show the running, cooldown and run states', async () => {
+    let finishRun: (response: { ok: boolean }) => void = () => {};
+    const originalFetch = global.fetch;
+    const originalHeaders = global.Headers;
+    Object.assign(global, {
+      Headers: jest.fn(),
+      fetch: jest.fn(
+        () =>
+          new Promise((resolve) => {
+            finishRun = resolve;
+          }),
+      ),
+    });
+    const postMessageSpy = jest
+      .spyOn(window, 'postMessage')
+      .mockImplementation(() => {});
+
+    const wrapper = mount(arena_EphemeralGrader as ComponentOptions<Vue>, {
+      attachTo: '#root',
+      propsData: {
+        problem,
+        acceptedLanguages: ['py3'],
+        preferredLanguage: 'py3',
+      },
+    });
+    const button = wrapper.get('[data-run-button]');
+
+    await button.trigger('click');
+    await wrapper.setProps({
+      nextExecutionTimestamp: new Date(Date.now() + 30000),
+    });
+    expect(button.text()).toContain(T.ephemeralGraderRunning);
+    expect(button.attributes('disabled')).toBeDefined();
+
+    finishRun({ ok: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(button.text()).toContain(T.ephemeralGraderCooldown);
+    expect(wrapper.find('.run-cooldown-label').exists()).toBe(true);
+    expect(button.attributes('disabled')).toBeDefined();
+
+    await wrapper.setProps({
+      nextExecutionTimestamp: new Date(Date.now() - 1000),
+    });
+    expect(button.text()).toBe(T.wordsRun);
+    expect(button.attributes('disabled')).toBeUndefined();
+
+    wrapper.destroy();
+    postMessageSpy.mockRestore();
+    Object.assign(global, { fetch: originalFetch, Headers: originalHeaders });
   });
 });
