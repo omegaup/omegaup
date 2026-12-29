@@ -1,9 +1,11 @@
 import { shallowMount } from '@vue/test-utils';
 
 import T from '../../lang';
+import type { types } from '../../api_types';
 import { omegaup } from '../../omegaup';
 
 import course_AssignmentDetails from './AssignmentDetails.vue';
+import course_ProblemList from './ProblemList.vue';
 
 describe('AssignmentDetails.vue', () => {
   beforeEach(() => {
@@ -144,5 +146,60 @@ describe('AssignmentDetails.vue', () => {
     ]);
 
     wrapper.destroy();
+  });
+
+  describe('Changing the content type of an existing assignment', () => {
+    const mountWithAssignment = (assignment: Partial<types.CourseAssignment>) =>
+      shallowMount(course_AssignmentDetails, {
+        propsData: {
+          ...propsData,
+          assignmentFormMode: omegaup.AssignmentFormMode.Edit,
+          assignment,
+        },
+      });
+
+    const homework = {
+      alias: 'assignment_alias',
+      assignment_type: 'homework',
+      description: 'description',
+      name: 'original name',
+    };
+
+    it('Should restore the original type when the edition is cancelled', async () => {
+      const assignment = { ...homework };
+      const wrapper = mountWithAssignment(assignment);
+      const select = wrapper.find('select');
+
+      await select.setValue('lesson');
+      expect(assignment.assignment_type).toBe('homework');
+
+      await wrapper.find('button[type=reset]').trigger('click');
+      expect((select.element as HTMLSelectElement).value).toBe('homework');
+
+      wrapper.destroy();
+    });
+
+    it('Should warn about unsaved changes', async () => {
+      const wrapper = mountWithAssignment({ ...homework });
+      const isLeavingPagePrevented = () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+      expect(isLeavingPagePrevented()).toBe(false);
+      await wrapper.find('select').setValue('lesson');
+      expect(isLeavingPagePrevented()).toBe(true);
+
+      wrapper.destroy();
+    });
+
+    it('Should send the unsaved type to the problem list', async () => {
+      const wrapper = mountWithAssignment({ ...homework });
+
+      await wrapper.find('select').setValue('lesson');
+      expect(
+        wrapper.findComponent(course_ProblemList).props('selectedAssignment'),
+      ).toEqual({ ...homework, assignment_type: 'lesson' });
+
+      wrapper.destroy();
+    });
   });
 });

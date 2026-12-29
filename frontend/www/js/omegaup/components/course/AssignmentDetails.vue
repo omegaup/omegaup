@@ -54,7 +54,6 @@
                   'is-invalid': invalidParameterName === 'assignment_type',
                 }"
                 required
-                @change="onChangeSelect($event)"
               >
                 <option value="lesson">
                   {{ T.wordsLesson }}
@@ -166,7 +165,7 @@
             ref="scheduled-problem-list"
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
-            :selected-assignment="assignment"
+            :selected-assignment="selectedAssignment"
             :search-result-problems="searchResultProblems"
             @emit-tags="(tags) => $emit('tags-problems', tags)"
             @update-search-result-problems="
@@ -177,7 +176,7 @@
             v-else
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
-            :selected-assignment="assignment"
+            :selected-assignment="selectedAssignment"
             :assignment-form-mode.sync="assignmentFormMode"
             :search-result-problems="searchResultProblems"
             @update-search-result-problems="
@@ -349,6 +348,12 @@ export default class CourseAssignmentDetails extends Vue {
     }
   }
 
+  // The problem lists use the type to choose their labels, so they need the one
+  // selected in the form, even when it has not been saved yet.
+  get selectedAssignment(): types.CourseAssignment {
+    return { ...this.assignment, assignment_type: this.assignmentType };
+  }
+
   get updateParams(): UpdateParams {
     let params: UpdateParams = {
       name: this.name,
@@ -483,10 +488,6 @@ export default class CourseAssignmentDetails extends Vue {
 
   onSubmit(): void {
     this.update ? this.onUpdateSubmit() : this.onAddSubmit();
-  }
-
-  onChangeSelect(event: Event): void {
-    this.assignment.assignment_type = (event.target as HTMLSelectElement).value;
   }
 }
 </script>
