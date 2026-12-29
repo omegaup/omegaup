@@ -294,9 +294,28 @@ export function mergeRankings({
   mergedScoreboard: types.Scoreboard;
   originalContestEvents: types.ScoreboardEvent[];
 } {
-  // This clones virtualContestData to data so that virtualContestData values
-  // won't be overridden by processes below
-  const data = JSON.parse(JSON.stringify(scoreboard)) as types.Scoreboard;
+  // Clone the scoreboard without JSON serialization so Date fields stay intact.
+  const data: types.Scoreboard = {
+    ...scoreboard,
+    finish_time:
+      scoreboard.finish_time instanceof Date
+        ? new Date(scoreboard.finish_time.getTime())
+        : scoreboard.finish_time,
+    start_time:
+      scoreboard.start_time instanceof Date
+        ? new Date(scoreboard.start_time.getTime())
+        : scoreboard.start_time,
+    time:
+      scoreboard.time instanceof Date
+        ? new Date(scoreboard.time.getTime())
+        : scoreboard.time,
+    problems: scoreboard.problems.map((problem) => ({ ...problem })),
+    ranking: scoreboard.ranking.map((entry) => ({
+      ...entry,
+      problems: entry.problems.map((problem) => ({ ...problem })),
+      total: { ...entry.total },
+    })),
+  };
   const dataRanking: (types.ScoreboardRankingEntry & {
     virtual?: boolean;
   })[] = data.ranking;
