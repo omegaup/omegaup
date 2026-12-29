@@ -332,13 +332,11 @@ Cypress.Commands.add(
         continue;
       }
       const expectedStatus: Status = runs[idx].status;
-      cy.intercept({ method: 'POST', url: '/api/run/status/' }).as('runStatus');
-
-      cy.wait(['@runStatus'], { timeout: 10000 })
-        .its('response.statusCode')
-        .should('eq', 200);
+      // The verdict arrives through the events socket, or through a status
+      // poll when the socket is down or silent about the run, so wait for it
+      // to show rather than for a particular request.
       cy.get('[data-run-status] > span')
-        .first()
+        .first({ timeout: 30000 })
         .should('have.text', expectedStatus);
       statusCheck = true;
     }

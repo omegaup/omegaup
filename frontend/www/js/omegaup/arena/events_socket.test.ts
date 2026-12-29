@@ -25,6 +25,7 @@ import {
 import rankingStore from './rankingStore';
 import { mocked } from 'ts-jest/utils';
 import { ScoreMode } from './navigation';
+import * as submissions from './submissions';
 
 const navbarProblems: types.NavbarProblemsetProblem[] = [
   {
@@ -529,6 +530,48 @@ describe('EventsSocket', () => {
     expect(client.socketStatus).toEqual(SocketStatus.Waiting);
 
     stopPolling(client);
+  });
+
+  it('should poll the runs waiting on the socket when it drops', () => {
+    const pollSpy = jest
+      .spyOn(submissions, 'pollRunsAwaitingSocket')
+      .mockImplementation(() => {});
+    const client = new EventsSocket({ ...options, disableSockets: false });
+
+    // A drop that will be retried.
+    client.shouldRetry = true;
+    (client as any).onclose();
+    expect(client.socketStatus).toEqual(SocketStatus.Waiting);
+    expect(pollSpy).toHaveBeenCalledTimes(1);
+
+    // A drop after which the socket gives up.
+    client.retries = 0;
+    (client as any).onclose();
+    expect(client.socketStatus).toEqual(SocketStatus.Failed);
+    expect(pollSpy).toHaveBeenCalledTimes(2);
+
+    stopPolling(client);
+    pollSpy.mockRestore();
+  });
+
+  it('should check the runs waiting on the socket when it connects', async () => {
+    const socket = new EventsSocket({ ...options, disableSockets: false });
+    // Other sockets left over from earlier tests may also call it, so record
+    // this socket's status at each call.
+    const statusesAtPoll: SocketStatus[] = [];
+    const pollSpy = jest
+      .spyOn(submissions, 'pollRunsAwaitingSocket')
+      .mockImplementation(() => {
+        statusesAtPoll.push(socket.socketStatus);
+      });
+
+    socket.connect();
+    jest.runOnlyPendingTimers();
+    await server?.connected;
+
+    expect(socket.socketStatus).toEqual(SocketStatus.Connected);
+    expect(statusesAtPoll).toContain(SocketStatus.Connected);
+    pollSpy.mockRestore();
   });
 
   it('should handle a socket when server sends /run/update/ message', async () => {
