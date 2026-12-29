@@ -82,7 +82,7 @@ export default defineComponent({
 });
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .notification-toggle {
   font-size: 1.4rem;
   position: relative;

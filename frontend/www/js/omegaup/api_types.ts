@@ -5631,6 +5631,17 @@ export namespace messages {
   };
   export type AdminRerunCronRequest = { [key: string]: any };
   export type AdminRerunCronResponse = { queued: boolean };
+  export type AdminSearchSchoolsForReviewRequest = { [key: string]: any };
+  export type AdminSearchSchoolsForReviewResponse = {
+    schools: {
+      country_id?: string;
+      country_name?: string;
+      name: string;
+      school_id: number;
+      state_id?: string;
+      state_name?: string;
+    }[];
+  };
   export type AdminSetCronJobEnabledRequest = { [key: string]: any };
   export type AdminSetCronJobEnabledResponse = {};
   export type AdminSetMaintenanceModeRequest = { [key: string]: any };
@@ -6679,6 +6690,9 @@ export namespace controllers {
     rerunCron: (
       params?: messages.AdminRerunCronRequest,
     ) => Promise<messages.AdminRerunCronResponse>;
+    searchSchoolsForReview: (
+      params?: messages.AdminSearchSchoolsForReviewRequest,
+    ) => Promise<messages.AdminSearchSchoolsForReviewResponse>;
     setCronJobEnabled: (
       params?: messages.AdminSetCronJobEnabledRequest,
     ) => Promise<messages.AdminSetCronJobEnabledResponse>;

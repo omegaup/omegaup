@@ -46,7 +46,7 @@
 </template>
 
 <script lang="ts">
-import { Vue, Component } from 'vue-property-decorator';
+import { defineComponent } from 'vue';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
@@ -71,29 +71,32 @@ library.add(
   faExternalLinkAlt,
 );
 
-@Component({
+export default defineComponent({
+  name: 'CommonHelp',
   components: {
     FontAwesomeIcon,
   },
-})
-export default class CommonHelp extends Vue {
-  T = T;
-  helpConfig = helpConfig;
-
-  localized(dict: { en: string; es: string; pt: string }): string {
-    return dict[this.T.locale as 'en' | 'es' | 'pt'] || dict.en;
-  }
-
-  getIconName(iconName: string): string {
-    const iconMap: { [key: string]: string } = {
-      video: 'video',
-      chat: 'comments',
-      news: 'newspaper',
-      book: 'book',
-      docs: 'book-open',
-      code: 'code',
+  data() {
+    return {
+      T,
+      helpConfig,
     };
-    return iconMap[iconName] || 'circle';
-  }
-}
+  },
+  methods: {
+    localized(dict: { en: string; es: string; pt: string }): string {
+      return dict[this.T.locale as 'en' | 'es' | 'pt'] || dict.en;
+    },
+    getIconName(iconName: string): string {
+      const iconMap: { [key: string]: string } = {
+        video: 'video',
+        chat: 'comments',
+        news: 'newspaper',
+        book: 'book',
+        docs: 'book-open',
+        code: 'code',
+      };
+      return iconMap[iconName] || 'circle';
+    },
+  },
+});
 </script>
