@@ -2,6 +2,102 @@
 
 class UserRankTest extends \OmegaUp\Test\ControllerTestCase {
     /**
+     * Problems.accepted counts each user once per problem, and only normal
+     * submissions, as the user rank does. Disqualified and test runs, and the
+     * other identities of a user, don't lower the problem's points.
+     */
+    public function testProblemAcceptedCountsUsersAndOnlyNormalRuns() {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        // A user who solved the problem with their main identity and with an
+        // associated group identity.
+        [
+            'user' => $user,
+            'groupIdentity' => $groupIdentity,
+        ] = $this->createUserWithGroupIdentity();
+        foreach ([$user, $groupIdentity] as $identity) {
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+        }
+
+        // Users whose only accepted run was disqualified or a test run.
+        foreach (['disqualified', 'test'] as $type) {
+            [
+                'identity' => $identity,
+            ] = \OmegaUp\Test\Factories\User::createUser();
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problemData,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+            $submission = \OmegaUp\DAO\Submissions::getByGuid(
+                $runData['response']['guid']
+            );
+            $submission->type = $type;
+            \OmegaUp\DAO\Submissions::update($submission);
+        }
+
+        \OmegaUp\Test\Utils::runUpdateRanks();
+
+        $problem = \OmegaUp\DAO\Problems::getByAlias(
+            $problemData['request']['problem_alias']
+        );
+        $this->assertSame(1, $problem->accepted);
+    }
+
+    /**
+     * Creates a user and a group identity associated with that user.
+     *
+     * @return array{user: \OmegaUp\DAO\VO\Identities, groupIdentity: \OmegaUp\DAO\VO\Identities}
+     */
+    private function createUserWithGroupIdentity(): array {
+        [
+            'identity' => $creatorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createGroupIdentityCreator();
+        $creatorLogin = self::login($creatorIdentity);
+        $group = \OmegaUp\Test\Factories\Groups::createGroup(
+            $creatorIdentity,
+            name: null,
+            description: null,
+            alias: null,
+            login: $creatorLogin
+        );
+
+        $identityName = substr(\OmegaUp\Test\Utils::createRandomString(), - 10);
+        $identityPassword = \OmegaUp\Test\Utils::createRandomString();
+        \OmegaUp\Controllers\Identity::apiCreate(new \OmegaUp\Request([
+            'auth_token' => $creatorLogin->auth_token,
+            'username' => "{$group['group']->alias}:{$identityName}",
+            'name' => $identityName,
+            'password' => $identityPassword,
+            'country_id' => 'MX',
+            'state_id' => 'QUE',
+            'gender' => 'female',
+            'school_name' => \OmegaUp\Test\Utils::createRandomString(),
+            'group_alias' => $group['group']->alias,
+        ]));
+        $groupIdentity = \OmegaUp\DAO\Identities::findByUsername(
+            "{$group['group']->alias}:{$identityName}"
+        );
+        $groupIdentity->password = $identityPassword;
+
+        ['identity' => $user] = \OmegaUp\Test\Factories\User::createUser();
+        $login = self::login($user);
+        \OmegaUp\Controllers\User::apiAssociateIdentity(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $groupIdentity->username,
+                'password' => $identityPassword,
+            ])
+        );
+
+        return ['user' => $user, 'groupIdentity' => $groupIdentity];
+    }
+
+    /**
      * Tests getRankByProblemsSolved
      */
     public function testFullRankByProblemSolved() {
