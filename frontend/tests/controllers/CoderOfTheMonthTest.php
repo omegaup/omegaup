@@ -2305,4 +2305,174 @@ class CoderOfTheMonthTest extends \OmegaUp\Test\ControllerTestCase {
             );
         }
     }
+
+    /**
+     * Adds a Coder of the Month candidate for a month and category, like the
+     * update_ranks cron does, optionally selected by a mentor.
+     */
+    private static function createCandidate(
+        \OmegaUp\DAO\VO\Identities $identity,
+        string $time,
+        int $ranking,
+        string $category,
+        ?int $schoolId = null,
+        ?\OmegaUp\DAO\VO\Identities $selectedBy = null
+    ): void {
+        \OmegaUp\DAO\CoderOfTheMonth::create(
+            new \OmegaUp\DAO\VO\CoderOfTheMonth([
+                'user_id' => $identity->user_id,
+                'time' => $time,
+                'ranking' => $ranking,
+                'category' => $category,
+                'school_id' => $schoolId,
+                'selected_by' => $selectedBy?->identity_id,
+            ])
+        );
+    }
+
+    /**
+     * @return list<\OmegaUp\DAO\VO\Identities>
+     */
+    private static function createIdentities(int $count): array {
+        $identities = [];
+        for ($i = 0; $i < $count; $i++) {
+            [
+                'identity' => $identities[],
+            ] = \OmegaUp\Test\Factories\User::createUser();
+        }
+        return $identities;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function getCoderOfTheMonthBadgeUserIds(): array {
+        /** @psalm-suppress MixedOperand OMEGAUP_ROOT is really a string. */
+        $queryPath = OMEGAUP_ROOT . '/badges/coderOfTheMonth/query.sql';
+        /** @var list<array{user_id: int}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            file_get_contents($queryPath)
+        );
+        return array_map(fn ($row) => intval($row['user_id']), $rows);
+    }
+
+    public function testCoderOfTheMonthBadgeGoesToTheMonthsWinners() {
+        [
+            'identity' => $mentor,
+        ] = \OmegaUp\Test\Factories\User::createMentorIdentity();
+        [
+            $passedOver,
+            $runnerUp,
+            $selected,
+            $unselectedWinner,
+            $unselectedRunnerUp,
+            $femaleWinner,
+            $upcomingCandidate,
+        ] = self::createIdentities(7);
+
+        // A mentor picked the ranking-3 candidate in this month.
+        self::createCandidate($passedOver, '2020-01-01', 1, 'all');
+        self::createCandidate($runnerUp, '2020-01-01', 2, 'all');
+        self::createCandidate(
+            $selected,
+            '2020-01-01',
+            3,
+            'all',
+            selectedBy: $mentor
+        );
+        // Nobody was picked in this month, so the ranking-1 candidate won.
+        self::createCandidate($unselectedWinner, '2020-02-01', 1, 'all');
+        self::createCandidate($unselectedRunnerUp, '2020-02-01', 2, 'all');
+        // The selection in the 'all' category doesn't affect the 'female'
+        // category of the same month.
+        self::createCandidate($femaleWinner, '2020-01-01', 1, 'female');
+        // The badge query compares against the database's NOW(), so this
+        // month hasn't started yet and its winner isn't final.
+        self::createCandidate(
+            $upcomingCandidate,
+            date('Y-m-01', strtotime('+2 month')),
+            1,
+            'all'
+        );
+
+        $badgeUserIds = self::getCoderOfTheMonthBadgeUserIds();
+
+        foreach ([$selected, $unselectedWinner, $femaleWinner] as $winner) {
+            $this->assertContains($winner->user_id, $badgeUserIds);
+        }
+        foreach (
+            [
+                $passedOver,
+                $runnerUp,
+                $unselectedRunnerUp,
+                $upcomingCandidate,
+            ] as $candidate
+        ) {
+            $this->assertNotContains($candidate->user_id, $badgeUserIds);
+        }
+    }
+
+    public function testSchoolCodersOfTheMonthOnlyListsTheMonthsWinners() {
+        [
+            'identity' => $mentor,
+        ] = \OmegaUp\Test\Factories\User::createMentorIdentity();
+        $school = \OmegaUp\Test\Factories\Schools::createSchool()['school'];
+        $schoolId = $school->school_id;
+        [
+            $passedOver,
+            $selected,
+            $unselectedWinner,
+            $unselectedRunnerUp,
+            $femaleWinner,
+        ] = self::createIdentities(5);
+
+        // A mentor picked the ranking-2 candidate in this month.
+        self::createCandidate($passedOver, '2020-01-01', 1, 'all', $schoolId);
+        self::createCandidate(
+            $selected,
+            '2020-01-01',
+            2,
+            'all',
+            $schoolId,
+            $mentor
+        );
+        // Nobody was picked in this month, so the ranking-1 candidate won.
+        self::createCandidate(
+            $unselectedWinner,
+            '2020-02-01',
+            1,
+            'all',
+            $schoolId
+        );
+        self::createCandidate(
+            $unselectedRunnerUp,
+            '2020-02-01',
+            2,
+            'all',
+            $schoolId
+        );
+        // The selection in the 'all' category doesn't affect the 'female'
+        // category of the same month.
+        self::createCandidate(
+            $femaleWinner,
+            '2020-01-01',
+            1,
+            'female',
+            $schoolId
+        );
+
+        $usernames = array_map(
+            fn ($coder) => $coder['username'],
+            \OmegaUp\Controllers\School::getSchoolCodersOfTheMonth($schoolId)
+        );
+
+        $this->assertEqualsCanonicalizing(
+            [
+                $selected->username,
+                $unselectedWinner->username,
+                $femaleWinner->username,
+            ],
+            $usernames
+        );
+    }
 }

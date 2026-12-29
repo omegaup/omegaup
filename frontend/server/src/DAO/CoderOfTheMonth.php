@@ -120,6 +120,9 @@ class CoderOfTheMonth extends \OmegaUp\DAO\Base\CoderOfTheMonth {
         int $schoolId
     ): array {
         $date = date('Y-m-01', \OmegaUp\Time::get());
+        // A month's winner in each category is the candidate selected by a
+        // mentor, or the ranking-1 candidate when nobody was selected, as in
+        // getCodersOfTheMonth.
         $sql = "
             SELECT DISTINCT
               cm.time,
@@ -134,7 +137,22 @@ class CoderOfTheMonth extends \OmegaUp\DAO\Base\CoderOfTheMonth {
             LEFT JOIN
               User_Rank ur ON ur.user_id = cm.user_id
             WHERE
-              (cm.`ranking` = 1 OR cm.selected_by IS NOT NULL) AND
+              (
+                cm.selected_by IS NOT NULL OR
+                (
+                  cm.`ranking` = 1 AND
+                  NOT EXISTS (
+                    SELECT
+                      1
+                    FROM
+                      Coder_Of_The_Month AS selected
+                    WHERE
+                      selected.time = cm.time AND
+                      selected.category = cm.category AND
+                      selected.selected_by IS NOT NULL
+                  )
+                )
+              ) AND
               cm.school_id = ? AND
               cm.time <= ?
             ORDER BY
