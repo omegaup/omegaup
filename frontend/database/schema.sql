@@ -140,6 +140,7 @@ CREATE TABLE `Certificates` (
   `coder_of_the_month_id` int DEFAULT NULL COMMENT 'Id del Coder del mes que obtuvo el certificado',
   `verification_code` varchar(10) NOT NULL COMMENT 'Código de verificación del diploma',
   `contest_place` int DEFAULT NULL COMMENT 'Se guarda el lugar en el que quedo un estudiante si es menor o igual a certificate_cutoff',
+  `signer` varchar(255) DEFAULT NULL COMMENT 'Nombre del firmante con el que se emitió el diploma',
   PRIMARY KEY (`certificate_id`),
   UNIQUE KEY `verification_code` (`verification_code`),
   UNIQUE KEY `contest_identity_key` (`identity_id`,`contest_id`,`certificate_type`),

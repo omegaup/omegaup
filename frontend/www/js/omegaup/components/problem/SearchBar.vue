@@ -8,15 +8,18 @@
             data-problem-keyword-search
             :only-existing-tags="false"
             :max-results="10"
-            :existing-options="searchResultProblems"
-            :options="searchResultProblems"
-            :value.sync="currentKeyword"
+            :existing-options="keywordOptions"
+            :preserve-search="true"
+            :value="currentKeyword"
             :placeholder="T.wordsKeywordSearch"
+            @input.native="query = $event.target.value"
+            @update:value="selectKeyword"
+            @keypress.enter.native.capture="submitOnEnter"
             @update-existing-options="
               (query) => $emit('update-search-result-problems', query)
             "
           ></omegaup-common-typeahead>
-          <input type="hidden" name="query" :value="currentKeywordValue" />
+          <input type="hidden" name="query" :value="query" />
         </div>
         <div class="form-group problem-search-filter problem-search-language">
           <div class="problem-search-language-control">
@@ -64,6 +67,7 @@
         </div>
 
         <button
+          ref="searchButton"
           data-filter-submit-button
           class="btn btn-primary problem-search-submit"
           type="submit"
@@ -143,7 +147,11 @@ export default class ProblemSearchBar extends Vue {
 
   T = T;
 
-  currentKeyword: types.ListItem = { key: this.keyword, value: this.keyword };
+  currentKeyword: types.ListItem | null = {
+    key: this.keyword,
+    value: this.keyword,
+  };
+  query = this.keyword;
   currentLanguage = this.language;
   currentOnlyQualitySeal = this.onlyQualitySeal;
 
@@ -154,8 +162,33 @@ export default class ProblemSearchBar extends Vue {
     return T.wordsPortuguese;
   }
 
-  get currentKeywordValue(): null | string {
-    return this.currentKeyword?.value ?? null;
+  get keywordOptions(): types.ListItem[] {
+    if (!this.query) return this.searchResultProblems;
+    return [
+      { key: this.query, value: this.query },
+      ...this.searchResultProblems.filter(
+        (option) => option.value !== this.query,
+      ),
+    ];
+  }
+
+  selectKeyword(option: types.ListItem | null): void {
+    this.currentKeyword = option;
+    this.query = option?.value ?? '';
+  }
+
+  submitOnEnter(event: KeyboardEvent): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (event.repeat || event.isComposing) {
+      event.stopPropagation();
+      return;
+    }
+    // Let the typeahead commit the highlighted option and Vue update the GET form.
+    window.setTimeout(
+      () => (this.$refs.searchButton as HTMLButtonElement)?.click(),
+      0,
+    );
   }
 
   removeTagUrl(tag: string): string {
@@ -355,6 +388,14 @@ export default class ProblemSearchBar extends Vue {
 
   .remove-all-tags {
     margin-left: 0;
+  }
+}
+</style>
+
+<style>
+@media (max-width: 991.98px) {
+  [data-problem-keyword-search] .multiselect__content-wrapper {
+    position: static;
   }
 }
 </style>

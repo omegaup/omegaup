@@ -2520,4 +2520,151 @@ class ProblemListTest extends \OmegaUp\Test\ControllerTestCase {
         );
         $this->assertEmpty($response['results']);
     }
+
+    /**
+     * Regression test for #10718: when no `language` parameter is provided,
+     * `Problem::getProblemListForTypeScript` must return `'language' => 'all'`
+     * so the frontend language filter defaults to "All", while keeping
+     * pagination working across pages.
+     */
+    public function testProblemListDefaultLanguagePayloadAndPagination(): void {
+        $expectedAliases = [];
+        for ($i = 0; $i < 3; $i++) {
+            $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+            $expectedAliases[] = $problemData['request']['problem_alias'];
+        }
+
+        $page1Response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request([
+                'rowcount' => 2,
+            ])
+        )['templateProperties']['payload'];
+
+        $this->assertSame('all', $page1Response['language']);
+        $this->assertContains('all', $page1Response['languages']);
+        $this->assertCount(2, $page1Response['problems']);
+
+        $nextPage = end($page1Response['pagerItems']);
+        $this->assertNotFalse($nextPage);
+        $this->assertArrayHasKey('url', $nextPage);
+        $queryString = parse_url($nextPage['url'], PHP_URL_QUERY);
+        $this->assertIsString($queryString);
+        parse_str($queryString, $nextParams);
+        $this->assertSame('', $nextParams['language']);
+
+        $page2Response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['rowcount' => 2] + $nextParams)
+        )['templateProperties']['payload'];
+
+        $this->assertSame('all', $page2Response['language']);
+        $this->assertCount(1, $page2Response['problems']);
+
+        $fetchedAliases = array_merge(
+            array_column($page1Response['problems'], 'alias'),
+            array_column($page2Response['problems'], 'alias')
+        );
+        sort($expectedAliases);
+        sort($fetchedAliases);
+        $this->assertSame($expectedAliases, $fetchedAliases);
+    }
+
+    /**
+     * Regression test for #10718: explicitly selected languages (`'en'`, `'es'`,
+     * `'pt'`, `'all'`) must preserve the selected language in the template
+     * payload, filter results accurately, and keep pagination parameters intact.
+     */
+    public function testProblemListExplicitLanguageFilterAndPagination(): void {
+        $problems = [];
+        for ($i = 0; $i < 3; $i++) {
+            $problems[] = \OmegaUp\Test\Factories\Problem::createProblem(
+                new \OmegaUp\Test\Factories\ProblemParams([
+                    'zipName' => OMEGAUP_TEST_RESOURCES_ROOT . 'triangulos.zip',
+                ])
+            );
+        }
+
+        // triangulos.zip provides 'es' only; add 'en' to two problems and
+        // 'pt' to one of them so each language filter yields a distinct set.
+        $enAliases = [];
+        for ($i = 0; $i < 2; $i++) {
+            $login = self::login($problems[$i]['author']);
+            \OmegaUp\Controllers\Problem::apiUpdateStatement(
+                new \OmegaUp\Request([
+                    'auth_token' => $login->auth_token,
+                    'problem_alias' => $problems[$i]['request']['problem_alias'],
+                    'message' => 'Add English statement',
+                    'statement' => 'English statement',
+                    'lang' => 'en',
+                ])
+            );
+            $enAliases[] = $problems[$i]['request']['problem_alias'];
+        }
+
+        $ptLogin = self::login($problems[0]['author']);
+        \OmegaUp\Controllers\Problem::apiUpdateStatement(
+            new \OmegaUp\Request([
+                'auth_token' => $ptLogin->auth_token,
+                'problem_alias' => $problems[0]['request']['problem_alias'],
+                'message' => 'Add Portuguese statement',
+                'statement' => 'Portuguese statement',
+                'lang' => 'pt',
+            ])
+        );
+
+        // Verify explicit 'en' filter across two pages of size 1.
+        $page1Response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request([
+                'language' => 'en',
+                'rowcount' => 1,
+            ])
+        )['templateProperties']['payload'];
+
+        $this->assertSame('en', $page1Response['language']);
+        $this->assertCount(1, $page1Response['problems']);
+
+        $nextPage = end($page1Response['pagerItems']);
+        $this->assertNotFalse($nextPage);
+        $this->assertArrayHasKey('url', $nextPage);
+        $queryString = parse_url($nextPage['url'], PHP_URL_QUERY);
+        $this->assertIsString($queryString);
+        parse_str($queryString, $nextParams);
+        $this->assertSame('en', $nextParams['language']);
+
+        $page2Response = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['rowcount' => 1] + $nextParams)
+        )['templateProperties']['payload'];
+
+        $this->assertSame('en', $page2Response['language']);
+        $this->assertCount(1, $page2Response['problems']);
+
+        $fetchedEnAliases = [
+            $page1Response['problems'][0]['alias'],
+            $page2Response['problems'][0]['alias'],
+        ];
+        sort($enAliases);
+        sort($fetchedEnAliases);
+        $this->assertSame($enAliases, $fetchedEnAliases);
+
+        // Verify explicit 'pt', 'es', and 'all' values are preserved accurately.
+        $ptResponse = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['language' => 'pt'])
+        )['templateProperties']['payload'];
+        $this->assertSame('pt', $ptResponse['language']);
+        $this->assertSame(
+            [$problems[0]['request']['problem_alias']],
+            array_column($ptResponse['problems'], 'alias')
+        );
+
+        $esResponse = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['language' => 'es'])
+        )['templateProperties']['payload'];
+        $this->assertSame('es', $esResponse['language']);
+        $this->assertCount(3, $esResponse['problems']);
+
+        $allResponse = \OmegaUp\Controllers\Problem::getProblemListForTypeScript(
+            new \OmegaUp\Request(['language' => 'all'])
+        )['templateProperties']['payload'];
+        $this->assertSame('all', $allResponse['language']);
+        $this->assertCount(3, $allResponse['problems']);
+    }
 }

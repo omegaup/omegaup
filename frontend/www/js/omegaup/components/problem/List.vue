@@ -34,7 +34,14 @@
       @close="showFinderWizard = false"
       @search-problems="wizardSearch"
     ></omegaup-problem-finder>
+    <omegaup-common-empty-state
+      v-if="problems.length === 0"
+      class="card"
+      :title="T.problemListNoResultsTitle"
+      :description="T.problemListNoResultsDescription"
+    />
     <omegaup-problem-base-list
+      v-else
       :problems="problems"
       :logged-in="loggedIn"
       :selected-tags="selectedTags"
@@ -67,18 +74,20 @@ import T from '../../lang';
 import { types } from '../../api_types';
 
 import problem_FinderWizard from './FinderWizard.vue';
+import common_EmptyState from '../common/EmptyState.vue';
 import problem_SearchBar from './SearchBar.vue';
 import problem_BaseList from './BaseList.vue';
 
 @Component({
   components: {
+    'omegaup-common-empty-state': common_EmptyState,
     'omegaup-problem-base-list': problem_BaseList,
     'omegaup-problem-finder': problem_FinderWizard,
     'omegaup-problem-search-bar': problem_SearchBar,
   },
 })
 export default class List extends Vue {
-  @Prop() problems!: omegaup.Problem;
+  @Prop({ required: true }) problems!: types.ProblemListItem[];
   @Prop() loggedIn!: boolean;
   @Prop() selectedTags!: string[];
   @Prop() pagerItems!: types.PageItem[];
