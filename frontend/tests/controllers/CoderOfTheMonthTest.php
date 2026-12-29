@@ -813,6 +813,57 @@ class CoderOfTheMonthTest extends \OmegaUp\Test\ControllerTestCase {
     }
 
     /**
+     * Mentors see the email of the Coder of the Month shown on the site: the
+     * candidate selected by a mentor, not the passed-over ranking-1 candidate.
+     * With no selection, the ranking-1 candidate stays the Coder of the Month.
+     */
+    public function testMentorSeesTheEmailOfTheSelectedCoderOfTheMonth() {
+        [
+            'identity' => $mentorIdentity,
+        ] = \OmegaUp\Test\Factories\User::createMentorIdentity();
+        [
+            'identity' => $passedOver,
+        ] = \OmegaUp\Test\Factories\User::createUser();
+        [
+            'identity' => $selected,
+        ] = \OmegaUp\Test\Factories\User::createUser();
+        $currentMonth = date('Y-m-01', \OmegaUp\Time::get());
+        $candidates = [];
+        foreach ([$passedOver, $selected] as $index => $identity) {
+            $candidates[$index] = new \OmegaUp\DAO\VO\CoderOfTheMonth([
+                'user_id' => $identity->user_id,
+                'time' => $currentMonth,
+                'ranking' => $index + 1,
+                'category' => 'all',
+            ]);
+            \OmegaUp\DAO\CoderOfTheMonth::create($candidates[$index]);
+        }
+        $login = self::login($mentorIdentity);
+        $getProfile = fn (
+            \OmegaUp\DAO\VO\Identities $identity
+        ) => \OmegaUp\Controllers\User::apiProfile(
+            new \OmegaUp\Request([
+                'auth_token' => $login->auth_token,
+                'username' => $identity->username,
+                'category' => 'all',
+            ])
+        );
+
+        // Nobody was selected yet, so the ranking-1 candidate is the Coder of
+        // the Month.
+        $this->assertArrayHasKey('email', $getProfile($passedOver));
+        $this->assertArrayNotHasKey('email', $getProfile($selected));
+
+        // A mentor picks the ranking-2 candidate, as apiSelectCoderOfTheMonth
+        // does: only selected_by changes.
+        $candidates[1]->selected_by = $mentorIdentity->identity_id;
+        \OmegaUp\DAO\CoderOfTheMonth::update($candidates[1]);
+
+        $this->assertArrayHasKey('email', $getProfile($selected));
+        $this->assertArrayNotHasKey('email', $getProfile($passedOver));
+    }
+
+    /**
      * Sending several submissions at next month to verify
      * apiSelectCoderOfTheMonth is working correctly, current month
      * already has a coder of the month selected
