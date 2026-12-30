@@ -2,6 +2,7 @@ import { types } from './api_types';
 import {
   generatePassword,
   generateHumanReadablePassword,
+  downloadCsvFile,
   getCSVRecords,
   identityRequiredFields,
   identityOptionalFields,
@@ -10,6 +11,33 @@ import T from './lang';
 import * as ui from './ui';
 
 describe('groups_utils', () => {
+  it('downloads identity CSV with a UTF 8 byte order mark', () => {
+    const click = jest.fn();
+    const anchor = ({
+      href: '',
+      download: '',
+      click,
+    } as unknown) as HTMLAnchorElement;
+    const createElement = jest
+      .spyOn(document, 'createElement')
+      .mockReturnValue(anchor);
+
+    try {
+      downloadCsvFile({
+        fileName: 'identities.csv',
+        columns: ['username', 'name'],
+        records: [{ username: 'student', name: 'José' }],
+      });
+
+      expect(anchor.download).toBe('identities.csv');
+      expect(click).toHaveBeenCalled();
+      const csv = decodeURIComponent(anchor.href.split(',')[1]);
+      expect(csv).toBe('\uFEFFusername,name\nstudent,José\n');
+    } finally {
+      createElement.mockRestore();
+    }
+  });
+
   describe('generatePassword', () => {
     const simplePasswordLength = 8;
 
