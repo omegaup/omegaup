@@ -497,6 +497,75 @@ class AssignmentUpdateTest extends \OmegaUp\Test\ControllerTestCase {
         }
     }
 
+    public function testUpdateUnlimitedAssignmentAlreadyHasRuns() {
+        $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
+        $courseData = \OmegaUp\Test\Factories\Course::createCourseWithOneAssignment(
+            startTimeDelay: 60,
+            courseDuration: null,
+        );
+        \OmegaUp\Test\Factories\Course::addProblemsToAssignment(
+            self::login($courseData['admin']),
+            $courseData['course_alias'],
+            $courseData['assignment_alias'],
+            [$problemData]
+        );
+        $updateAssignment = fn(array $params) => \OmegaUp\Controllers\Course::apiUpdateAssignment(
+            new \OmegaUp\Request([
+                'auth_token' => self::login($courseData['admin'])->auth_token,
+                'assignment' => $courseData['assignment_alias'],
+                'course' => $courseData['course_alias'],
+            ] + $params)
+        );
+        $updateAssignment(['unlimited_duration' => true]);
+
+        ['identity' => $participant] = \OmegaUp\Test\Factories\User::createUser();
+        \OmegaUp\Test\Factories\Course::addStudentToCourse(
+            $courseData,
+            $participant
+        );
+        $courseStartTime = $courseData['course']->start_time->time;
+        $firstSubmissionTime = $courseStartTime + 100;
+        \OmegaUp\Time::setTimeForTesting($firstSubmissionTime);
+        $runData = \OmegaUp\Test\Factories\Run::createCourseAssignmentRun(
+            $problemData,
+            $courseData,
+            $participant
+        );
+        \OmegaUp\Test\Factories\Run::gradeRun($runData);
+
+        // The start date can be moved as long as it isn't after the first run
+        foreach ([$courseStartTime, $firstSubmissionTime] as $startTime) {
+            $updateAssignment([
+                'start_time' => $startTime,
+                'unlimited_duration' => true,
+            ]);
+            $assignment = \OmegaUp\DAO\Assignments::getByAliasAndCourse(
+                $courseData['assignment_alias'],
+                $courseData['course']->course_id
+            );
+            $this->assertSame($startTime, $assignment->start_time->time);
+            $this->assertNull($assignment->finish_time);
+        }
+
+        $invalidUpdates = [
+            'parameterDateTooLarge' => [
+                'start_time' => $firstSubmissionTime + 1,
+                'unlimited_duration' => true,
+            ],
+            'courseUpdateAlreadyHasRuns' => [
+                'finish_time' => $firstSubmissionTime + 100,
+            ],
+        ];
+        foreach ($invalidUpdates as $errorName => $params) {
+            try {
+                $updateAssignment($params);
+                $this->fail("Should have failed with {$errorName}");
+            } catch (\OmegaUp\Exceptions\InvalidParameterException $e) {
+                $this->assertSame($errorName, $e->getMessage());
+            }
+        }
+    }
+
     public function testUpdateFinishTimeAssignmentAlreadyHasRuns() {
         $problemData = \OmegaUp\Test\Factories\Problem::createProblem();
         $courseData = \OmegaUp\Test\Factories\Course::createCourseWithOneAssignment();

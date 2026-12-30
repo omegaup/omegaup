@@ -79,7 +79,7 @@
               <omegaup-datetimepicker
                 v-model="startTime"
                 data-course-start-date
-                :enabled="!assignment.has_runs"
+                :enabled="!assignment.has_runs || !assignment.finish_time"
                 :finish="finishTimeCourse"
                 :start="startTimeCourse"
                 :is-invalid="invalidParameterName === 'start_time'"
@@ -362,7 +362,7 @@ export default class CourseAssignmentDetails extends Vue {
     } else {
       params.finish_time = this.finishTime.getTime() / 1000;
     }
-    if (!this.assignment.has_runs) {
+    if (!this.assignment.has_runs || this.hasStartTimeChanged) {
       params.start_time = this.startTime.getTime() / 1000;
     }
     return params;
@@ -404,6 +404,14 @@ export default class CourseAssignmentDetails extends Vue {
     this.unlimitedDuration = !this.assignment.finish_time;
   }
 
+  get hasStartTimeChanged(): boolean {
+    return Boolean(
+      this.startTime &&
+        this.assignment.start_time &&
+        this.startTime.getTime() !== this.assignment.start_time.getTime(),
+    );
+  }
+
   get hasUnsavedChanges(): boolean {
     if (this.assignmentFormMode === omegaup.AssignmentFormMode.Default) {
       return false;
@@ -417,11 +425,7 @@ export default class CourseAssignmentDetails extends Vue {
       this.alias !== (this.assignment.alias || '') ||
       this.assignmentType !== (this.assignment.assignment_type || 'homework') ||
       this.unlimitedDuration !== !this.assignment.finish_time ||
-      Boolean(
-        this.startTime &&
-          this.assignment.start_time &&
-          this.startTime.getTime() !== this.assignment.start_time.getTime(),
-      ) ||
+      this.hasStartTimeChanged ||
       Boolean(
         this.finishTime &&
           this.assignment.finish_time &&

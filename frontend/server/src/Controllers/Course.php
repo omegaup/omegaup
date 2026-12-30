@@ -1358,11 +1358,13 @@ class Course extends \OmegaUp\Controllers\Controller {
             );
         }
 
-        // Prevent date changes if a course already has runs from students
+        // Prevent duration changes if a course already has runs from students
+        $hasUnlimitedDuration = is_null($assignment->finish_time);
+        $isStartTimeChanging = !is_null($startTime) &&
+            $startTime->time !== $assignment->start_time->time;
         if (
-            !is_null(
-                $startTime
-            ) && $startTime->time !== $assignment->start_time->time
+            $isStartTimeChanging ||
+            ($hasUnlimitedDuration && !$unlimitedDuration)
         ) {
             /** @var list<int> $adminsIds */
             $adminsIds = array_map(
@@ -1374,13 +1376,23 @@ class Course extends \OmegaUp\Controllers\Controller {
                     fn($admin) => !is_null($admin['user_id']),
                 )
             );
-            $runCount = \OmegaUp\DAO\Submissions::countTotalStudentsSubmissionsOfProblemset(
+            $firstSubmissionTime = \OmegaUp\DAO\Submissions::getFirstStudentSubmissionTimeOfProblemset(
                 intval($assignment->problemset_id),
                 $adminsIds
             );
-            if ($runCount > 0) {
-                throw new \OmegaUp\Exceptions\InvalidParameterException(
-                    'courseUpdateAlreadyHasRuns'
+            if (!is_null($firstSubmissionTime)) {
+                if (!$hasUnlimitedDuration || !$unlimitedDuration) {
+                    throw new \OmegaUp\Exceptions\InvalidParameterException(
+                        'courseUpdateAlreadyHasRuns'
+                    );
+                }
+                // The start date can move when the duration stays unlimited,
+                // but no run can end up before it.
+                \OmegaUp\Validators::validateTimestampInRange(
+                    $startTime,
+                    'start_time',
+                    lowerBound: null,
+                    upperBound: $firstSubmissionTime->time
                 );
             }
         }
