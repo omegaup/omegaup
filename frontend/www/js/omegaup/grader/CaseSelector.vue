@@ -9,7 +9,7 @@
     <form class="case-form" @submit.prevent="createCase()">
       <div class="input-group">
         <input
-          v-model="newCaseWeight"
+          v-model.number="newCaseWeight"
           class="form-control case-weight"
           type="number"
           :placeholder="T.caseSelectorCaseWeight"
@@ -110,7 +110,8 @@ import T from '../lang';
 
 @Component
 export default class CaseSelector extends Vue {
-  newCaseWeight: null | number = null;
+  // `v-model.number` leaves an empty string when the input is cleared.
+  newCaseWeight: null | number | '' = null;
   newCaseName: string = '';
   T = T;
 
@@ -214,7 +215,7 @@ export default class CaseSelector extends Vue {
 
     store.dispatch('createCase', {
       name: this.newCaseName,
-      weight: this.newCaseWeight ?? 1,
+      weight: this.newCaseWeight === '' ? 1 : this.newCaseWeight ?? 1,
     });
 
     this.newCaseWeight = null;

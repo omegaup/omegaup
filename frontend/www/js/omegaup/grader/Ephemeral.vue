@@ -640,7 +640,7 @@ export default class Ephemeral extends Vue {
       if (!inputCases[caseName]) continue;
       cases.file(`${caseName}.in`, inputCases[caseName].in);
       cases.file(`${caseName}.out`, inputCases[caseName].out);
-      testplan += `${caseName} ${inputCases[caseName].weight || 1}\n`;
+      testplan += `${caseName} ${inputCases[caseName].weight ?? 1}\n`;
     }
     zip.file('testplan', testplan);
 
@@ -720,7 +720,9 @@ export default class Ephemeral extends Vue {
 
             if (tokens.length !== 2) continue;
             const [caseName, weight] = tokens;
-            casesWeights[caseName] = parseFloat(weight);
+            const parsedWeight = parseFloat(weight);
+            if (isNaN(parsedWeight)) continue;
+            casesWeights[caseName] = parsedWeight;
           }
         }
 
@@ -745,7 +747,7 @@ export default class Ephemeral extends Vue {
                   name: caseName,
                   in: caseIn,
                   out: caseOut,
-                  weight: casesWeights[caseName] || 1,
+                  weight: casesWeights[caseName] ?? 1,
                 });
               })
               .catch(Util.asyncError);
