@@ -157,6 +157,37 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
     }
 
     /**
+     * Gets the time of the first run sent by students (non-admins) to a given problemset
+     *
+     * @param list<int> $adminsIds
+     */
+    final public static function getFirstStudentSubmissionTimeOfProblemset(
+        int $problemsetId,
+        array $adminsIds
+    ): ?\OmegaUp\Timestamp {
+        $placeholder = join(',', array_fill(0, count($adminsIds), '?'));
+        $sql = "
+            SELECT
+                MIN(s.`time`)
+            FROM
+                Submissions s
+            INNER JOIN
+                Identities i ON i.identity_id = s.identity_id
+            WHERE
+                s.problemset_id = ? AND
+                s.`type` = 'normal' AND
+                i.user_id NOT IN ($placeholder);
+        ";
+        $args = array_merge(
+            [ $problemsetId ],
+            $adminsIds,
+        );
+
+        /** @var \OmegaUp\Timestamp|null */
+        return \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $args);
+    }
+
+    /**
      * Get whether the to-be-created submission is within the allowed
      * submission gap.
      */
