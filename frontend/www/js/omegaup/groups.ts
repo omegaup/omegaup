@@ -39,7 +39,7 @@ export function downloadCsvFile({
   const csv = CSV.serialize({ fields, records }, dialect);
   const hiddenElement = document.createElement('a');
   hiddenElement.href = `data:text/csv;charset=utf-8,${window.encodeURIComponent(
-    csv,
+    `\uFEFF${csv}`,
   )}`;
   hiddenElement.target = '_blank';
   hiddenElement.download = fileName;
