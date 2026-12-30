@@ -1,3 +1,37 @@
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const legacyAllowlist = require('./.eslint-legacy-allowlist.json');
+
+const vueDecoratorPaths = [
+  {
+    name: 'vue-property-decorator',
+    message:
+      "Deprecated Vue 2 decorator import: use Vue's defineComponent / Composition API instead (see #9865).",
+  },
+  {
+    name: 'vue-async-computed-decorator',
+    message:
+      "Deprecated Vue 2 decorator import: use Vue's defineComponent / Composition API instead (see #9865).",
+  },
+];
+
+const bootstrapVuePaths = [
+  {
+    name: 'bootstrap-vue',
+    message:
+      'Deprecated bootstrap-vue import: use standard Bootstrap 5 markup/utilities or native Vue components instead (see #9835).',
+  },
+];
+
+const vueSet = new Set(legacyAllowlist.vueDecorators);
+const bootstrapSet = new Set(legacyAllowlist.bootstrapVue);
+const allLegacyFiles = Array.from(new Set([...vueSet, ...bootstrapSet]));
+const onlyVueFiles = legacyAllowlist.vueDecorators.filter(
+  (file) => !bootstrapSet.has(file),
+);
+const onlyBootstrapFiles = legacyAllowlist.bootstrapVue.filter(
+  (file) => !vueSet.has(file),
+);
+
 module.exports = {
   root: true,
   parser: 'vue-eslint-parser',
@@ -52,4 +86,49 @@ module.exports = {
     '@typescript-eslint/no-explicit-any': 'off',
     '@typescript-eslint/no-namespace': 'off',
   },
+  overrides: [
+    {
+      // Prevent reintroducing Vue 2 decorators or bootstrap-vue in new or migrated files (#9865, #9835).
+      files: ['frontend/www/**/*.ts', 'frontend/www/**/*.vue'],
+      excludedFiles: allLegacyFiles,
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [...vueDecoratorPaths, ...bootstrapVuePaths],
+          },
+        ],
+      },
+    },
+    ...(onlyVueFiles.length > 0
+      ? [
+          {
+            files: onlyVueFiles,
+            rules: {
+              'no-restricted-imports': [
+                'error',
+                {
+                  paths: bootstrapVuePaths,
+                },
+              ],
+            },
+          },
+        ]
+      : []),
+    ...(onlyBootstrapFiles.length > 0
+      ? [
+          {
+            files: onlyBootstrapFiles,
+            rules: {
+              'no-restricted-imports': [
+                'error',
+                {
+                  paths: vueDecoratorPaths,
+                },
+              ],
+            },
+          },
+        ]
+      : []),
+  ],
 };
