@@ -4,7 +4,7 @@
 
 import json
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Tuple, cast
 
 import pika.exceptions
 import pytest
@@ -102,7 +102,8 @@ def test_batch_continues_and_reports_failed_contests(
             channel=mocker.MagicMock(),
             client=mocker.MagicMock())
 
-    failure = raised.value
+    failure = cast(
+        rabbitmq_producer.UnconfirmedPublicationsError, raised.value)
     assert producer.send_message.call_count == 3
     assert failure.failed_ids == [2]
     assert 'Contest 2 was not confirmed' in caplog.text
@@ -161,7 +162,7 @@ def test_batch_continues_and_reports_failed_scoreboards(
         [{'username': 'user-contest-1', 'place': '1'}],
         [{'username': 'user-contest-3', 'place': '1'}],
     ]
-    failure = raised.value
+    failure = cast(producer_contest.FailedScoreboardsError, raised.value)
     assert failure.failed_ids == [2]
     assert failure.unconfirmed_ids == unconfirmed_ids
     assert 'Failed to get the scoreboard of contest 2' in caplog.text
