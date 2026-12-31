@@ -528,4 +528,60 @@ describe('cases.ts', () => {
 
     store.commit('casesStore/removeLineInfoFromLayout', [layoutID, lineInfoID]);
   });
+
+  describe('Points distribution', () => {
+    const addGroupWithCases = (
+      group: { points: number; autoPoints: boolean },
+      cases: { points: number; autoPoints: boolean }[],
+    ) => {
+      const newGroup = generateGroup({ name: 'group1', ...group });
+      store.commit('casesStore/addGroup', newGroup);
+      cases.forEach((case_, index) =>
+        store.commit('casesStore/addCase', {
+          ...generateCase({
+            name: `case${index + 1}`,
+            groupID: newGroup.groupID,
+          }),
+          ...case_,
+        }),
+      );
+      return newGroup.groupID;
+    };
+    const casePoints = () =>
+      store.state.casesStore.groups[0].cases.map(({ points }) => points);
+
+    it('Should share the group points equally when all the cases have 0 points', () => {
+      const groupID = addGroupWithCases({ points: 60, autoPoints: false }, []);
+      store.dispatch('casesStore/addMultipleCases', {
+        groupID,
+        numberOfCases: 3,
+        prefix: '',
+        suffix: '',
+      });
+      expect(casePoints()).toEqual([0, 0, 0]);
+
+      store.commit('casesStore/validateAndFixPoints');
+      expect(casePoints()).toEqual([20, 20, 20]);
+    });
+
+    it('Should give the remaining points to a case with automatic points added after one with manual points', () => {
+      addGroupWithCases({ points: 100, autoPoints: true }, [
+        { points: 40, autoPoints: false },
+        { points: 0, autoPoints: true },
+      ]);
+      expect(store.state.casesStore.groups[0].points).toBe(100);
+      expect(casePoints()).toEqual([40, 60]);
+    });
+
+    it('Should not give negative points when the manual points exceed the group points', () => {
+      addGroupWithCases({ points: 50, autoPoints: false }, [
+        { points: 80, autoPoints: false },
+        { points: 0, autoPoints: true },
+      ]);
+      expect(casePoints()).toEqual([80, 0]);
+
+      store.commit('casesStore/validateAndFixPoints');
+      expect(casePoints()).toEqual([50, 0]);
+    });
+  });
 });
