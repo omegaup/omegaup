@@ -76,8 +76,10 @@ const stopPolling = (client: EventsSocket): void => {
   const internals = client as any;
   clearInterval(internals.clarificationInterval);
   clearInterval(internals.rankingInterval);
+  clearTimeout(internals.pollJitterTimeout);
   internals.clarificationInterval = null;
   internals.rankingInterval = null;
+  internals.pollJitterTimeout = null;
   internals.pollingActive = false;
 };
 
@@ -482,8 +484,9 @@ describe('EventsSocket', () => {
     client.shouldRetry = true;
     client.retries = 0;
     (client as any).onclose();
-
     expect(client.socketStatus).toEqual(SocketStatus.Failed);
+
+    jest.advanceTimersByTime(30000);
     expect((client as any).clarificationInterval).not.toBeNull();
     expect((client as any).rankingInterval).not.toBeNull();
 
@@ -496,6 +499,7 @@ describe('EventsSocket', () => {
     client.shouldRetry = true;
     client.retries = 0;
     (client as any).onclose();
+    jest.advanceTimersByTime(30000);
 
     const clarificationInterval = (client as any).clarificationInterval;
     const rankingInterval = (client as any).rankingInterval;
@@ -503,11 +507,123 @@ describe('EventsSocket', () => {
     expect(rankingInterval).not.toBeNull();
 
     (client as any).onclose();
+    jest.advanceTimersByTime(30000);
 
     expect((client as any).clarificationInterval).toBe(clarificationInterval);
     expect((client as any).rankingInterval).toBe(rankingInterval);
 
     stopPolling(client);
+  });
+
+  it('should delay the first fallback poll with jitter after a close', () => {
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    const setupPollsSpy = jest.spyOn(client as any, 'setupPolls');
+
+    client.shouldRetry = true;
+    client.retries = 0;
+    (client as any).onclose();
+    expect(setupPollsSpy).not.toHaveBeenCalled();
+
+    // A second close must neither add another timer nor postpone the first.
+    jest.advanceTimersByTime(10000);
+    (client as any).onclose();
+    jest.advanceTimersByTime(4999);
+    expect(setupPollsSpy).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1);
+    expect(setupPollsSpy).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(30000);
+    expect(setupPollsSpy).toHaveBeenCalledTimes(1);
+
+    stopPolling(client);
+    randomSpy.mockRestore();
+  });
+
+  it('should cancel the delayed poll on reconnect', async () => {
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    const setupPollsSpy = jest.spyOn(client as any, 'setupPolls');
+
+    // The last retry is spent here; it reconnects well before the poll is due.
+    client.shouldRetry = true;
+    client.retries = 1;
+    (client as any).onclose();
+    expect(client.retries).toEqual(0);
+    expect((client as any).pollJitterTimeout).not.toBeNull();
+
+    jest.advanceTimersByTime(200);
+    await server?.connected;
+
+    expect(client.socketStatus).toEqual(SocketStatus.Connected);
+    expect(client.retries).toEqual(0);
+    expect((client as any).pollJitterTimeout).toBeNull();
+
+    jest.advanceTimersByTime(30000);
+    expect(setupPollsSpy).not.toHaveBeenCalled();
+
+    randomSpy.mockRestore();
+  });
+
+  it('should not reset the retries when the connection closes before being stable', async () => {
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    client.retries = 5;
+    client.connect();
+    jest.advanceTimersByTime(100);
+    await server?.connected;
+    expect(client.socketStatus).toEqual(SocketStatus.Connected);
+
+    jest.advanceTimersByTime(59000);
+    expect(client.retries).toEqual(5);
+
+    // Keep the reconnect from opening a new socket, so that only a timer
+    // leaked by the closed connection could restore the budget.
+    const connectSocketSpy = jest
+      .spyOn(client as any, 'connectSocket')
+      .mockResolvedValue(undefined);
+    server?.close();
+    jest.advanceTimersByTime(100);
+    expect(client.retries).toEqual(4);
+
+    jest.advanceTimersByTime(60000);
+    expect(connectSocketSpy).toHaveBeenCalledTimes(1);
+    expect(client.retries).toEqual(4);
+
+    stopPolling(client);
+  });
+
+  it('should reset the retries once the connection has been stable', async () => {
+    const client = new EventsSocket({ ...options, disableSockets: false });
+    client.retries = 0;
+    client.connect();
+    jest.advanceTimersByTime(100);
+    await server?.connected;
+    expect(client.socketStatus).toEqual(SocketStatus.Connected);
+    expect(client.retries).toEqual(0);
+
+    jest.advanceTimersByTime(60000);
+    expect(client.socketStatus).toEqual(SocketStatus.Connected);
+    expect(client.retries).toEqual(10);
+  });
+
+  it('should arm the fallback while a reconnect is still in progress', async () => {
+    const client = new EventsSocket({ ...options, disableSockets: false });
+
+    (client as any).connectSocket().catch(() => {});
+    expect((client as any).socket.readyState).toEqual(WebSocket.CONNECTING);
+    (client as any).setupPolls();
+
+    expect((client as any).pollingActive).toEqual(true);
+    expect((client as any).clarificationInterval).not.toBeNull();
+    expect((client as any).rankingInterval).not.toBeNull();
+
+    // Once the attempt succeeds the fallback is no longer needed.
+    jest.advanceTimersByTime(100);
+    await server?.connected;
+    expect((client as any).pollingActive).toEqual(false);
+    expect((client as any).clarificationInterval).toBeNull();
+    expect((client as any).rankingInterval).toBeNull();
   });
 
   it('should spend the whole retry budget on repeated reconnect failures', () => {
