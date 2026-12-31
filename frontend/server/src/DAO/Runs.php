@@ -12,6 +12,31 @@ namespace OmegaUp\DAO;
  * @package docs
  */
 class Runs extends \OmegaUp\DAO\Base\Runs {
+    /**
+     * Returns several runs, indexed by run_id.
+     *
+     * @param list<int> $keys
+     * @return array<int, \OmegaUp\DAO\VO\Runs>
+     */
+    final public static function getByPKs(array $keys): array {
+        if (empty($keys)) {
+            return [];
+        }
+        $placeholders = join(',', array_fill(0, count($keys), '?'));
+        $sql = 'SELECT ' . \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Runs::FIELD_NAMES,
+            'Runs'
+        ) . " FROM Runs WHERE run_id IN ({$placeholders});";
+
+        /** @var list<array{commit: string, contest_score: float|null, judged_by: null|string, memory: int, penalty: int, run_id: int, runtime: int, score: float, status: string, submission_id: int, time: \OmegaUp\Timestamp, verdict: string, version: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $keys);
+        $result = [];
+        foreach ($rows as $row) {
+            $result[$row['run_id']] = new \OmegaUp\DAO\VO\Runs($row);
+        }
+        return $result;
+    }
+
     /** @var string */
     private static $ctesubmissionFeedbackForProblemset = 'WITH ssff AS (
         SELECT

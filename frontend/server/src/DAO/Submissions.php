@@ -12,6 +12,31 @@ namespace OmegaUp\DAO;
  * @access public
  */
 class Submissions extends \OmegaUp\DAO\Base\Submissions {
+    /**
+     * Returns several submissions, indexed by guid.
+     *
+     * @param list<string> $keys
+     * @return array<string, \OmegaUp\DAO\VO\Submissions>
+     */
+    final public static function getByGuids(array $keys): array {
+        if (empty($keys)) {
+            return [];
+        }
+        $placeholders = join(',', array_fill(0, count($keys), '?'));
+        $sql = 'SELECT ' . \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Submissions::FIELD_NAMES,
+            'Submissions'
+        ) . " FROM Submissions WHERE guid IN ({$placeholders});";
+
+        /** @var list<array{current_run_id: int|null, guid: string, identity_id: int, language: string, problem_id: int, problemset_id: int|null, school_id: int|null, status: string, submission_id: int, submit_delay: int, time: \OmegaUp\Timestamp, type: null|string, verdict: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $keys);
+        $result = [];
+        foreach ($rows as $row) {
+            $result[$row['guid']] = new \OmegaUp\DAO\VO\Submissions($row);
+        }
+        return $result;
+    }
+
     final public static function getByGuid(string $guid): ?\OmegaUp\DAO\VO\Submissions {
         $sql = 'SELECT ' .
             join(', ', array_keys(\OmegaUp\DAO\VO\Submissions::FIELD_NAMES)) .

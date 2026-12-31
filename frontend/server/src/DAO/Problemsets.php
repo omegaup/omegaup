@@ -13,6 +13,43 @@ namespace OmegaUp\DAO;
  */
 class Problemsets extends \OmegaUp\DAO\Base\Problemsets {
     /**
+     * Fetches problemsets by primary key in chunked queries.
+     *
+     * @param list<int> $problemsetIds
+     * @return array<int, \OmegaUp\DAO\VO\Problemsets>
+     */
+    final public static function getByPKs(array $problemsetIds): array {
+        $uniqueIds = array_values(array_unique($problemsetIds));
+        if (empty($uniqueIds)) {
+            return [];
+        }
+        $fields = \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Problemsets::FIELD_NAMES,
+            'Problemsets'
+        );
+        $result = [];
+        foreach (array_chunk($uniqueIds, 500) as $chunk) {
+            $placeholders = implode(', ', array_fill(0, count($chunk), '?'));
+            $sql = "SELECT
+                        {$fields}
+                    FROM
+                        `Problemsets`
+                    WHERE
+                        `problemset_id` IN ({$placeholders});";
+            /** @var list<array{access_mode: string, acl_id: int, assignment_id: int|null, contest_id: int|null, interview_id: int|null, languages: null|string, needs_basic_information: bool, problemset_id: int, requests_user_information: string, scoreboard_url: string, scoreboard_url_admin: string, type: string}> $rows */
+            $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+                $sql,
+                $chunk
+            );
+            foreach ($rows as $row) {
+                $problemset = new \OmegaUp\DAO\VO\Problemsets($row);
+                $result[intval($problemset->problemset_id)] = $problemset;
+            }
+        }
+        return $result;
+    }
+
+    /**
      * @return null|\OmegaUp\DAO\VO\Contests|\OmegaUp\DAO\VO\Assignments
      */
     public static function getProblemsetContainer(?int $problemsetId) {
