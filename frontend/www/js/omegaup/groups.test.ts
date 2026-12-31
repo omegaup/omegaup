@@ -10,9 +10,9 @@ import T from './lang';
 import * as ui from './ui';
 
 describe('groups_utils', () => {
-  describe('generatePassword', () => {
-    const simplePasswordLength = 8;
+  const simplePasswordLength = 8;
 
+  describe('generatePassword', () => {
     it('Should be human-readable (greater than 8 characters)', () => {
       const password = generateHumanReadablePassword();
       expect(password.length).toBeGreaterThan(simplePasswordLength);
@@ -73,6 +73,54 @@ describe('groups_utils', () => {
     it("Shouldn't be human-readable (equal to 8 characters)", () => {
       const password = generatePassword();
       expect(password.length).toBe(simplePasswordLength);
+    });
+
+    describe('with window.crypto', () => {
+      const originalCrypto = Object.getOwnPropertyDescriptor(window, 'crypto');
+
+      function mockCrypto(nextByte: () => number): void {
+        Object.defineProperty(window, 'crypto', {
+          configurable: true,
+          value: {
+            getRandomValues: (array: Uint8Array): Uint8Array =>
+              array.fill(nextByte()),
+          },
+        });
+      }
+
+      afterEach(() => {
+        if (originalCrypto) {
+          Object.defineProperty(window, 'crypto', originalCrypto);
+        } else {
+          Reflect.deleteProperty(window, 'crypto');
+        }
+      });
+
+      it('Should reject bytes that would cause modulo bias and resample', () => {
+        // 256 % 40 == 16, so bytes >= 240 must be rejected for all 40
+        // characters to be equally likely. Byte 240 would map to 'a' if it
+        // were accepted.
+        let callCount = 0;
+        mockCrypto(() => (callCount++ === 0 ? 240 : 1));
+
+        const password = generatePassword();
+
+        expect(password).toBe('c'.repeat(simplePasswordLength));
+        expect(callCount).toBe(2);
+      });
+
+      it('Should always generate 8 characters even when bytes are rejected', () => {
+        // The old implementation truncated the sampled bytes, so when many
+        // bytes were rejected at once it could return a password shorter
+        // than 8 characters.
+        let callCount = 0;
+        mockCrypto(() => (callCount++ < 2 ? 255 : 0));
+
+        const password = generatePassword();
+
+        expect(password.length).toBe(simplePasswordLength);
+        expect(callCount).toBe(3);
+      });
     });
   });
 
