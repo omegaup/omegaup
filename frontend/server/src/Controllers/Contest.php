@@ -5756,12 +5756,12 @@ class Contest extends \OmegaUp\Controllers\Controller {
 
         // List of verdicts
         $verdictCounts = [];
+        $runsPerVerdict = \OmegaUp\DAO\Runs::countTotalRunsOfProblemsetPerVerdict(
+            intval($contest->problemset_id)
+        );
 
         foreach (\OmegaUp\Controllers\Run::VERDICTS as $verdict) {
-            $verdictCounts[$verdict] = \OmegaUp\DAO\Runs::countTotalRunsOfProblemsetByVerdict(
-                intval($contest->problemset_id),
-                $verdict
-            );
+            $verdictCounts[$verdict] = $runsPerVerdict[$verdict] ?? 0;
         }
 
         // Get max points posible for contest

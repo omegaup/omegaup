@@ -12,20 +12,23 @@ namespace OmegaUp\DAO;
  * @package docs
  */
 class Runs extends \OmegaUp\DAO\Base\Runs {
+    /**
+     * All the values of `Runs`.`status` except for "ready". Listing them,
+     * instead of using `status != "ready"`, lets MySQL start from the pending
+     * runs with the index on `status` when they are fewer than the submissions
+     * of the problemset.
+     */
+    private const PENDING_STATUSES_SQL = '"new", "waiting", "compiling", "running", "uploading"';
+
     /** @var string */
-    private static $ctesubmissionFeedbackForProblemset = 'WITH ssff AS (
+    private static $submissionFeedbackCount = 'IFNULL((
         SELECT
-            ss.submission_id,
-            COUNT(*) AS suggestions
+            COUNT(*)
         FROM
             Submission_Feedback sf
-        INNER JOIN
-            Submissions ss
-        ON
-            ss.submission_id = sf.submission_id
-        GROUP BY
-            ss.submission_id
-    )';
+        WHERE
+            sf.submission_id = s.submission_id
+    ), 0) AS suggestions';
 
     /**
      * Gets an array of the best solving runs for a problem.
@@ -102,7 +105,11 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             ON
                 r.run_id = s.current_run_id
             WHERE
-                s.problemset_id = ? AND r.status != "ready" AND s.type = "normal";
+                s.problemset_id = ? AND
+                r.status IN (' . self::PENDING_STATUSES_SQL . ') AND
+                s.type = "normal"
+            ORDER BY
+                s.submission_id ASC;
         ';
         $val = [$problemsetId];
 
@@ -231,16 +238,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     ): array {
         $where = [];
         $val = [];
-        $cteSubmissionsFeedback = '';
-        $suggestionsCountField = '0 AS suggestions';
-        $suggestionsJoin = '';
-
         if (!is_null($problemsetId)) {
-            $cteSubmissionsFeedback = self::$ctesubmissionFeedbackForProblemset;
-
-            $suggestionsCountField = 'IFNULL(ssff.suggestions, 0) AS suggestions';
-            $suggestionsJoin = 'LEFT JOIN ssff ON ssff.submission_id = s.submission_id';
-
             $where[] = 's.problemset_id = ?';
             $val[] = $problemsetId;
         }
@@ -287,12 +285,12 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             }
         }
 
-        $sqlCount = "{$cteSubmissionsFeedback}
+        $sqlCount = '
             SELECT
                 COUNT(*) AS total
             FROM
                 Submissions s
-        ";
+        ';
         if (!empty($where)) {
             $sqlCount .= 'WHERE ' . implode(' AND ', $where) . ' ';
         }
@@ -312,7 +310,63 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
 
         $extraFields = self::getRunExtraFields();
 
-        $sql = "{$cteSubmissionsFeedback}
+        // Find the submissions of the page first, so the columns that need
+        // subqueries are only computed for them, and not for every submission
+        // that matches the filters.
+        $pageWhere = implode(
+            ' AND ',
+            [...$where, 's.current_run_id IS NOT NULL']
+        );
+        $sqlPage = "
+            SELECT
+                s.submission_id
+            FROM
+                Submissions s
+            WHERE
+                {$pageWhere}
+            ORDER BY
+                s.submission_id DESC
+            LIMIT ?, ?;
+        ";
+
+        /** @var list<array{submission_id: int}> */
+        $page = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sqlPage,
+            [...$val, $offset * $rowCount, $rowCount]
+        );
+        if (empty($page)) {
+            return [
+                'runs' => [],
+                'totalRuns' => $totalRows,
+            ];
+        }
+        $submissionIds = array_column($page, 'submission_id');
+        $placeholders = join(',', array_fill(0, count($submissionIds), '?'));
+        $params = $submissionIds;
+
+        $suggestionsCountField = '0 AS suggestions';
+        $suggestionsJoin = '';
+        if (!is_null($problemsetId)) {
+            // A join instead of a correlated subquery, which would make MySQL
+            // report the columns of `Submissions` as nullable.
+            $suggestionsCountField = 'IFNULL(ssff.suggestions, 0) AS suggestions';
+            $suggestionsJoin = "
+                LEFT JOIN (
+                    SELECT
+                        sf.submission_id,
+                        COUNT(*) AS suggestions
+                    FROM
+                        Submission_Feedback sf
+                    WHERE
+                        sf.submission_id IN ({$placeholders})
+                    GROUP BY
+                        sf.submission_id
+                ) AS ssff ON ssff.submission_id = s.submission_id
+            ";
+            $params = [...$submissionIds, ...$submissionIds];
+        }
+
+        $sql = "
             SELECT
                 `r`.`run_id`,
                 `s`.`guid`,
@@ -355,19 +409,14 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 User_Rank ur ON ur.user_id = i.user_id
             LEFT JOIN
                 Contests c ON c.problemset_id = s.problemset_id
+            WHERE
+                s.submission_id IN ({$placeholders})
+            ORDER BY
+                s.submission_id DESC;
         ";
-        if (!empty($where)) {
-            $sql .= 'WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= '
-            ORDER BY s.submission_id DESC
-            LIMIT ?, ?;
-        ';
-        $val[] = $offset * $rowCount;
-        $val[] = $rowCount;
 
         /** @var list<array{alias: string, classname: string, contest_alias: null|string, contest_score: float|null, country: string, execution: string, guid: string, language: string, memory: int, output: string, penalty: int, run_id: int, runtime: int, score: float, status: string, status_memory: string, status_runtime: string, submit_delay: int, suggestions: int, time: \OmegaUp\Timestamp, type: null|string, username: string, verdict: string}> */
-        $runs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $val);
+        $runs = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $params);
 
         return [
             'runs' => $runs,
@@ -411,24 +460,32 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
     }
 
     /**
-     * Gets the count of total runs sent to a given contest by verdict
+     * Gets the count of total runs sent to a given problemset, indexed by
+     * verdict. Verdicts without runs are not present.
+     *
+     * @return array<string, int>
      */
-    final public static function countTotalRunsOfProblemsetByVerdict(
-        int $problemsetId,
-        string $verdict
-    ): int {
+    final public static function countTotalRunsOfProblemsetPerVerdict(
+        int $problemsetId
+    ): array {
         $sql = '
             SELECT
-                COUNT(*)
+                s.verdict,
+                COUNT(*) AS runs
             FROM
                 Submissions s
             WHERE
-                s.problemset_id = ? AND s.verdict = ? AND s.status = "ready" AND s.`type` = "normal";
+                s.problemset_id = ? AND s.status = "ready" AND s.`type` = "normal"
+            GROUP BY
+                s.verdict;
         ';
-        $val = [$problemsetId, $verdict];
 
-        /** @var int */
-        return \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $val);
+        /** @var list<array{runs: int, verdict: string}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [$problemsetId]
+        );
+        return array_column($rows, 'runs', 'verdict');
     }
 
     /**
@@ -498,7 +555,9 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             ON
                 r.run_id = s.current_run_id
             WHERE
-                s.problemset_id = ? AND r.status != "ready" AND s.`type` = "normal"
+                s.problemset_id = ? AND
+                r.status IN (' . self::PENDING_STATUSES_SQL . ') AND
+                s.`type` = "normal"
             ORDER BY
                 s.submission_id ASC
             LIMIT 1;
@@ -749,12 +808,29 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
      */
     final public static function getProblemsetRuns(
         int $problemsetId,
-        bool $onlyAC = false
+        bool $onlyAC = false,
+        bool $withScoreByGroup = true
     ): array {
         $verdictCondition = ($onlyAC ?
             "s.verdict IN ('AC') " :
             "s.verdict NOT IN ('CE', 'JE', 'VE') "
         );
+
+        // This needs one subquery per submission, and only the events of the
+        // `max_per_group` score mode use it.
+        $scoreByGroup = $withScoreByGroup ? "
+                IFNULL(
+                    (
+                        SELECT JSON_OBJECTAGG(
+                            IFNULL(rg.group_name, ''),
+                            rg.score
+                        )
+                        FROM Runs_Groups rg
+                        WHERE rg.run_id = r.run_id
+                    ),
+                    JSON_OBJECT('', NULL)
+                )
+        " : 'CAST(NULL AS CHAR)';
 
         $sql = "
             SELECT
@@ -763,7 +839,7 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                         0,
                         r.score
                 ) AS score,
-                r.penalty,
+                IFNULL(r.penalty, 0) AS penalty,
                 IFNULL(
                     IF(
                         c.score_mode = 'all_or_nothing' AND r.score <> 1,
@@ -778,37 +854,30 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 s.`time`,
                 s.submit_delay,
                 s.guid,
-                IFNULL(
-                    (
-                        SELECT JSON_OBJECTAGG(
-                            IFNULL(rg.group_name, ''),
-                            rg.score
-                        )
-                        FROM Runs_Groups rg
-                        WHERE rg.run_id = r.run_id
-                    ),
-                    JSON_OBJECT('', NULL)
-                ) AS score_by_group
+                $scoreByGroup AS score_by_group
+            -- Start from the submissions of the problemset. Otherwise MySQL can
+            -- start from its problems and read every submission they have in
+            -- the whole site.
             FROM
+                Submissions s FORCE INDEX (problemset_id)
+            STRAIGHT_JOIN
                 Problemset_Problems pp
-            INNER JOIN
-                Submissions s
             ON
-                s.problemset_id = pp.problemset_id AND
-                s.problem_id = pp.problem_id
-            INNER JOIN
+                pp.problemset_id = s.problemset_id AND
+                pp.problem_id = s.problem_id
+            STRAIGHT_JOIN
                 Runs r ON s.current_run_id = r.run_id
             LEFT JOIN
                 Contests c ON c.problemset_id = pp.problemset_id
             WHERE
-                pp.problemset_id = ? AND
+                s.problemset_id = ? AND
                 s.status = 'ready' AND
                 s.`type` = 'normal' AND
                 $verdictCondition
             ORDER BY
                 s.submission_id;";
 
-        /** @var list<array{contest_score: float, guid: string, identity_id: int, penalty: int|null, problem_id: int, score: float, score_by_group: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string}> */
+        /** @var list<array{contest_score: float, guid: string, identity_id: int, penalty: int, problem_id: int, score: float, score_by_group: null|string, submit_delay: int, time: \OmegaUp\Timestamp, type: string}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
             [$problemsetId]
@@ -1002,21 +1071,17 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         int $identityId
     ) {
         $extraFields = self::getRunExtraFields();
-        $cteSubmissionsFeedback = '';
         $suggestionsCountField = '0 AS suggestions';
-        $suggestionsJoin = '';
         $whereClause = '';
         $params = [$problemId, $identityId];
 
         if (!is_null($problemsetId)) {
-            $cteSubmissionsFeedback = self::$ctesubmissionFeedbackForProblemset;
-            $suggestionsCountField = 'IFNULL(ssff.suggestions, 0) AS suggestions';
-            $suggestionsJoin = 'LEFT JOIN ssff ON ssff.submission_id = s.submission_id';
+            $suggestionsCountField = self::$submissionFeedbackCount;
             $whereClause = ' AND s.problemset_id = ?';
             $params = [$problemId, $identityId, $problemsetId];
         }
 
-        $sql = "{$cteSubmissionsFeedback}
+        $sql = "
             SELECT
                 p.alias,
                 s.guid,
@@ -1053,7 +1118,6 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
                 Runs r
             ON
                 r.run_id = s.current_run_id
-            {$suggestionsJoin}
             LEFT JOIN
                 Runs_Groups rg ON r.run_id = rg.run_id
             INNER JOIN

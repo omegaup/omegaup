@@ -117,24 +117,24 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
         int $problemsetId,
         bool $needSubmissions
     ): array {
+        // has_submissions reads the submissions of the problemset, not the ones
+        // of the problem: a problem without submissions here can have a huge
+        // number of them in the rest of the site.
         // Build SQL statement
         if ($needSubmissions) {
-            $sqlSubmissions = '
-            IFNULL(
-                COUNT(s.submission_id),
-                0
-            ) > 0';
-            $sqlSubmissionsJoin = "
-            LEFT JOIN
-                Submissions s
-            ON
-                s.problem_id = p.problem_id AND
-                s.problemset_id = pp.problemset_id AND
-                s.`type` = 'normal'
-            ";
+            $sqlSubmissions = "
+            EXISTS (
+                        SELECT
+                            1
+                        FROM
+                            Submissions s FORCE INDEX (problemset_id)
+                        WHERE
+                            s.problem_id = p.problem_id AND
+                            s.problemset_id = pp.problemset_id AND
+                            s.`type` = 'normal'
+                    )";
         } else {
             $sqlSubmissions = 'FALSE';
-            $sqlSubmissionsJoin = '';
         }
         $sql = "SELECT
                     p.title,
@@ -158,7 +158,6 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
                     Problems p
                 INNER JOIN
                     Problemset_Problems pp ON pp.problem_id = p.problem_id
-                $sqlSubmissionsJoin
                 WHERE
                     pp.problemset_id = ?
                 GROUP BY
@@ -187,6 +186,9 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
         string $assignmentAlias,
         string $courseAlias
     ): array {
+        // has_submissions reads the submissions of the problemset, not the ones
+        // of the problem: a problem without submissions here can have a huge
+        // number of them in the rest of the site.
         // Build SQL statement
         $sql = 'SELECT
                     p.title,
@@ -202,10 +204,16 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
                     pp.order,
                     ps.languages AS problemset_languages,
                     p.languages,
-                    IFNULL(
-                        COUNT(s.submission_id),
-                        0
-                    ) > 0 AS has_submissions,
+                    EXISTS (
+                        SELECT
+                            1
+                        FROM
+                            Submissions s FORCE INDEX (problemset_id)
+                        WHERE
+                            s.problem_id = p.problem_id AND
+                            s.problemset_id = pp.problemset_id AND
+                            s.`type` = "normal"
+                    ) AS has_submissions,
                     pp.points,
                     pp.commit,
                     pp.version,
@@ -228,12 +236,6 @@ class ProblemsetProblems extends \OmegaUp\DAO\Base\ProblemsetProblems {
                     Courses c
                 ON
                     c.course_id = a.course_id
-                LEFT JOIN
-                    Submissions s
-                ON
-                    s.problem_id = p.problem_id AND
-                    s.problemset_id = pp.problemset_id AND
-                    s.`type` = "normal"
                 WHERE
                     a.alias = ?
                     AND c.alias = ?
