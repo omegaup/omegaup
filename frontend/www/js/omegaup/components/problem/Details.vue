@@ -390,8 +390,8 @@ import { types } from '../../api_types';
 import T from '../../lang';
 import * as time from '../../time';
 import * as ui from '../../ui';
-import arena_ClarificationList from '../arena/ClarificationList.vue';
 import arena_EphemeralGrader from '../arena/EphemeralGrader.vue';
+import arena_ClarificationList from '../arena/ClarificationList.vue';
 import arena_Runs from '../arena/Runs.vue';
 import arena_RunsForCourses from '../arena/RunsForCourses.vue';
 import arena_RunSubmitPopup from '../arena/RunSubmitPopup.vue';
@@ -416,6 +416,7 @@ import {
   faBan,
   faExternalLinkAlt,
 } from '@fortawesome/free-solid-svg-icons';
+import { PopupDisplayed } from '../../arena/popupDisplayed';
 import { SubmissionRequest } from '../../arena/submissions';
 import { ArenaCourseFeedback } from '../arena/Feedback.vue';
 library.add(
@@ -429,15 +430,6 @@ library.add(
 export interface Tab {
   name: string;
   text: string;
-}
-
-export enum PopupDisplayed {
-  None,
-  RunSubmit,
-  RunDetails,
-  Promotion,
-  Demotion,
-  Reviewer,
 }
 
 @Component({

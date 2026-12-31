@@ -3,7 +3,7 @@ import * as api from '../api';
 import { types } from '../api_types';
 import arena_Contest from '../components/arena/Contest.vue';
 import { DisqualificationType } from '../components/arena/Runs.vue';
-import { PopupDisplayed } from '../components/problem/Details.vue';
+import { PopupDisplayed } from './popupDisplayed';
 import T from '../lang';
 import { omegaup, OmegaUp } from '../omegaup';
 import * as time from '../time';

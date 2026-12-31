@@ -13,7 +13,7 @@ import {
   getMaxScore,
   getMaxPerGroupScore,
 } from './navigation';
-import { PopupDisplayed } from '../components/problem/Details.vue';
+import { PopupDisplayed } from './popupDisplayed';
 import { storeConfig } from './problemStore';
 import { createLocalVue } from '@vue/test-utils';
 import Vuex from 'vuex';

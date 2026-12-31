@@ -5,7 +5,6 @@ import * as time from '../time';
 import { types } from '../api_types';
 import { myRunsStore, runsStore } from './runsStore';
 import { OmegaUp } from '../omegaup';
-import JSZip from 'jszip';
 import T from '../lang';
 
 // Track the previous source blob URL so we can revoke it to prevent memory leaks.
@@ -95,8 +94,12 @@ export function showSubmission({
       }
       return Promise.resolve(response.blob());
     })
-    .then(JSZip.loadAsync)
-    .then((zip: JSZip) => {
+    .then(async (blob) => {
+      // Only admins that see the diffs need JSZip, so it is loaded on demand.
+      const { default: JSZip } = await import('jszip');
+      return JSZip.loadAsync(blob);
+    })
+    .then((zip) => {
       const result: {
         cases: string[];
         promises: Promise<string>[];

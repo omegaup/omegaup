@@ -437,6 +437,9 @@ int main() {
       },
     });
 
+    // The grader is an async component, so wait until it gets resolved.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     expect(wrapper.findComponent(arena_EphemeralGrader).exists()).toBe(true);
   });
 
@@ -462,6 +465,8 @@ int main() {
         shouldShowTabs: true,
       },
     });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(wrapper.findComponent(arena_EphemeralGrader).exists()).toBe(false);
     expect(wrapper.find('.karel-js-link a').attributes('href')).toBe(

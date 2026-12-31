@@ -4,7 +4,7 @@ const babelConfig = {
       '@babel/preset-env',
       {
         corejs: 3,
-        modules: false,
+        modules: 'commonjs',
         useBuiltIns: 'entry',
         targets: {
           esmodules: false,
@@ -15,7 +15,6 @@ const babelConfig = {
   ],
   plugins: [
     '@babel/plugin-transform-async-to-generator',
-    '@babel/plugin-transform-modules-commonjs',
     '@babel/plugin-proposal-class-properties',
     ['@babel/plugin-transform-typescript', { allowNamespaces: true }],
   ],

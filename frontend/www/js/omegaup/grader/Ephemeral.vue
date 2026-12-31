@@ -258,6 +258,8 @@ export default class Ephemeral extends Vue {
   };
   goldenLayout: GoldenLayout | null = null;
   componentMapping: { [key: string]: GraderComponent } = {};
+  layoutInstances: Vue[] = [];
+  resizeObserver: ResizeObserver | null = null;
   T = T;
   ui = ui;
   omegaup = omegaup;
@@ -619,6 +621,24 @@ export default class Ephemeral extends Vue {
       'grader:language-detect-clear',
       this.clearDetectedLabel as any,
     );
+    window.removeEventListener('resize', this.onResized);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+
+    // These are root instances, so Vue does not destroy them along with this
+    // component.
+    for (const instance of this.layoutInstances) {
+      instance.$destroy();
+    }
+    this.layoutInstances = [];
+    this.componentMapping = {};
+
+    if (this.goldenLayout) {
+      this.goldenLayout.destroy();
+      this.goldenLayout = null;
+    }
   }
 
   handleDownload(e: Event) {
@@ -859,6 +879,8 @@ export default class Ephemeral extends Vue {
             },
           });
 
+          self.layoutInstances.push(vue);
+
           const vueComponent: GraderComponent = vue.$children[0];
           if (vueComponent.title) {
             container.setTitle(vueComponent.title);
@@ -908,7 +930,8 @@ export default class Ephemeral extends Vue {
     this.goldenLayout.init();
 
     if (window.ResizeObserver) {
-      new ResizeObserver(this.onResized).observe(this.layoutRoot);
+      this.resizeObserver = new ResizeObserver(this.onResized);
+      this.resizeObserver.observe(this.layoutRoot);
     } else {
       window.addEventListener('resize', this.onResized);
     }

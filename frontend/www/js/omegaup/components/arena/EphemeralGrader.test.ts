@@ -2,7 +2,38 @@ import { mount } from '@vue/test-utils';
 import type { ComponentOptions } from 'vue';
 import type { types } from '../../api_types';
 
+import * as monaco from 'monaco-editor';
+import Ephemeral from '../../grader/Ephemeral.vue';
 import arena_EphemeralGrader from './EphemeralGrader.vue';
+
+jest.mock('monaco-editor', () => {
+  const createModel = () => ({
+    dispose: jest.fn(),
+    getValue: jest.fn(),
+    onDidChangeContent: jest.fn(),
+    setValue: jest.fn(),
+  });
+  return {
+    editor: {
+      create: jest.fn(() => {
+        const model = createModel();
+        return {
+          dispose: jest.fn(),
+          getModel: jest.fn(() => model),
+          layout: jest.fn(),
+          updateOptions: jest.fn(),
+        };
+      }),
+      createDiffEditor: jest.fn(() => ({
+        dispose: jest.fn(),
+        layout: jest.fn(),
+        setModel: jest.fn(),
+      })),
+      createModel: jest.fn(createModel),
+      setModelLanguage: jest.fn(),
+    },
+  };
+});
 
 describe('EphemeralGrader.vue', () => {
   beforeEach(() => {
@@ -135,5 +166,41 @@ Here we can add code.
     expect(wrapper.get('option[value="cpp17-gcc"]').exists()).toBe(true);
 
     wrapper.destroy();
+  });
+
+  it('Should release the layout, inner components and observer when destroyed', () => {
+    const originalResizeObserver = (window as any).ResizeObserver;
+    const observer = { observe: jest.fn(), disconnect: jest.fn() };
+    (window as any).ResizeObserver = jest.fn(() => observer);
+    (monaco.editor.create as jest.Mock).mockClear();
+
+    try {
+      const wrapper = mount(arena_EphemeralGrader as ComponentOptions<Vue>, {
+        attachTo: '#root',
+        propsData: {
+          problem,
+          acceptedLanguages: ['py3'],
+          preferredLanguage: 'py3',
+        },
+      });
+      const ephemeral = wrapper.findComponent(Ephemeral).vm as any;
+      const layoutDestroySpy = jest.spyOn(ephemeral.goldenLayout, 'destroy');
+      const instances = [...ephemeral.layoutInstances];
+      const editor = (monaco.editor.create as jest.Mock).mock.results[0].value;
+      expect(instances.length).toBeGreaterThan(0);
+      expect(observer.observe).toHaveBeenCalledTimes(1);
+
+      wrapper.destroy();
+
+      expect(observer.disconnect).toHaveBeenCalledTimes(1);
+      expect(layoutDestroySpy).toHaveBeenCalledTimes(1);
+      expect(editor.dispose).toHaveBeenCalledTimes(1);
+      for (const instance of instances) {
+        expect(instance._isDestroyed).toBe(true);
+      }
+      expect(ephemeral.goldenLayout).toBeNull();
+    } finally {
+      (window as any).ResizeObserver = originalResizeObserver;
+    }
   });
 });

@@ -1,7 +1,6 @@
 import Vue from 'vue';
-import problem_Details, {
-  PopupDisplayed,
-} from '../components/problem/Details.vue';
+import problem_Details from '../components/problem/Details.vue';
+import { PopupDisplayed } from '../arena/popupDisplayed';
 import {
   getOptionsFromLocation,
   getProblemAndRunDetails,

@@ -6,7 +6,7 @@ import { setLocationHash } from '../location';
 import { types } from '../api_types';
 import { myRunsStore } from './runsStore';
 import problemsStore from './problemStore';
-import { PopupDisplayed } from '../components/problem/Details.vue';
+import { PopupDisplayed } from './popupDisplayed';
 import { trackRun } from './submissions';
 
 export enum ScoreMode {
