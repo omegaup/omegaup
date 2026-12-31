@@ -295,7 +295,15 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
         ?int $rowsPerPage = 100,
     ): array {
         $rowsPerPage = min(100, max(1, intval($rowsPerPage)));
+        $offset = max(0, $page - 1) * $rowsPerPage;
         $limitDate = gmdate('Y-m-d H:i:s', time() - 24 * 3600);
+        if (is_null($identityId)) {
+            return self::getLatestPublicSubmissions(
+                $limitDate,
+                $offset,
+                $rowsPerPage
+            );
+        }
         $sql = "
             SELECT
                 s.`time`,
@@ -341,28 +349,126 @@ class Submissions extends \OmegaUp\DAO\Base\Submissions {
                     c.contest_id IS NULL
                     OR c.finish_time < s.time
                 )
-        ";
-        $params = [$limitDate, \OmegaUp\ProblemParams::VISIBILITY_PUBLIC];
-
-        if (!is_null($identityId)) {
-            $sql .= '
-                    AND i.identity_id = ?
-            ';
-            $params[] = $identityId;
-        }
-
-        $sql .= '
+                AND i.identity_id = ?
             ORDER BY
                 s.submission_id DESC
             LIMIT ?, ?;
-        ';
-        $params[] = max(0, $page - 1) * $rowsPerPage;
-        $params[] = intval($rowsPerPage);
+        ";
 
         /** @var list<array{alias: string, classname: string, guid: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}> */
         return \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
-            $params
+            [
+                $limitDate,
+                \OmegaUp\ProblemParams::VISIBILITY_PUBLIC,
+                $identityId,
+                $offset,
+                $rowsPerPage,
+            ]
+        );
+    }
+
+    /**
+     * Gets a page of the latest submissions of all the users.
+     *
+     * @return list<array{alias: string, classname: string, guid: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}>
+     */
+    private static function getLatestPublicSubmissions(
+        string $limitDate,
+        int $offset,
+        int $rowsPerPage
+    ): array {
+        // Find the submissions of the page first, so the columns that are only
+        // displayed are not read for every submission of the last day.
+        //
+        // The ORDER BY ... LIMIT walks the primary key backwards and stops as
+        // soon as the page is full. The lower bound is the smallest
+        // submission_id of the last day: without it, when there are not enough
+        // visible submissions to fill the page, the walk continues past the
+        // time window and reads the whole table. The subquery reads only the
+        // last day through the time index, and the primary key is forced so
+        // that the optimizer keeps walking backwards instead of scanning the
+        // whole day and sorting it.
+        $sql = "
+            SELECT
+                s.`time`,
+                i.username,
+                s.guid,
+                s.school_id,
+                sc.name as school_name,
+                p.alias,
+                p.title,
+                s.language,
+                s.verdict,
+                r.runtime,
+                r.memory,
+                IFNULL(ur.classname, 'user-rank-unranked') AS classname
+            FROM
+                (
+                    SELECT
+                        s.submission_id
+                    FROM
+                        Submissions s FORCE INDEX (PRIMARY)
+                    INNER JOIN
+                        Users u ON u.main_identity_id = s.identity_id
+                    INNER JOIN
+                        Problems p ON p.problem_id = s.problem_id
+                    LEFT JOIN
+                        Problemsets ps ON ps.problemset_id = s.problemset_id
+                    LEFT JOIN
+                        Contests c ON c.contest_id = ps.contest_id
+                    WHERE
+                        s.`time` >= ?
+                        AND s.submission_id >= (
+                            SELECT
+                                MIN(s2.submission_id)
+                            FROM
+                                Submissions s2 FORCE INDEX (idx_time_status)
+                            WHERE
+                                s2.`time` >= ?
+                        )
+                        AND s.status = 'ready'
+                        AND s.current_run_id IS NOT NULL
+                        AND u.is_private = 0
+                        AND p.visibility >= ?
+                        AND (
+                            s.problemset_id IS NULL
+                            OR ps.access_mode = 'public'
+                        )
+                        AND (
+                            c.contest_id IS NULL
+                            OR c.finish_time < s.time
+                        )
+                    ORDER BY
+                        s.submission_id DESC
+                    LIMIT ?, ?
+                ) AS page
+            INNER JOIN
+                Submissions s ON s.submission_id = page.submission_id
+            INNER JOIN
+                Identities i ON i.identity_id = s.identity_id
+            LEFT JOIN
+                User_Rank ur ON ur.user_id = i.user_id
+            INNER JOIN
+                Problems p ON p.problem_id = s.problem_id
+            INNER JOIN
+                Runs r ON r.run_id = s.current_run_id
+            LEFT JOIN
+                Schools sc ON sc.school_id = s.school_id
+            ORDER BY
+                s.submission_id DESC;
+        ";
+
+        /** @var list<array{alias: string, classname: string, guid: string, language: string, memory: int, runtime: int, school_id: int|null, school_name: null|string, time: \OmegaUp\Timestamp, title: string, username: string, verdict: string}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [
+                $limitDate,
+                $limitDate,
+                \OmegaUp\ProblemParams::VISIBILITY_PUBLIC,
+                $offset,
+                $rowsPerPage,
+            ]
         );
     }
 
