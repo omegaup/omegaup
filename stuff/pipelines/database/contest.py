@@ -3,7 +3,8 @@
 '''Mysql queries to generate messages for contests'''
 
 import datetime
-from typing import Dict, List, NamedTuple, Optional
+import logging
+from typing import Dict, List, NamedTuple, Optional, Set
 
 import mysql.connector
 import mysql.connector.cursor
@@ -74,8 +75,14 @@ def get_contests(
         date_upper_limit: datetime.datetime,
         certificates: List[UserContestCertificate],
         client: omegaup.api.Client,
+        failed_contests: Optional[List[int]] = None,
 ) -> List[ContestCertificate]:
-    '''Get contests information'''
+    '''Get information of the contests that have already finished.
+
+    If failed_contests is given, the ids of the contests whose scoreboard could
+    not be retrieved are appended to it and the remaining contests are still
+    returned. Otherwise, the first error is propagated.
+    '''
 
     cur.execute(
         '''
@@ -93,16 +100,35 @@ def get_contests(
         WHERE
             finish_time >= %s
             AND finish_time <= %s
+            AND finish_time <= NOW()
+            AND NOT EXISTS (
+                SELECT
+                    1
+                FROM
+                    Problemset_Identities pi
+                WHERE
+                    pi.problemset_id = c.problemset_id
+                    AND pi.end_time > NOW()
+            )
             AND certificates_status NOT IN ('generated', 'fatal_error');
         ''', (date_lower_limit,
               date_upper_limit.replace(hour=23, minute=59, second=59))
     )
     data: List[ContestCertificate] = []
-    ranking: List[Dict[str, str]] = []
     for row in cur:
-        scoreboard = client.contest.scoreboard(
-            contest_alias=row['alias'],
-            token=row['scoreboard_url'])
+        try:
+            scoreboard = client.contest.scoreboard(
+                contest_alias=row['alias'],
+                token=row['scoreboard_url'])
+        except Exception:  # pylint: disable=broad-except
+            if failed_contests is None:
+                raise
+            logging.exception(
+                'Failed to get the scoreboard of contest %s',
+                row['contest_id'])
+            failed_contests.append(row['contest_id'])
+            continue
+        ranking: List[Dict[str, str]] = []
         users_contest: List[UserContestCertificate] = [
             certificate for certificate in certificates
             if certificate.contest_id == row['contest_id']
@@ -124,9 +150,28 @@ def get_contests(
             contest_id=row['contest_id'],
             ranking=ranking
         )
-        ranking = []
         data.append(contest)
     return data
+
+
+def get_certified_usernames(
+    cur: mysql.connector.cursor.MySQLCursorDict,
+    contest_id: int
+) -> Set[str]:
+    '''Returns the usernames that already have a certificate for a contest.'''
+    cur.execute('''
+        SELECT
+            i.username
+        FROM
+            Certificates ce
+        INNER JOIN
+            Identities i
+        ON
+            i.identity_id = ce.identity_id
+        WHERE
+            ce.contest_id = %s
+            AND ce.certificate_type = 'contest';''', (contest_id,))
+    return {row['username'] for row in cur.fetchall()}
 
 
 def get_users_ids(

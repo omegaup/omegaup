@@ -5,12 +5,15 @@
 import datetime
 import os
 import random
+import sqlite3
 import string
 import sys
 import time
+from typing import Any, Sequence
 from unittest import mock
 
 import omegaup.api
+import pytest
 
 import test_credentials
 import database.contest
@@ -73,6 +76,75 @@ def test_get_contests_information() -> None:
         )
 
         assert alias in [contest.alias for contest in contests]
+
+
+def test_get_contests_excludes_unfinished_contests() -> None:
+    '''A contest that ends later today is not returned yet.'''
+    now = datetime.datetime(2024, 5, 10, 12, 0, 0)
+    conn = sqlite3.connect(':memory:')
+    conn.row_factory = sqlite3.Row
+    conn.create_function('NOW', 0, lambda: str(now))
+    conn.executescript('''
+        CREATE TABLE Problemsets (problemset_id, scoreboard_url);
+        CREATE TABLE Contests (
+            contest_id, problemset_id, alias, certificate_cutoff,
+            finish_time, certificates_status);
+        CREATE TABLE Problemset_Identities (problemset_id, end_time);
+        INSERT INTO Problemsets VALUES
+            (1, 'url-1'), (2, 'url-2'), (3, 'url-3');
+        INSERT INTO Contests VALUES
+            (1, 1, 'finished', 3, '2024-05-10 11:00:00', 'uninitiated'),
+            (2, 2, 'running', 3, '2024-05-10 13:00:00', 'uninitiated'),
+            (3, 3, 'extended', 3, '2024-05-10 11:00:00', 'uninitiated');
+        INSERT INTO Problemset_Identities VALUES
+            (3, '2024-05-10 13:00:00');
+    ''')
+
+    def execute(query: str, params: Sequence[Any]) -> None:
+        '''Runs the MySQL query in SQLite.'''
+        rows = conn.execute(
+            query.replace('%s', '?'), [str(param) for param in params])
+        mock_cur.__iter__.return_value = iter(rows.fetchall())
+
+    mock_cur = mock.MagicMock()
+    mock_cur.execute.side_effect = execute
+    client = mock.MagicMock()
+    client.contest.scoreboard.return_value.ranking = []
+
+    contests = database.contest.get_contests(
+        cur=mock_cur,
+        date_lower_limit=datetime.datetime(2005, 1, 1),
+        date_upper_limit=now,
+        certificates=[],
+        client=client,
+    )
+    conn.close()
+
+    assert [contest.alias for contest in contests] == ['finished']
+    client.contest.scoreboard.assert_called_once_with(
+        contest_alias='finished', token='url-1')
+
+
+def test_get_contests_propagates_errors_without_accumulator() -> None:
+    '''A scoreboard failure is never silenced if nobody collects it.'''
+    mock_cur = mock.MagicMock()
+    mock_cur.__iter__.return_value = iter([{
+        'certificate_cutoff': 3,
+        'contest_id': 1,
+        'alias': 'contest-1',
+        'scoreboard_url': 'url-1',
+    }])
+    client = mock.MagicMock()
+    client.contest.scoreboard.side_effect = RuntimeError('unavailable')
+
+    with pytest.raises(RuntimeError):
+        database.contest.get_contests(
+            cur=mock_cur,
+            date_lower_limit=datetime.datetime(2005, 1, 1),
+            date_upper_limit=datetime.datetime(2024, 5, 10),
+            certificates=[],
+            client=client,
+        )
 
 
 def test_get_users_ids_empty() -> None:

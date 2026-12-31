@@ -2,7 +2,9 @@
 
 '''test rabbitmq_producer module: publisher confirms.'''
 
-from typing import Any, Tuple, cast
+import json
+
+from typing import Any, List, Optional, Tuple
 
 import pika.exceptions
 import pytest
@@ -100,11 +102,69 @@ def test_batch_continues_and_reports_failed_contests(
             channel=mocker.MagicMock(),
             client=mocker.MagicMock())
 
-    failure = cast(
-        rabbitmq_producer.UnconfirmedPublicationsError, raised.value)
+    failure = raised.value
     assert producer.send_message.call_count == 3
     assert failure.failed_ids == [2]
     assert 'Contest 2 was not confirmed' in caplog.text
+
+
+@pytest.mark.parametrize(
+    'send_results, unconfirmed_ids',
+    [
+        ([None, None], []),
+        ([None, rabbitmq_producer.MessageNotConfirmedError('nack')], [3]),
+    ],
+)  # type: ignore
+def test_batch_continues_and_reports_failed_scoreboards(
+        mocker: pytest_mock.MockerFixture,
+        caplog: pytest.LogCaptureFixture,
+        send_results: List[Optional[Exception]],
+        unconfirmed_ids: List[int]) -> None:
+    '''A failed scoreboard does not stop the other contests.'''
+    mocker.patch(
+        'database.contest.get_all_certificates_for_contests', return_value=[])
+    cur = mocker.MagicMock()
+    cur.__iter__.return_value = iter([
+        {
+            'certificate_cutoff': 1,
+            'contest_id': contest_id,
+            'alias': f'contest-{contest_id}',
+            'scoreboard_url': 'url',
+        } for contest_id in (1, 2, 3)
+    ])
+
+    def scoreboard(*, contest_alias: str, token: str) -> Any:
+        '''Fails only for the second contest.'''
+        assert token == 'url'
+        if contest_alias == 'contest-2':
+            raise RuntimeError('scoreboard unavailable')
+        return mocker.MagicMock(ranking=[
+            mocker.MagicMock(username=f'user-{contest_alias}', place=1)])
+
+    client = mocker.MagicMock()
+    client.contest.scoreboard.side_effect = scoreboard
+    producer = mocker.MagicMock()
+    producer.send_message.side_effect = send_results
+    mocker.patch('rabbitmq_producer.RabbitmqProducer', return_value=producer)
+
+    with pytest.raises(producer_contest.FailedScoreboardsError) as raised:
+        producer_contest.send_contest_message_to_client(
+            cur=cur,
+            channel=mocker.MagicMock(),
+            client=client)
+
+    messages = [
+        json.loads(call.args[0])
+        for call in producer.send_message.call_args_list]
+    assert [message['contest_id'] for message in messages] == [1, 3]
+    assert [message['ranking'] for message in messages] == [
+        [{'username': 'user-contest-1', 'place': '1'}],
+        [{'username': 'user-contest-3', 'place': '1'}],
+    ]
+    failure = raised.value
+    assert failure.failed_ids == [2]
+    assert failure.unconfirmed_ids == unconfirmed_ids
+    assert 'Failed to get the scoreboard of contest 2' in caplog.text
 
 
 def test_batch_without_failures_does_not_raise(
