@@ -85,32 +85,6 @@ class GroupRoles extends \OmegaUp\DAO\Base\GroupRoles {
         );
     }
 
-    public static function hasRole(
-        int $identityId,
-        int $aclId,
-        int $roleId
-    ): bool {
-        $sql = '
-            SELECT
-                COUNT(*) > 0
-            FROM
-                Group_Roles gr
-            INNER JOIN
-                Groups_Identities gi ON gi.group_id = gr.group_id
-            WHERE
-                gi.identity_id = ? AND gr.role_id = ? AND gr.acl_id IN (?, ?);';
-        $params = [
-            $identityId,
-            $roleId,
-            \OmegaUp\Authorization::SYSTEM_ACL,
-            $aclId,
-        ];
-        return boolval(
-            /** @var int|null */
-            \OmegaUp\MySQLConnection::getInstance()->GetOne($sql, $params)
-        );
-    }
-
     /**
      * @return list<array{alias: string, name: string, role: string}>
      */

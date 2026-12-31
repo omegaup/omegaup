@@ -481,6 +481,7 @@ class MySQLConnection {
     public function Execute(string $sql, array $params = []): void {
         $this->Query($sql, $params, MYSQLI_STORE_RESULT);
         $this->_needsFlushing = true;
+        \OmegaUp\Authorization::discardPermissions();
     }
 
     /**
