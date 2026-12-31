@@ -390,6 +390,7 @@ import { types } from '../../api_types';
 import T from '../../lang';
 import * as time from '../../time';
 import * as ui from '../../ui';
+import arena_EphemeralGrader from '../arena/EphemeralGrader.vue';
 import arena_ClarificationList from '../arena/ClarificationList.vue';
 import arena_Runs from '../arena/Runs.vue';
 import arena_RunsForCourses from '../arena/RunsForCourses.vue';
@@ -436,9 +437,7 @@ export interface Tab {
     FontAwesomeIcon,
     'omegaup-problem-solution': problem_soltion,
     'omegaup-arena-clarification-list': arena_ClarificationList,
-    // Loaded on demand because it pulls in Monaco and GoldenLayout.
-    'omegaup-arena-ephemeral-grader': () =>
-      import('../arena/EphemeralGrader.vue'),
+    'omegaup-arena-ephemeral-grader': arena_EphemeralGrader,
     'omegaup-arena-runs': arena_Runs,
     'omegaup-arena-runs-for-courses': arena_RunsForCourses,
     'omegaup-arena-runsubmit-popup': arena_RunSubmitPopup,
