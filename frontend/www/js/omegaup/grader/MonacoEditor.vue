@@ -170,21 +170,17 @@ export default class MonacoEditor extends Vue {
       if (this._detectTimeout) clearTimeout(this._detectTimeout);
       const isPaste =
         e.changes.length > 1 || e.changes.some((c) => c.text.length > 20);
-      if (isPaste) {
-        setTimeout(() => this.detectLanguageImmediate(), 100);
-      } else {
-        this._detectTimeout = setTimeout(
-          () => this.detectLanguageImmediate(),
-          2000,
-        );
-      }
+      this._detectTimeout = setTimeout(
+        () => this.detectLanguageImmediate(),
+        isPaste ? 100 : 2000,
+      );
     });
 
     window.addEventListener('resize', this.onResize);
     this.onResize();
   }
 
-  unmounted(): void {
+  beforeDestroy(): void {
     window.removeEventListener(
       'code-and-language-set',
       this.onCodeAndLanguageSet,
@@ -202,7 +198,18 @@ export default class MonacoEditor extends Vue {
       this.onManualLanguageChange as any,
     );
     window.removeEventListener('resize', this.onResize);
-    if (this._detectTimeout) clearTimeout(this._detectTimeout);
+    if (this._detectTimeout) {
+      clearTimeout(this._detectTimeout);
+      this._detectTimeout = null;
+    }
+    if (this._editor) {
+      this._editor.dispose();
+      this._editor = null;
+    }
+    if (this._model) {
+      this._model.dispose();
+      this._model = null;
+    }
   }
 
   onManualLanguageChange(): void {

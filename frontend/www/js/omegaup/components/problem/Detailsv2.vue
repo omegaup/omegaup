@@ -129,7 +129,6 @@ import T from '../../lang';
 import * as ui from '../../ui';
 import * as time from '../../time';
 
-import arena_EphemeralGrader from '../arena/EphemeralGrader.vue';
 import arena_RunSubmitPopup from '../arena/RunSubmitPopup.vue';
 import arena_Runs from '../arena/Runs.vue';
 import arena_Runsv2 from '../arena/Runsv2.vue';
@@ -159,7 +158,9 @@ export enum PopupDisplayed {
 
 @Component({
   components: {
-    'omegaup-arena-ephemeral-grader': arena_EphemeralGrader,
+    // Loaded on demand because it pulls in Monaco and GoldenLayout.
+    'omegaup-arena-ephemeral-grader': () =>
+      import('../arena/EphemeralGrader.vue'),
     'omegaup-arena-runsubmit-popup': arena_RunSubmitPopup,
     'omegaup-arena-runs': arena_Runs,
     'omegaup-arena-runs-v2': arena_Runsv2,

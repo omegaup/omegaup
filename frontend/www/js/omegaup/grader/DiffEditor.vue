@@ -68,6 +68,23 @@ export default class DiffEditor extends Vue {
     });
   }
 
+  beforeDestroy(): void {
+    // The diff editor does not own its models, so they have to be disposed
+    // explicitly once the editor is gone.
+    if (this._editor) {
+      this._editor.dispose();
+      this._editor = null;
+    }
+    if (this._originalModel) {
+      this._originalModel.dispose();
+      this._originalModel = null;
+    }
+    if (this._modifiedModel) {
+      this._modifiedModel.dispose();
+      this._modifiedModel = null;
+    }
+  }
+
   onResize(): void {
     if (this._editor) {
       this._editor.layout();

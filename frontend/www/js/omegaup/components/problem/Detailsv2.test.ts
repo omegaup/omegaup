@@ -123,7 +123,7 @@ describe('Detailsv2.vue', () => {
     }
   });
 
-  it('Should show the problem tab details', () => {
+  it('Should show the problem tab details', async () => {
     const languages = ['py2', 'py3'];
     const wrapper = mount(problem_Details, {
       propsData: {
@@ -139,6 +139,9 @@ describe('Detailsv2.vue', () => {
       },
       localVue,
     });
+
+    // The grader is an async component, so wait until it gets resolved.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     const problemTab = wrapper.findComponent(BTab);
     expect(problemTab.text()).toContain(problem.title);

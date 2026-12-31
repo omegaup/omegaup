@@ -17,7 +17,7 @@ import {
   trackRun,
   updateRunFallback,
 } from './submissions';
-import { PopupDisplayed } from '../components/problem/Details.vue';
+import { PopupDisplayed } from './popupDisplayed';
 import { navigateToProblem, NavigationType, ScoreMode } from './navigation';
 import {
   CourseClarificationType,

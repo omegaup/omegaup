@@ -129,7 +129,8 @@ import arena_ClarificationList from './ClarificationList.vue';
 import arena_NavbarProblems from './NavbarProblems.vue';
 import arena_Summary from './Summary.vue';
 import omegaup_Markdown from '../Markdown.vue';
-import problem_Details, { PopupDisplayed } from '../problem/Details.vue';
+import { PopupDisplayed } from '../../arena/popupDisplayed';
+import problem_Details from '../problem/Details.vue';
 import { ContestClarificationType } from '../../arena/clarifications';
 import { SubmissionRequest } from '../../arena/submissions';
 
