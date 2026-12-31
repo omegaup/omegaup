@@ -8,10 +8,26 @@ namespace OmegaUp;
  */
 class Authorization {
     /**
-     * Cache for the system admin privilege. This is used sort of frequently.
-     * @var null|bool
+     * Roles granted to each identity in each ACL, either directly or through
+     * a group. An ACL that was looked up and grants nothing has an empty entry.
+     *
+     * This and the two arrays below only live for the duration of a request,
+     * and are discarded by discardPermissions() after any write.
+     * @var array<int, array<int, array<int, true>>>
      */
-    private static $_isSystemAdmin = null;
+    private static $_roles = [];
+
+    /**
+     * Owner of each ACL, or null if the ACL does not exist.
+     * @var array<int, int|null>
+     */
+    private static $_aclOwners = [];
+
+    /**
+     * Whether an identity belongs to a group, indexed by group and identity.
+     * @var array<int, array<int, bool>>
+     */
+    private static $_groupMemberships = [];
 
     /**
      * Cache for system group for quality reviewers.
@@ -105,22 +121,35 @@ class Authorization {
 
     public static function canViewSubmission(
         \OmegaUp\DAO\VO\Identities $identity,
-        \OmegaUp\DAO\VO\Submissions $submission
+        \OmegaUp\DAO\VO\Submissions $submission,
+        ?\OmegaUp\DAO\VO\Problems $problem = null,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset = null
     ): bool {
         return (
             $submission->identity_id === $identity->identity_id  ||
-            self::canEditSubmission($identity, $submission)
+            self::canEditSubmission(
+                $identity,
+                $submission,
+                $problem,
+                $problemset
+            )
         );
     }
 
+    /**
+     * The problem and problemset of the submission are optional, and only need
+     * to be passed when they are already loaded, to avoid getting them again.
+     */
     public static function canEditSubmission(
         \OmegaUp\DAO\VO\Identities $identity,
-        \OmegaUp\DAO\VO\Submissions $submission
+        \OmegaUp\DAO\VO\Submissions $submission,
+        ?\OmegaUp\DAO\VO\Problems $problem = null,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset = null
     ): bool {
         if (is_null($submission->problem_id)) {
             return false;
         }
-        $problem = \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
+        $problem ??= \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
         if (is_null($problem)) {
             return false;
         }
@@ -131,7 +160,7 @@ class Authorization {
         }
 
         if (!is_null($submission->problemset_id)) {
-            $problemset = \OmegaUp\DAO\Problemsets::getByPK(
+            $problemset ??= \OmegaUp\DAO\Problemsets::getByPK(
                 $submission->problemset_id
             );
             if (!is_null($problemset)) {
@@ -377,29 +406,101 @@ class Authorization {
         int $acl_id,
         int $role_id
     ): bool {
+        $identityId = intval($identity->identity_id);
+        self::loadRoles($identityId, [$acl_id]);
+        // Roles in the system ACL apply to every other ACL.
         return (
-            \OmegaUp\DAO\GroupRoles::hasRole(
-                intval($identity->identity_id),
-                $acl_id,
-                $role_id
-            ) ||
-            \OmegaUp\DAO\UserRoles::hasRole(
-                intval($identity->identity_id),
-                $acl_id,
-                $role_id
-            )
+            isset(self::$_roles[$identityId][self::SYSTEM_ACL][$role_id]) ||
+            isset(self::$_roles[$identityId][$acl_id][$role_id])
         );
     }
 
-    public static function isSystemAdmin(\OmegaUp\DAO\VO\Identities $identity): bool {
-        if (is_null(self::$_isSystemAdmin)) {
-            self::$_isSystemAdmin = self::hasRole(
-                $identity,
-                self::SYSTEM_ACL,
-                self::ADMIN_ROLE
-            );
+    /**
+     * Loads everything that is needed to authorize an identity against several
+     * ACLs at once. Call this before checking permissions in a loop, so that
+     * the number of queries does not depend on the number of elements.
+     *
+     * @param list<int|null> $aclIds
+     */
+    public static function preload(
+        \OmegaUp\DAO\VO\Identities $identity,
+        array $aclIds
+    ): void {
+        $aclIds = array_values(array_unique(array_filter(
+            $aclIds,
+            fn (?int $aclId) => !is_null($aclId)
+        )));
+        if (empty($aclIds)) {
+            return;
         }
-        return self::$_isSystemAdmin;
+        self::loadRoles(intval($identity->identity_id), $aclIds);
+        self::loadAclOwners($aclIds);
+    }
+
+    /**
+     * @param list<int> $aclIds
+     */
+    private static function loadRoles(int $identityId, array $aclIds): void {
+        $missing = [];
+        foreach ([self::SYSTEM_ACL, ...$aclIds] as $aclId) {
+            if (!isset(self::$_roles[$identityId][$aclId])) {
+                $missing[$aclId] = [];
+            }
+        }
+        if (empty($missing)) {
+            return;
+        }
+        foreach (
+            \OmegaUp\DAO\UserRoles::getRolesForIdentity(
+                $identityId,
+                array_keys($missing)
+            ) as $row
+        ) {
+            $missing[$row['acl_id']][$row['role_id']] = true;
+        }
+        self::$_roles[$identityId] = (
+            (self::$_roles[$identityId] ?? []) + $missing
+        );
+    }
+
+    /**
+     * @param list<int> $aclIds
+     */
+    private static function loadAclOwners(array $aclIds): void {
+        $missing = [];
+        foreach ($aclIds as $aclId) {
+            if (!array_key_exists($aclId, self::$_aclOwners)) {
+                $missing[$aclId] = null;
+            }
+        }
+        if (empty($missing)) {
+            return;
+        }
+        foreach (
+            \OmegaUp\DAO\ACLs::getOwners(array_keys($missing)) as $row
+        ) {
+            $missing[$row['acl_id']] = $row['owner_id'];
+        }
+        self::$_aclOwners += $missing;
+    }
+
+    /**
+     * Discards the permissions that have been loaded. MySQLConnection calls
+     * this after every write, since any of them could change the permissions,
+     * so callers do not need to do it.
+     */
+    public static function discardPermissions(): void {
+        self::$_roles = [];
+        self::$_aclOwners = [];
+        self::$_groupMemberships = [];
+    }
+
+    public static function isSystemAdmin(\OmegaUp\DAO\VO\Identities $identity): bool {
+        return self::hasRole(
+            $identity,
+            self::SYSTEM_ACL,
+            self::ADMIN_ROLE
+        );
     }
 
     public static function isQualityReviewer(\OmegaUp\DAO\VO\Identities $identity): bool {
@@ -590,11 +691,9 @@ class Authorization {
         \OmegaUp\DAO\VO\Identities $identity,
         int $aclId
     ): bool {
-        $acl = \OmegaUp\DAO\ACLs::getByPK($aclId);
-        if (is_null($acl)) {
-            return false;
-        }
-        return $acl->owner_id == $identity->user_id;
+        self::loadAclOwners([$aclId]);
+        $ownerId = self::$_aclOwners[$aclId];
+        return !is_null($ownerId) && $ownerId === $identity->user_id;
     }
 
     /**
@@ -617,10 +716,12 @@ class Authorization {
         if (self::isSystemAdmin($identity)) {
             return true;
         }
-        return \OmegaUp\DAO\GroupsIdentities::existsByPK(
-            $group->group_id,
-            $identity->identity_id
+        $groupId = intval($group->group_id);
+        $identityId = intval($identity->identity_id);
+        self::$_groupMemberships[$groupId][$identityId] ??= (
+            \OmegaUp\DAO\GroupsIdentities::existsByPK($groupId, $identityId)
         );
+        return self::$_groupMemberships[$groupId][$identityId];
     }
 
     public static function isCourseCurator(\OmegaUp\DAO\VO\Identities $identity): bool {
@@ -639,7 +740,7 @@ class Authorization {
     }
 
     public static function clearCacheForTesting(): void {
-        self::$_isSystemAdmin = null;
+        self::discardPermissions();
         self::$_qualityReviewerGroup = null;
         self::$_mentorGroup = null;
         self::$_supportGroup = null;

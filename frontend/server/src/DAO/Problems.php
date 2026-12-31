@@ -13,6 +13,31 @@ namespace OmegaUp\DAO;
  */
 class Problems extends \OmegaUp\DAO\Base\Problems {
     /**
+     * Returns several problems, indexed by problem_id.
+     *
+     * @param list<int> $keys
+     * @return array<int, \OmegaUp\DAO\VO\Problems>
+     */
+    final public static function getByPKs(array $keys): array {
+        if (empty($keys)) {
+            return [];
+        }
+        $placeholders = join(',', array_fill(0, count($keys), '?'));
+        $sql = 'SELECT ' . \OmegaUp\DAO\DAO::getFields(
+            \OmegaUp\DAO\VO\Problems::FIELD_NAMES,
+            'Problems'
+        ) . " FROM Problems WHERE problem_id IN ({$placeholders});";
+
+        /** @var list<array{accepted: int, acl_id: int, alias: string, allow_user_add_tags: bool, commit: string, creation_date: \OmegaUp\Timestamp, current_version: string, deprecated: bool, difficulty: float|null, difficulty_histogram: null|string, email_clarifications: bool, input_limit: int, languages: string, order: string, problem_id: int, quality: float|null, quality_histogram: null|string, quality_seal: bool, show_diff: string, source: null|string, submissions: int, title: string, visibility: int, visits: int}> */
+        $rows = \OmegaUp\MySQLConnection::getInstance()->GetAll($sql, $keys);
+        $result = [];
+        foreach ($rows as $row) {
+            $result[$row['problem_id']] = new \OmegaUp\DAO\VO\Problems($row);
+        }
+        return $result;
+    }
+
+    /**
      * @param list<string> $tags
      */
     private static function addTagFilter(

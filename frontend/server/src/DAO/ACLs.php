@@ -50,4 +50,23 @@ class ACLs extends \OmegaUp\DAO\Base\ACLs {
             'users' => [],
         ], $rows);
     }
+
+    /**
+     * @param non-empty-list<int> $aclIds
+     * @return list<array{acl_id: int, owner_id: int}>
+     */
+    public static function getOwners(array $aclIds): array {
+        $placeholders = join(',', array_fill(0, count($aclIds), '?'));
+        /** @var list<array{acl_id: int, owner_id: int}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            "SELECT
+                a.acl_id,
+                a.owner_id
+            FROM
+                ACLs a
+            WHERE
+                a.acl_id IN ({$placeholders});",
+            $aclIds
+        );
+    }
 }

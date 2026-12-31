@@ -1138,6 +1138,125 @@ class Run extends \OmegaUp\Controllers\Controller {
             )
         );
 
+        $contest = null;
+        $problemset = null;
+        if (!is_null($submission->problemset_id)) {
+            $problemset = \OmegaUp\DAO\Problemsets::getByPK(
+                $submission->problemset_id
+            );
+        }
+        if (!is_null($problemset) && !is_null($problemset->contest_id)) {
+            $contest = \OmegaUp\DAO\Contests::getByPK($problemset->contest_id);
+        }
+
+        $problem = is_null($submission->problem_id)
+            ? null
+            : \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
+
+        return self::getDetails(
+            $r->identity,
+            $submission,
+            $run,
+            $problem,
+            $problemset,
+            $contest,
+            fn () => \OmegaUp\DAO\SubmissionFeedback::getSubmissionFeedback(
+                $submission
+            )
+        );
+    }
+
+    /**
+     * Gets the details of several runs, indexed by guid. This returns the same
+     * as apiDetails(), except for the source code, that is left empty. Runs,
+     * problems, feedback, problemsets and contests are loaded in batches.
+     *
+     * @param list<string> $guids
+     * @return array<string, RunDetails>
+     */
+    public static function getDetailsForRuns(
+        \OmegaUp\DAO\VO\Identities $identity,
+        array $guids
+    ): array {
+        $submissions = \OmegaUp\DAO\Submissions::getByGuids($guids);
+        $ids = fn (string $field, array $objects): array => array_values(
+            array_unique(array_filter(array_column($objects, $field)))
+        );
+        $runs = \OmegaUp\DAO\Runs::getByPKs(
+            $ids('current_run_id', $submissions)
+        );
+        $problems = \OmegaUp\DAO\Problems::getByPKs(
+            $ids('problem_id', $submissions)
+        );
+        $feedback = \OmegaUp\DAO\SubmissionFeedback::getFeedbackForSubmissions(
+            $ids('submission_id', $submissions)
+        );
+
+        $problemsets = \OmegaUp\DAO\Problemsets::getByPKs(
+            $ids('problemset_id', $submissions)
+        );
+        $contestsById = \OmegaUp\DAO\Contests::getByPKs(
+            $ids('contest_id', $problemsets)
+        );
+        $contests = [];
+        foreach ($problemsets as $problemsetId => $problemset) {
+            if (!is_null($problemset->contest_id)) {
+                $contests[$problemsetId] = $contestsById[$problemset->contest_id] ?? null;
+            }
+        }
+        \OmegaUp\Authorization::preload(
+            $identity,
+            array_merge(
+                array_column($problems, 'acl_id'),
+                array_column($problemsets, 'acl_id')
+            )
+        );
+
+        /** @var array<string, null|string> */
+        $showRunDetails = [];
+        $details = [];
+        foreach ($guids as $guid) {
+            $submission = $submissions[$guid] ?? null;
+            $run = $runs[$submission?->current_run_id ?? 0] ?? null;
+            if (is_null($submission) || is_null($run)) {
+                throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
+            }
+            $problemId = $submission->problem_id ?? 0;
+            $problemsetId = $submission->problemset_id ?? 0;
+            $details[$guid] = self::getDetails(
+                $identity,
+                $submission,
+                $run,
+                $problems[$problemId] ?? null,
+                $problemsets[$problemsetId] ?? null,
+                $contests[$problemsetId] ?? null,
+                fn () => $feedback[$submission->submission_id ?? 0] ?? [],
+                $showRunDetails["{$problemsetId}:{$problemId}"],
+                withSource: false
+            );
+        }
+        return $details;
+    }
+
+    /**
+     * @param callable():list<array{author: string, author_classname: string, date: \OmegaUp\Timestamp, feedback: string, feedback_thread?: list<SubmissionFeedbackThread>, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int}> $getFeedback
+     * @param null|string $showRunDetails Result of shouldShowRunDetails(). It
+     * only depends on the problem and the contest, so callers that need the
+     * details of many runs can keep it between calls.
+     *
+     * @return RunDetails
+     */
+    private static function getDetails(
+        \OmegaUp\DAO\VO\Identities $identity,
+        \OmegaUp\DAO\VO\Submissions $submission,
+        \OmegaUp\DAO\VO\Runs $run,
+        ?\OmegaUp\DAO\VO\Problems $problem,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset,
+        ?\OmegaUp\DAO\VO\Contests $contest,
+        callable $getFeedback,
+        ?string &$showRunDetails = null,
+        bool $withSource = true
+    ): array {
         if (is_null($submission->problem_id)) {
             throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
         }
@@ -1146,27 +1265,16 @@ class Run extends \OmegaUp\Controllers\Controller {
             throw new \OmegaUp\Exceptions\NotFoundException('runNotFound');
         }
 
-        $problem = \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
         if (is_null($problem) || is_null($problem->alias)) {
             throw new \OmegaUp\Exceptions\NotFoundException('problemNotFound');
         }
 
-        $problemset = null;
-        if (!is_null($submission->problemset_id)) {
-            $problemset = \OmegaUp\DAO\Problemsets::getByPK(
-                $submission->problemset_id
-            );
-        }
-
-        $contest = null;
-        if (!is_null($problemset) && !is_null($problemset->contest_id)) {
-            $contest = \OmegaUp\DAO\Contests::getByPK($problemset->contest_id);
-        }
-
         if (
             !\OmegaUp\Authorization::canViewSubmission(
-                $r->identity,
-                $submission
+                $identity,
+                $submission,
+                $problem,
+                $problemset
             )
         ) {
             throw new \OmegaUp\Exceptions\ForbiddenAccessException(
@@ -1177,29 +1285,33 @@ class Run extends \OmegaUp\Controllers\Controller {
         // Get the source
         $response = [
             'admin' => \OmegaUp\Authorization::isProblemAdmin(
-                $r->identity,
+                $identity,
                 $problem
             ),
             'guid' => strval($submission->guid),
             'language' => strval($submission->language),
             'alias' => strval($problem->alias),
-            'feedback' => \OmegaUp\DAO\SubmissionFeedback::getSubmissionFeedback(
-                $submission
-            ),
+            'feedback' => $getFeedback(),
         ];
 
-        $showRunDetails = !$response['admin'] ? self::shouldShowRunDetails(
-            $r->identity->identity_id,
-            $problem,
-            $contest
-        ) : 'detailed';
+        if ($response['admin']) {
+            $showDetails = true;
+        } else {
+            $showRunDetails ??= self::shouldShowRunDetails(
+                intval($identity->identity_id),
+                $problem,
+                $contest
+            );
+            $showDetails = $showRunDetails !== 'none';
+        }
 
         // Get the details, compile error, logs, etc.
         $details = self::getOptionalRunDetails(
             $submission,
             $run,
             $contest,
-            showDetails: $showRunDetails !== 'none'
+            showDetails: $showDetails,
+            withSource: $withSource
         );
 
         $response['source'] = $details['source'];
@@ -1438,12 +1550,15 @@ class Run extends \OmegaUp\Controllers\Controller {
         \OmegaUp\DAO\VO\Submissions $submission,
         \OmegaUp\DAO\VO\Runs $run,
         ?\OmegaUp\DAO\VO\Contests $contest,
-        bool $showDetails
+        bool $showDetails,
+        bool $withSource = true
     ): array {
         $response = [];
 
         /** @psalm-suppress TypeDoesNotContainType this can be defined to true sometimes. */
-        if (OMEGAUP_LOCKDOWN) {
+        if (!$withSource) {
+            $response['source'] = '';
+        } elseif (OMEGAUP_LOCKDOWN) {
             $response['source'] = 'lockdownDetailsDisabled';
         } else {
             $response['source'] = \OmegaUp\Controllers\Submission::getSource(

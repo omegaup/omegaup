@@ -22,17 +22,35 @@ class SubmissionFeedback extends \OmegaUp\DAO\Base\SubmissionFeedback {
     public static function getSubmissionFeedback(
         \OmegaUp\DAO\VO\Submissions $submission
     ) {
-        $sql = '
+        $submissionId = intval($submission->submission_id);
+        return self::getFeedbackForSubmissions(
+            [$submissionId]
+        )[$submissionId] ?? [];
+    }
+
+    /**
+     * @param list<int> $submissionIds
+     * @return array<int, list<array{author: string, author_classname: string, date: \OmegaUp\Timestamp, feedback: string, feedback_thread?: list<SubmissionFeedbackThread>, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int}>>
+     */
+    public static function getFeedbackForSubmissions(
+        array $submissionIds
+    ): array {
+        if (empty($submissionIds)) {
+            return [];
+        }
+        $placeholders = join(',', array_fill(0, count($submissionIds), '?'));
+        $sql = "
             SELECT
+                s.submission_id,
                 sf.submission_feedback_id,
                 i.username as author,
-                IFNULL(ur.classname, "user-rank-unranked") AS author_classname,
+                IFNULL(ur.classname, 'user-rank-unranked') AS author_classname,
                 sf.feedback,
                 sf.range_bytes_start,
                 sf.range_bytes_end,
                 sf.date,
                 i2.username as author_thread,
-                IFNULL(ur2.classname, "user-rank-unranked") AS author_classname_thread,
+                IFNULL(ur2.classname, 'user-rank-unranked') AS author_classname_thread,
                 sft.submission_feedback_thread_id,
                 sft.contents AS feedback_thread,
                 sft.date AS date_thread
@@ -51,18 +69,18 @@ class SubmissionFeedback extends \OmegaUp\DAO\Base\SubmissionFeedback {
             LEFT JOIN
                 User_Rank ur2 ON ur2.user_id = i2.user_id
             WHERE
-                s.submission_id = ?
-        ';
+                s.submission_id IN ({$placeholders})
+        ";
 
-        /** @var list<array{author: string, author_classname: string, author_classname_thread: string, author_thread: null|string, date: \OmegaUp\Timestamp, date_thread: \OmegaUp\Timestamp|null, feedback: string, feedback_thread: null|string, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int, submission_feedback_thread_id: int|null}> */
+        /** @var list<array{author: string, author_classname: string, author_classname_thread: string, author_thread: null|string, date: \OmegaUp\Timestamp, date_thread: \OmegaUp\Timestamp|null, feedback: string, feedback_thread: null|string, range_bytes_end: int|null, range_bytes_start: int|null, submission_feedback_id: int, submission_feedback_thread_id: int|null, submission_id: int}> */
         $rs = \OmegaUp\MySQLConnection::getInstance()->GetAll(
             $sql,
-            [
-               $submission->submission_id
-            ]
+            $submissionIds
         );
         $feedback = [];
+        $submissionIdByFeedback = [];
         foreach ($rs as $row) {
+            $submissionIdByFeedback[$row['submission_feedback_id']] = $row['submission_id'];
             if (!isset($feedback[$row['submission_feedback_id']])) {
                 $feedback[$row['submission_feedback_id']] = [
                     'submission_feedback_id' => $row['submission_feedback_id'],
@@ -96,10 +114,9 @@ class SubmissionFeedback extends \OmegaUp\DAO\Base\SubmissionFeedback {
         }
 
         $feedbackWithThread = [];
-        foreach ($feedback as $row) {
-            $feedbackWithThread[] = $row;
+        foreach ($feedback as $feedbackId => $row) {
+            $feedbackWithThread[$submissionIdByFeedback[$feedbackId]][] = $row;
         }
-
         return $feedbackWithThread;
     }
 
