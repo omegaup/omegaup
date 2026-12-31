@@ -797,16 +797,8 @@ export function assignMissingPoints(
     });
 
     if (groupAutoPoints) {
-      if (casesPoints >= _group.points) {
-        _group.points = casesPoints;
-      } else if (casesPoints < _group.points && notDefinedCount === 0) {
-        _group.points = casesPoints;
-      } else {
-        _group.points = 100;
-      }
-      if (_group.points === 0 && notDefinedCount != 0) {
-        _group.points = 100;
-      }
+      _group.points =
+        notDefinedCount === 0 ? casesPoints : Math.max(casesPoints, 100);
       const remainingAssignablePoints = _group.points - casesPoints;
       _group.cases.forEach((_case) => {
         if (_case.autoPoints) {
@@ -816,7 +808,10 @@ export function assignMissingPoints(
     }
     if (!groupAutoPoints && !fixPoints) {
       if (notDefinedCount > 0) {
-        const remainingAssignablePoints = _group.points - casesPoints;
+        const remainingAssignablePoints = Math.max(
+          _group.points - casesPoints,
+          0,
+        );
         _group.cases.forEach((_case) => {
           if (_case.autoPoints) {
             _case.points = remainingAssignablePoints / notDefinedCount;
@@ -837,6 +832,11 @@ export function assignMissingPoints(
             if (_case.autoPoints) {
               _case.points = remainingAssignablePoints / notDefinedCount;
             }
+          });
+        } else if (casesPoints === 0) {
+          // There is no ratio to keep, so all the cases get the same points.
+          _group.cases.forEach((_case) => {
+            _case.points = _group.points / _group.cases.length;
           });
         } else {
           const distributionRatio = _group.points / casesPoints;
