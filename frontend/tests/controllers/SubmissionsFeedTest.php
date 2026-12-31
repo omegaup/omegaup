@@ -122,6 +122,59 @@ class SubmissionsFeedTest extends \OmegaUp\Test\ControllerTestCase {
         );
     }
 
+    public function testSubmissionsFeedPagesSkipHiddenSubmissions() {
+        $problem = \OmegaUp\Test\Factories\Problem::createProblem();
+
+        $visibleGuids = [];
+        foreach ([false, false, true, false, true, false] as $isPrivate) {
+            ['identity' => $identity] = \OmegaUp\Test\Factories\User::createUser(
+                new \OmegaUp\Test\Factories\UserParams([
+                    'isPrivate' => $isPrivate,
+                ])
+            );
+            $runData = \OmegaUp\Test\Factories\Run::createRunToProblem(
+                $problem,
+                $identity
+            );
+            \OmegaUp\Test\Factories\Run::gradeRun($runData);
+            if (!$isPrivate) {
+                $visibleGuids[] = $runData['response']['guid'];
+            }
+        }
+        // The feed is sorted by submission_id, even if the times disagree.
+        \OmegaUp\Test\Factories\Run::updateRunTime(
+            $visibleGuids[3],
+            new \OmegaUp\Timestamp(\OmegaUp\Time::get() - 3600)
+        );
+
+        $pages = [];
+        foreach ([1, 2, 3] as $page) {
+            $submissions = \OmegaUp\DAO\Submissions::getLatestSubmissions(
+                page: $page,
+                rowsPerPage: 3
+            );
+            $pages[] = array_column($submissions, 'guid');
+            foreach ($submissions as $submission) {
+                $this->assertSame(
+                    $problem['problem']->alias,
+                    $submission['alias']
+                );
+                $this->assertSame(
+                    'user-rank-unranked',
+                    $submission['classname']
+                );
+            }
+        }
+        $this->assertSame(
+            [
+                [$visibleGuids[3], $visibleGuids[2], $visibleGuids[1]],
+                [$visibleGuids[0]],
+                [],
+            ],
+            $pages
+        );
+    }
+
     public function testSubmissionsFeedForUser() {
         ['user' => $user, 'identity' => $identity] = \OmegaUp\Test\Factories\User::createUser();
         $problem = \OmegaUp\Test\Factories\Problem::createProblem();
