@@ -209,6 +209,10 @@ describe('Sidebar.vue', () => {
       wrapper.vm.groups.find((_group) => _group.groupID === newGroup.groupID)
         ?.points,
     ).toBe(modifiedPoints);
+    expect(
+      wrapper.vm.groups.find((_group) => _group.groupID === newGroup.groupID)
+        ?.autoPoints,
+    ).toBe(false);
   });
 
   it('Should download a group', async () => {

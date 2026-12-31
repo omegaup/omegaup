@@ -288,6 +288,128 @@ describe('cases.ts', () => {
     expect(store.state.casesStore.groups[0].cases[1].points).toBe(70);
     expect(store.state.casesStore.groups[0].cases[2].points).toBe(20);
   });
+  describe('Editing points', () => {
+    const addGroupWithCases = (
+      group: { points: number; autoPoints: boolean },
+      cases: { name: string; points: number; autoPoints: boolean }[],
+    ) => {
+      const newGroup = generateGroup({ name: 'group1', ...group });
+      store.commit('casesStore/addGroup', newGroup);
+      for (const case_ of cases) {
+        addCase(newGroup.groupID, case_.name, case_.points, case_.autoPoints);
+      }
+      return newGroup.groupID;
+    };
+    const addCase = (
+      groupID: string,
+      name: string,
+      points: number,
+      autoPoints: boolean,
+    ) =>
+      store.commit('casesStore/addCase', {
+        ...generateCase({ name, groupID }),
+        points,
+        autoPoints,
+      });
+    const updateCase = (
+      oldGroupID: string,
+      name: string,
+      changes: Partial<CaseRequest>,
+    ) => {
+      const {
+        caseID,
+        groupID,
+        points,
+        autoPoints,
+      } = store.state.casesStore.groups
+        .find((group) => group.groupID === oldGroupID)
+        ?.cases.find((case_) => case_.name === name) as CaseRequest;
+      store.commit('casesStore/updateCase', [
+        oldGroupID,
+        { caseID, groupID, name, points, autoPoints, ...changes },
+      ]);
+    };
+    const casePoints = (groupIndex = 0) =>
+      store.state.casesStore.groups[groupIndex].cases.map(
+        ({ points }) => points,
+      );
+
+    it('Should keep the points set for a case when another case is added', () => {
+      const groupID = addGroupWithCases({ points: 100, autoPoints: true }, [
+        { name: 'case1', points: 0, autoPoints: true },
+        { name: 'case2', points: 0, autoPoints: true },
+      ]);
+      expect(casePoints()).toEqual([50, 50]);
+
+      updateCase(groupID, 'case1', { points: 30, autoPoints: false });
+      expect(casePoints()).toEqual([30, 70]);
+
+      addCase(groupID, 'case3', 0, true);
+      expect(casePoints()).toEqual([30, 35, 35]);
+    });
+
+    it('Should assign points to a case changed to automatic points', () => {
+      const groupID = addGroupWithCases({ points: 100, autoPoints: false }, [
+        { name: 'case1', points: 40, autoPoints: false },
+        { name: 'case2', points: 60, autoPoints: false },
+      ]);
+
+      updateCase(groupID, 'case1', { points: 0, autoPoints: true });
+      expect(casePoints()).toEqual([40, 60]);
+      expect(store.state.casesStore.groups[0].cases[0].autoPoints).toBe(true);
+    });
+
+    it('Should keep the points set for a case that is moved to another group', () => {
+      const groupID = addGroupWithCases({ points: 100, autoPoints: true }, [
+        { name: 'case1', points: 0, autoPoints: true },
+      ]);
+      const otherGroup = generateGroup({
+        name: 'group2',
+        points: 100,
+        autoPoints: true,
+      });
+      store.commit('casesStore/addGroup', otherGroup);
+      addCase(otherGroup.groupID, 'case2', 0, true);
+
+      updateCase(groupID, 'case1', {
+        groupID: otherGroup.groupID,
+        points: 30,
+        autoPoints: false,
+      });
+      expect(casePoints(1)).toEqual([70, 30]);
+    });
+
+    it('Should keep the points set for a case that is taken out of its group', () => {
+      const groupID = addGroupWithCases({ points: 100, autoPoints: true }, [
+        { name: 'case1', points: 0, autoPoints: true },
+        { name: 'case2', points: 0, autoPoints: true },
+      ]);
+
+      updateCase(groupID, 'case1', {
+        groupID: UUID_NIL,
+        points: 30,
+        autoPoints: false,
+      });
+      expect(casePoints(0)).toEqual([100]);
+      expect(casePoints(1)).toEqual([30]);
+      expect(store.state.casesStore.groups[1].cases[0].autoPoints).toBe(false);
+    });
+
+    it('Should keep the points set for a group when a case is added', () => {
+      const groupID = addGroupWithCases({ points: 100, autoPoints: true }, [
+        { name: 'case1', points: 0, autoPoints: true },
+        { name: 'case2', points: 0, autoPoints: true },
+      ]);
+
+      store.commit('casesStore/updateGroup', [groupID, 'group1', 60, false]);
+      expect(casePoints()).toEqual([30, 30]);
+
+      addCase(groupID, 'case3', 0, true);
+      expect(store.state.casesStore.groups[0].points).toBe(60);
+      expect(casePoints()).toEqual([20, 20, 20]);
+    });
+  });
+
   it('Should create multiple ungrouped cases', () => {
     const multipleCaseRequest: MultipleCaseAddRequest = {
       groupID: UUID_NIL,
