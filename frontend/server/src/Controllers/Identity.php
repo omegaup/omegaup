@@ -558,7 +558,7 @@ class Identity extends \OmegaUp\Controllers\Controller {
                     );
 
                     foreach ($selfGeneratedIdentities as $selfGeneratedIdentity) {
-                        $newIdentity = self::createIdentity(
+                        $memberIdentity = self::createIdentity(
                             $selfGeneratedIdentity['username'],
                             name: null,
                             password: $selfGeneratedIdentity['password'],
@@ -572,14 +572,13 @@ class Identity extends \OmegaUp\Controllers\Controller {
                             $selfGeneratedIdentity['username']
                         );
                         if (is_null($preexistingIdentity)) {
-                            \OmegaUp\DAO\Identities::create($newIdentity);
+                            \OmegaUp\DAO\Identities::create($memberIdentity);
                         } else {
-                            $preexistingIdentity->password = $newIdentity->password;
+                            $preexistingIdentity->password = $memberIdentity->password;
 
                             \OmegaUp\DAO\Identities::update(
                                 $preexistingIdentity
                             );
-                            $newIdentity = $preexistingIdentity;
                         }
                     }
                     \OmegaUp\DAO\TeamUsers::createTeamUsersBulk(
