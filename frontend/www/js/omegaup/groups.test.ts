@@ -10,9 +10,9 @@ import T from './lang';
 import * as ui from './ui';
 
 describe('groups_utils', () => {
-  describe('generatePassword', () => {
-    const simplePasswordLength = 8;
+  const simplePasswordLength = 8;
 
+  describe('generatePassword', () => {
     it('Should be human-readable (greater than 8 characters)', () => {
       const password = generateHumanReadablePassword();
       expect(password.length).toBeGreaterThan(simplePasswordLength);
@@ -76,13 +76,23 @@ describe('groups_utils', () => {
     });
 
     describe('with window.crypto', () => {
-      const originalCrypto = window.crypto;
+      const originalCrypto = Object.getOwnPropertyDescriptor(window, 'crypto');
+
+      function mockCrypto(nextByte: () => number): void {
+        Object.defineProperty(window, 'crypto', {
+          configurable: true,
+          value: {
+            getRandomValues: (array: Uint8Array): Uint8Array =>
+              array.fill(nextByte()),
+          },
+        });
+      }
 
       afterEach(() => {
-        if (typeof originalCrypto === 'undefined') {
-          delete (window as any).crypto;
+        if (originalCrypto) {
+          Object.defineProperty(window, 'crypto', originalCrypto);
         } else {
-          (window as any).crypto = originalCrypto;
+          Reflect.deleteProperty(window, 'crypto');
         }
       });
 
@@ -91,16 +101,11 @@ describe('groups_utils', () => {
         // characters to be equally likely. Byte 240 would map to 'a' if it
         // were accepted.
         let callCount = 0;
-        (window as any).crypto = {
-          getRandomValues: (arr: Uint8Array) => {
-            arr.fill(callCount++ === 0 ? 240 : 1);
-            return arr;
-          },
-        };
+        mockCrypto(() => (callCount++ === 0 ? 240 : 1));
 
         const password = generatePassword();
 
-        expect(password).toBe('cccccccc');
+        expect(password).toBe('c'.repeat(simplePasswordLength));
         expect(callCount).toBe(2);
       });
 
@@ -109,12 +114,7 @@ describe('groups_utils', () => {
         // bytes were rejected at once it could return a password shorter
         // than 8 characters.
         let callCount = 0;
-        (window as any).crypto = {
-          getRandomValues: (arr: Uint8Array) => {
-            arr.fill(callCount++ < 2 ? 255 : 0);
-            return arr;
-          },
-        };
+        mockCrypto(() => (callCount++ < 2 ? 255 : 0));
 
         const password = generatePassword();
 
