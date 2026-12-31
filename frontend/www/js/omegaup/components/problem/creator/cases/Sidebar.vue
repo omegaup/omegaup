@@ -450,7 +450,8 @@ export default class Sidebar extends Vue {
     groupID,
     newName,
     newPoints,
-  ]: [GroupID, string, number]) => void;
+    newAutoPoints,
+  ]: [GroupID, string, number, boolean]) => void;
   @casesStore.Getter('getStringifiedLinesFromCaseGroupID')
   getStringifiedLinesFromCaseGroupID!: (caseGroupID: CaseGroupID) => string;
 
@@ -502,6 +503,7 @@ export default class Sidebar extends Vue {
       groupID,
       this.editGroupName[groupID],
       this.editGroupPoints[groupID],
+      this.editGroupAutoPoints[groupID],
     ]);
   }
 

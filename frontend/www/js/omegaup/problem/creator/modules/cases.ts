@@ -77,7 +77,12 @@ export const casesStore: Module<CasesState, RootState> = {
     },
     updateGroup(
       state,
-      [groupID, newName, newPoints]: [GroupID, string, number],
+      [groupID, newName, newPoints, newAutoPoints]: [
+        GroupID,
+        string,
+        number,
+        boolean,
+      ],
     ) {
       const targetGroup = state.groups.find(
         (_group) => _group.groupID === groupID,
@@ -85,6 +90,8 @@ export const casesStore: Module<CasesState, RootState> = {
       if (!targetGroup) return;
       targetGroup.name = newName;
       targetGroup.points = newPoints;
+      targetGroup.autoPoints = newAutoPoints;
+      state = assignMissingPoints(state);
     },
     addCase(state, caseRequest: CaseRequest) {
       if (caseRequest.groupID === UUID_NIL) {
@@ -240,14 +247,17 @@ export const casesStore: Module<CasesState, RootState> = {
         caseToEdit.name = updateCaseRequest.name;
         caseToEdit.groupID = groupID;
         caseToEdit.points = updateCaseRequest.points;
+        caseToEdit.autoPoints = updateCaseRequest.autoPoints;
         state.groups.push(newGroup);
         state = assignMissingPoints(state);
         return;
       }
       caseToEdit.name = updateCaseRequest.name;
       caseToEdit.points = updateCaseRequest.points;
+      caseToEdit.autoPoints = updateCaseRequest.autoPoints;
 
       if (caseToEdit.groupID === updateCaseRequest.groupID) {
+        state = assignMissingPoints(state);
         return;
       }
       caseToEdit.groupID = updateCaseRequest.groupID;
