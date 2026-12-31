@@ -103,6 +103,28 @@ class ControllerTestCase extends \PHPUnit\Framework\TestCase {
     }
 
     /**
+     * Returns the number of queries that a request sends to the database. Use
+     * this to check that it does not grow with the number of elements shown.
+     *
+     * @param callable():mixed $request
+     */
+    protected static function countQueries(callable $request): int {
+        $getTotal = function (): int {
+            /** @var array{Value: null|string, Variable_name: string}|null */
+            $row = \OmegaUp\MySQLConnection::getInstance()->GetRow(
+                "SHOW SESSION STATUS LIKE 'Questions';"
+            );
+            return intval($row['Value'] ?? 0);
+        };
+        \OmegaUp\Cache::clearCacheForTesting();
+        \OmegaUp\Authorization::clearCacheForTesting();
+        $before = $getTotal();
+        $request();
+        // Do not count the query that gets the total.
+        return $getTotal() - $before - 1;
+    }
+
+    /**
      * Logs in an identity and returns the auth_token
      */
     public static function login(

@@ -113,33 +113,43 @@ class UserRoles extends \OmegaUp\DAO\Base\UserRoles {
         return $admins;
     }
 
-    public static function hasRole(
+    /**
+     * Returns the roles that an identity has in the given ACLs, either because
+     * they were granted to its user or to one of its groups.
+     *
+     * @param non-empty-list<int> $aclIds
+     * @return list<array{acl_id: int, role_id: int}>
+     */
+    public static function getRolesForIdentity(
         int $identityId,
-        int $aclId,
-        int $roleId
-    ): bool {
-        $sql = '
+        array $aclIds
+    ): array {
+        $placeholders = join(',', array_fill(0, count($aclIds), '?'));
+        $sql = "
             SELECT
-                COUNT(*)
+                ur.acl_id,
+                ur.role_id
             FROM
-                User_Roles ur
+                Identities i
             INNER JOIN
-                Identities i ON ur.user_id = i.user_id
+                User_Roles ur ON ur.user_id = i.user_id
             WHERE
-                i.identity_id = ? AND ur.role_id = ? AND ur.acl_id IN (?, ?);';
-        $params = [
-            $identityId,
-            $roleId,
-            \OmegaUp\Authorization::SYSTEM_ACL,
-            $aclId,
-        ];
-        return (
-            /** @var int */
-            \OmegaUp\MySQLConnection::getInstance()->GetOne(
-                $sql,
-                $params
-            )
-        ) > 0;
+                i.identity_id = ? AND ur.acl_id IN ({$placeholders})
+            UNION DISTINCT
+            SELECT
+                gr.acl_id,
+                gr.role_id
+            FROM
+                Groups_Identities gi
+            INNER JOIN
+                Group_Roles gr ON gr.group_id = gi.group_id
+            WHERE
+                gi.identity_id = ? AND gr.acl_id IN ({$placeholders});";
+        /** @var list<array{acl_id: int, role_id: int}> */
+        return \OmegaUp\MySQLConnection::getInstance()->GetAll(
+            $sql,
+            [$identityId, ...$aclIds, $identityId, ...$aclIds]
+        );
     }
 
     /**
