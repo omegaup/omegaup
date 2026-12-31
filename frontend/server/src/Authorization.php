@@ -121,22 +121,35 @@ class Authorization {
 
     public static function canViewSubmission(
         \OmegaUp\DAO\VO\Identities $identity,
-        \OmegaUp\DAO\VO\Submissions $submission
+        \OmegaUp\DAO\VO\Submissions $submission,
+        ?\OmegaUp\DAO\VO\Problems $problem = null,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset = null
     ): bool {
         return (
             $submission->identity_id === $identity->identity_id  ||
-            self::canEditSubmission($identity, $submission)
+            self::canEditSubmission(
+                $identity,
+                $submission,
+                $problem,
+                $problemset
+            )
         );
     }
 
+    /**
+     * The problem and problemset of the submission are optional, and only need
+     * to be passed when they are already loaded, to avoid getting them again.
+     */
     public static function canEditSubmission(
         \OmegaUp\DAO\VO\Identities $identity,
-        \OmegaUp\DAO\VO\Submissions $submission
+        \OmegaUp\DAO\VO\Submissions $submission,
+        ?\OmegaUp\DAO\VO\Problems $problem = null,
+        ?\OmegaUp\DAO\VO\Problemsets $problemset = null
     ): bool {
         if (is_null($submission->problem_id)) {
             return false;
         }
-        $problem = \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
+        $problem ??= \OmegaUp\DAO\Problems::getByPK($submission->problem_id);
         if (is_null($problem)) {
             return false;
         }
@@ -147,7 +160,7 @@ class Authorization {
         }
 
         if (!is_null($submission->problemset_id)) {
-            $problemset = \OmegaUp\DAO\Problemsets::getByPK(
+            $problemset ??= \OmegaUp\DAO\Problemsets::getByPK(
                 $submission->problemset_id
             );
             if (!is_null($problemset)) {

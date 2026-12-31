@@ -210,6 +210,12 @@ class ProblemBookmarks extends \OmegaUp\DAO\Base\ProblemBookmarks {
             }
         }
 
+        if (!is_null($identity)) {
+            \OmegaUp\Authorization::preload(
+                $identity,
+                array_column($resultRows, 'acl_id')
+            );
+        }
         $bookmarkedProblems = [];
         foreach ($resultRows as $rowData) {
             $solved = boolval($rowData['solved']);

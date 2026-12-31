@@ -602,6 +602,8 @@ class Scoreboard {
             ];
         }
 
+        /** @var array<int, array<int, string>> */
+        $bestRunGuids = [];
         foreach ($contestRuns as $run) {
             $identityId = $run['identity_id'];
             $problemId = $run['problem_id'];
@@ -662,23 +664,36 @@ class Scoreboard {
                 $problem['penalty'] = $totalPenalty;
 
                 if ($withRunDetails === true && !empty($run['guid'])) {
-                    $runDetails = [];
-
-                    $runDetailsRequest = new \OmegaUp\Request([
-                        'run_alias' => $run['guid'],
-                        'auth_token' => $authToken,
-                    ]);
-                    $runDetails = \OmegaUp\Controllers\Run::apiDetails(
-                        $runDetailsRequest
-                    );
-                    unset($runDetails['source']);
-                    $problem['run_details'] = $runDetails;
+                    // Only the details of the best run are shown, so wait
+                    // until all the runs have been processed to get them.
+                    $bestRunGuids[$identityId][
+                        $problemMapping[$problemId]['order']
+                    ] = $run['guid'];
                 }
             }
             if ($scoreMode == 'max_per_group') {
                 $problem['runs'] = $run['submission_count'] ?? 0;
             } else {
                 $problem['runs']++;
+            }
+        }
+
+        unset($problem);
+
+        if (!empty($bestRunGuids)) {
+            $request = new \OmegaUp\Request(['auth_token' => $authToken]);
+            $request->ensureIdentity();
+            $runDetails = \OmegaUp\Controllers\Run::getDetailsForRuns(
+                $request->identity,
+                array_merge(...array_map('array_values', $bestRunGuids))
+            );
+            foreach ($bestRunGuids as $identityId => $guids) {
+                foreach ($guids as $order => $guid) {
+                    $problem =& $identitiesInfo[$identityId]['problems'][$order];
+                    unset($runDetails[$guid]['source']);
+                    $problem['run_details'] = $runDetails[$guid];
+                    unset($problem);
+                }
             }
         }
 
