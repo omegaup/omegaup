@@ -1,6 +1,6 @@
 import { OmegaUp } from '../omegaup';
 import * as time from '../time';
-import { dao, types } from '../api_types';
+import { types } from '../api_types';
 import * as api from '../api';
 import * as ui from '../ui';
 import Vue from 'vue';
@@ -95,13 +95,12 @@ OmegaUp.on('ready', async () => {
   function loadVirtualRanking({
     problems,
     contest,
-    originalContest,
+    originalScoreboardEvents,
     currentUsername,
   }: {
-    virtualContestRefreshInterval: ReturnType<typeof setInterval> | null;
     problems: types.NavbarProblemsetProblem[];
     contest: types.ContestPublicDetails;
-    originalContest: dao.Contests | null;
+    originalScoreboardEvents: types.ScoreboardEvent[];
     currentUsername: string;
   }): void {
     api.Problemset.scoreboard({
@@ -109,21 +108,15 @@ OmegaUp.on('ready', async () => {
     })
       .then(time.remoteTimeAdapter)
       .then((scoreboard) => {
-        api.Problemset.scoreboardEvents({
-          problemset_id: originalContest?.problemset_id,
-        })
-          .then((response) => {
-            onVirtualRankingChanged({
-              scoreboard,
-              scoreboardEvents: response.events,
-              problems,
-              startTime: contest.start_time,
-              finishTime: contest.finish_time,
-              currentUsername,
-              scoreMode: getScoreModeEnum(contest.score_mode),
-            });
-          })
-          .catch(ui.apiError);
+        onVirtualRankingChanged({
+          scoreboard,
+          scoreboardEvents: originalScoreboardEvents,
+          problems,
+          startTime: contest.start_time,
+          finishTime: contest.finish_time,
+          currentUsername,
+          scoreMode: getScoreModeEnum(contest.score_mode),
+        });
       })
       .catch(ui.ignoreError);
   }
@@ -138,24 +131,61 @@ OmegaUp.on('ready', async () => {
     payload.original?.scoreboard &&
     payload.original?.scoreboardEvents
   ) {
+    const originalScoreboardEvents = payload.original.scoreboardEvents;
+    const finishTimeMs = time.remoteDate(payload.contest.finish_time).getTime();
+    let finalRefreshDone = false;
+    const stopRefresh = (): void => {
+      if (virtualContestRefreshInterval !== null) {
+        clearInterval(virtualContestRefreshInterval);
+        virtualContestRefreshInterval = null;
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+    const refreshVirtualRanking = (): void => {
+      if (Date.now() >= finishTimeMs) {
+        stopRefresh();
+        if (!finalRefreshDone) {
+          finalRefreshDone = true;
+          loadVirtualRanking({
+            problems: payload.problems,
+            contest: payload.contest,
+            originalScoreboardEvents,
+            currentUsername: commonPayload.currentUsername,
+          });
+        }
+        return;
+      }
+      if (document.hidden) {
+        return;
+      }
+      loadVirtualRanking({
+        problems: payload.problems,
+        contest: payload.contest,
+        originalScoreboardEvents,
+        currentUsername: commonPayload.currentUsername,
+      });
+    };
+    const onVisibilityChange = (): void => {
+      if (!document.hidden) {
+        refreshVirtualRanking();
+      }
+    };
     onVirtualRankingChanged({
       scoreboard: payload.scoreboard,
-      scoreboardEvents: payload.original.scoreboardEvents,
+      scoreboardEvents: originalScoreboardEvents,
       problems: payload.problems,
       startTime: payload.contest.start_time,
       finishTime: payload.contest.finish_time,
       currentUsername: commonPayload.currentUsername,
       scoreMode: getScoreModeEnum(payload.contest.score_mode),
     });
-    virtualContestRefreshInterval = setInterval(() => {
-      loadVirtualRanking({
-        virtualContestRefreshInterval,
-        problems: payload.problems,
-        contest: payload.contest,
-        originalContest: payload.original?.contest ?? null,
-        currentUsername: commonPayload.currentUsername,
-      });
-    }, refreshTime);
+    if (Date.now() < finishTimeMs) {
+      virtualContestRefreshInterval = setInterval(
+        refreshVirtualRanking,
+        refreshTime,
+      );
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
   }
 
   let nextSubmissionTimestamp: null | Date = null;
