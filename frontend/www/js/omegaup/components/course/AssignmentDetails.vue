@@ -54,7 +54,6 @@
                   'is-invalid': invalidParameterName === 'assignment_type',
                 }"
                 required
-                @change="onChangeSelect($event)"
               >
                 <option value="lesson">
                   {{ T.wordsLesson }}
@@ -167,6 +166,7 @@
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
             :selected-assignment="assignment"
+            :assignment-type="assignmentType"
             :search-result-problems="searchResultProblems"
             @emit-tags="(tags) => $emit('tags-problems', tags)"
             @update-search-result-problems="
@@ -178,6 +178,7 @@
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
             :selected-assignment="assignment"
+            :assignment-type="assignmentType"
             :assignment-form-mode.sync="assignmentFormMode"
             :search-result-problems="searchResultProblems"
             @update-search-result-problems="
@@ -483,10 +484,6 @@ export default class CourseAssignmentDetails extends Vue {
 
   onSubmit(): void {
     this.update ? this.onUpdateSubmit() : this.onAddSubmit();
-  }
-
-  onChangeSelect(event: Event): void {
-    this.assignment.assignment_type = (event.target as HTMLSelectElement).value;
   }
 }
 </script>

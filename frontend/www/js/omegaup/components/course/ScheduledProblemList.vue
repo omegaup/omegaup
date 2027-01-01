@@ -120,6 +120,8 @@ export default class CourseScheduledProblemList extends Vue {
   @Prop() assignmentProblems!: types.ProblemsetProblem[];
   @Prop() taggedProblems!: omegaup.Problem[];
   @Prop() selectedAssignment!: types.CourseAssignment;
+  // The type selected in the form, which may not have been saved yet.
+  @Prop({ default: 'homework' }) assignmentType!: string;
   @Prop() searchResultProblems!: types.ListItem[];
 
   T = T;
@@ -131,55 +133,53 @@ export default class CourseScheduledProblemList extends Vue {
   showTopicsAndDifficulty = false;
 
   get addCardHeaderTitleLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseAddLecturesAdd
       : T.courseAddProblemsAdd;
   }
 
   get addCardHeaderDescLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseAddLecturesAddAssignmentDesc
       : T.courseAddProblemsAddAssignmentDesc;
   }
 
   get emptyTableLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseAssignmentLecturesEmpty
       : T.courseAssignmentProblemsEmpty;
   }
 
   get problemTableHeaderLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.contestAddlectureLectureName
       : T.contestAddproblemProblemName;
   }
 
   get pointsTableHeaderLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.contestAddlectureLecturePoints
       : T.contestAddproblemProblemPoints;
   }
 
   get removeButtonLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseAssignmentLectureRemove
       : T.courseAssignmentProblemRemove;
   }
 
   get problemCardFooterLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
-      ? T.wordsLecture
-      : T.wordsProblem;
+    return this.assignmentType === 'lesson' ? T.wordsLecture : T.wordsProblem;
   }
 
   get addCardFooterDescLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseAddLecturesAssignmentsDesc
       : T.courseAddProblemsAssignmentsDesc;
   }
 
   get addButtonLabel(): string {
-    return this.assignment.assignment_type === 'lesson'
+    return this.assignmentType === 'lesson'
       ? T.courseEditAddLectures
       : T.courseEditAddProblems;
   }

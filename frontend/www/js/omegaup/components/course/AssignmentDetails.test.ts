@@ -1,6 +1,7 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 
 import T from '../../lang';
+import type { types } from '../../api_types';
 import { omegaup } from '../../omegaup';
 
 import course_AssignmentDetails from './AssignmentDetails.vue';
@@ -142,6 +143,91 @@ describe('AssignmentDetails.vue', () => {
         },
       ],
     ]);
+
+    wrapper.destroy();
+  });
+
+  describe('Changing the content type of an existing assignment', () => {
+    const mountWithAssignment = (assignment: Partial<types.CourseAssignment>) =>
+      shallowMount(course_AssignmentDetails, {
+        propsData: {
+          ...propsData,
+          assignmentFormMode: omegaup.AssignmentFormMode.Edit,
+          assignment,
+        },
+      });
+
+    const homework = {
+      alias: 'assignment_alias',
+      assignment_type: 'homework',
+      description: 'description',
+      name: 'original name',
+    };
+
+    it('Should restore the original type when the edition is cancelled', async () => {
+      const assignment = { ...homework };
+      const wrapper = mountWithAssignment(assignment);
+      const select = wrapper.find('select');
+
+      await select.setValue('lesson');
+      expect(assignment.assignment_type).toBe('homework');
+
+      await wrapper.find('button[type=reset]').trigger('click');
+      expect((select.element as HTMLSelectElement).value).toBe('homework');
+
+      wrapper.destroy();
+    });
+
+    it('Should warn about unsaved changes', async () => {
+      const wrapper = mountWithAssignment({ ...homework });
+      const isLeavingPagePrevented = () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+      expect(isLeavingPagePrevented()).toBe(false);
+      await wrapper.find('select').setValue('lesson');
+      expect(isLeavingPagePrevented()).toBe(true);
+
+      wrapper.destroy();
+    });
+
+    it('Should update the problem list labels without reloading the problems', async () => {
+      const wrapper = mount(course_AssignmentDetails, {
+        propsData: {
+          ...propsData,
+          assignmentFormMode: omegaup.AssignmentFormMode.Edit,
+          assignment: { ...homework },
+          assignmentProblems: [],
+          searchResultProblems: [],
+        },
+      });
+      const problemList = wrapper.find('[data-course-problemlist]');
+      expect(problemList.text()).toContain(T.courseAddProblemsAdd);
+
+      await wrapper.find('select').setValue('lesson');
+      await wrapper.vm.$nextTick();
+
+      expect(problemList.text()).toContain(T.courseAddLecturesAdd);
+      expect(wrapper.emitted('select-assignment')).toBeUndefined();
+
+      wrapper.destroy();
+    });
+  });
+
+  it('Should update the problem list labels when the type of new content changes', async () => {
+    const wrapper = mount(course_AssignmentDetails, {
+      propsData: {
+        ...propsData,
+        assignmentFormMode: omegaup.AssignmentFormMode.New,
+        assignment: {},
+        assignmentProblems: [],
+        searchResultProblems: [],
+      },
+    });
+    const problemList = wrapper.find('[data-course-problemlist]');
+    expect(problemList.text()).toContain(T.courseAddProblemsAdd);
+
+    await wrapper.find('select').setValue('lesson');
+    expect(problemList.text()).toContain(T.courseAddLecturesAdd);
 
     wrapper.destroy();
   });
