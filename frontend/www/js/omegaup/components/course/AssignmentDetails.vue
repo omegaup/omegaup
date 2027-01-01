@@ -165,7 +165,8 @@
             ref="scheduled-problem-list"
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
-            :selected-assignment="selectedAssignment"
+            :selected-assignment="assignment"
+            :assignment-type="assignmentType"
             :search-result-problems="searchResultProblems"
             @emit-tags="(tags) => $emit('tags-problems', tags)"
             @update-search-result-problems="
@@ -176,7 +177,8 @@
             v-else
             :assignment-problems="assignmentProblems"
             :tagged-problems="taggedProblems"
-            :selected-assignment="selectedAssignment"
+            :selected-assignment="assignment"
+            :assignment-type="assignmentType"
             :assignment-form-mode.sync="assignmentFormMode"
             :search-result-problems="searchResultProblems"
             @update-search-result-problems="
@@ -346,12 +348,6 @@ export default class CourseAssignmentDetails extends Vue {
       default:
         return true;
     }
-  }
-
-  // The problem lists use the type to choose their labels, so they need the one
-  // selected in the form, even when it has not been saved yet.
-  get selectedAssignment(): types.CourseAssignment {
-    return { ...this.assignment, assignment_type: this.assignmentType };
   }
 
   get updateParams(): UpdateParams {

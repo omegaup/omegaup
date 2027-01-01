@@ -1,11 +1,10 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 
 import T from '../../lang';
 import type { types } from '../../api_types';
 import { omegaup } from '../../omegaup';
 
 import course_AssignmentDetails from './AssignmentDetails.vue';
-import course_ProblemList from './ProblemList.vue';
 
 describe('AssignmentDetails.vue', () => {
   beforeEach(() => {
@@ -191,15 +190,45 @@ describe('AssignmentDetails.vue', () => {
       wrapper.destroy();
     });
 
-    it('Should send the unsaved type to the problem list', async () => {
-      const wrapper = mountWithAssignment({ ...homework });
+    it('Should update the problem list labels without reloading the problems', async () => {
+      const wrapper = mount(course_AssignmentDetails, {
+        propsData: {
+          ...propsData,
+          assignmentFormMode: omegaup.AssignmentFormMode.Edit,
+          assignment: { ...homework },
+          assignmentProblems: [],
+          searchResultProblems: [],
+        },
+      });
+      const problemList = wrapper.find('[data-course-problemlist]');
+      expect(problemList.text()).toContain(T.courseAddProblemsAdd);
 
       await wrapper.find('select').setValue('lesson');
-      expect(
-        wrapper.findComponent(course_ProblemList).props('selectedAssignment'),
-      ).toEqual({ ...homework, assignment_type: 'lesson' });
+      await wrapper.vm.$nextTick();
+
+      expect(problemList.text()).toContain(T.courseAddLecturesAdd);
+      expect(wrapper.emitted('select-assignment')).toBeUndefined();
 
       wrapper.destroy();
     });
+  });
+
+  it('Should update the problem list labels when the type of new content changes', async () => {
+    const wrapper = mount(course_AssignmentDetails, {
+      propsData: {
+        ...propsData,
+        assignmentFormMode: omegaup.AssignmentFormMode.New,
+        assignment: {},
+        assignmentProblems: [],
+        searchResultProblems: [],
+      },
+    });
+    const problemList = wrapper.find('[data-course-problemlist]');
+    expect(problemList.text()).toContain(T.courseAddProblemsAdd);
+
+    await wrapper.find('select').setValue('lesson');
+    expect(problemList.text()).toContain(T.courseAddLecturesAdd);
+
+    wrapper.destroy();
   });
 });
