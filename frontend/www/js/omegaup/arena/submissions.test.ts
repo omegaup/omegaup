@@ -1,6 +1,11 @@
 import * as api from '../api';
 import { types } from '../api_types';
-import { showSubmission, SubmissionRequest, updateRun } from './submissions';
+import {
+  clearRunStatusPollStateForTesting,
+  showSubmission,
+  SubmissionRequest,
+  updateRun,
+} from './submissions';
 
 describe('submissions', () => {
   const mockCreateObjectURL = jest.fn();
@@ -112,13 +117,17 @@ describe('submissions', () => {
     });
 
     let statusSpy: jest.SpyInstance;
+    let randomSpy: jest.SpyInstance;
 
     beforeEach(() => {
       jest.useFakeTimers();
       statusSpy = jest.spyOn(api.Run, 'status');
+      randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
     });
 
     afterEach(() => {
+      clearRunStatusPollStateForTesting();
+      randomSpy.mockRestore();
       statusSpy.mockRestore();
       jest.useRealTimers();
     });
@@ -137,12 +146,12 @@ describe('submissions', () => {
       expect(statusSpy).toHaveBeenCalledTimes(1);
 
       // The run is ready, so polling stops.
-      jest.advanceTimersByTime(20000);
+      jest.advanceTimersByTime(60000);
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('Should keep polling while the run is pending', async () => {
+    it('Should back off exponentially while the run is pending', async () => {
       const guid = 'dedup0000000000000000000000000002';
       statusSpy
         .mockResolvedValueOnce(makeRun(guid, 'compiling'))
@@ -150,15 +159,19 @@ describe('submissions', () => {
         .mockResolvedValue(makeRun(guid, 'ready'));
 
       updateRun({ run: makeRun(guid, 'new') });
-      for (let i = 1; i <= 3; i++) {
+      const expectedDelays = [5000, 10000, 20000];
+      for (let i = 0; i < expectedDelays.length; i++) {
         // A socket update in the middle must not start a second chain.
         updateRun({ run: makeRun(guid, 'waiting') });
-        jest.advanceTimersByTime(5000);
+        jest.advanceTimersByTime(expectedDelays[i] - 1);
         await flushPromises();
         expect(statusSpy).toHaveBeenCalledTimes(i);
+        jest.advanceTimersByTime(1);
+        await flushPromises();
+        expect(statusSpy).toHaveBeenCalledTimes(i + 1);
       }
 
-      jest.advanceTimersByTime(20000);
+      jest.advanceTimersByTime(60000);
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(3);
     });
@@ -188,10 +201,14 @@ describe('submissions', () => {
       expect(statusSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('Should allow polling again after a failed request', async () => {
+    it('Should retry automatically after a transient network error', async () => {
       const guid = 'dedup0000000000000000000000000003';
       statusSpy
-        .mockRejectedValueOnce({ status: 'error', error: 'network' })
+        .mockRejectedValueOnce({
+          status: 'error',
+          error: 'network',
+          httpStatusCode: 200,
+        })
         .mockResolvedValue(makeRun(guid, 'ready'));
 
       updateRun({ run: makeRun(guid, 'new') });
@@ -199,10 +216,71 @@ describe('submissions', () => {
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(1);
 
-      updateRun({ run: makeRun(guid, 'waiting') });
-      jest.advanceTimersByTime(5000);
+      // Retries automatically with backoff (10s).
+      jest.advanceTimersByTime(10000);
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('Should stop retrying after consecutive transient errors', async () => {
+      const guid = 'dedup0000000000000000000000000006';
+      statusSpy.mockRejectedValue({
+        status: 'error',
+        httpStatusCode: 500,
+      });
+
+      updateRun({ run: makeRun(guid, 'new') });
+      for (let i = 0; i < 12; i++) {
+        jest.advanceTimersByTime(20000);
+        await flushPromises();
+      }
+      // 1 initial attempt + 10 retries.
+      expect(statusSpy).toHaveBeenCalledTimes(11);
+    });
+
+    it('Should not retry automatically after a 404 error', async () => {
+      const guid = 'dedup0000000000000000000000000005';
+      statusSpy.mockRejectedValueOnce({
+        status: 'error',
+        httpStatusCode: 404,
+      });
+
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(60000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('Should reset backoff when a socket update marks the run ready', async () => {
+      const guid = 'dedup0000000000000000000000000007';
+      statusSpy
+        .mockResolvedValueOnce(makeRun(guid, 'compiling'))
+        .mockResolvedValue(makeRun(guid, 'ready'));
+
+      // First poll runs at 5s and schedules a second poll at 10s.
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      // Socket settles the run before the second poll fires, clearing state.
+      updateRun({ run: makeRun(guid, 'ready') });
+      jest.advanceTimersByTime(10000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+
+      // A later rejudge must start from the base 5s delay, not 20s.
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(4999);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+      jest.advanceTimersByTime(1);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(3);
     });
   });
 });

@@ -232,32 +232,74 @@ export function updateRun({ run }: { run: types.Run }): void {
     updateRunFallback({ run });
     return;
   }
+  runStatusPollAttempts.delete(run.guid);
+  runStatusConsecutiveErrors.delete(run.guid);
 }
 
 // Guids of the runs that have a status poll scheduled or in flight, so that
 // each pending run has a single polling chain no matter how many updates
 // (the submission, socket messages, admin actions) it receives.
 const runsWithPendingStatusPoll = new Set<string>();
+const runStatusPollAttempts = new Map<string, number>();
+const runStatusConsecutiveErrors = new Map<string, number>();
+
+const RUN_STATUS_POLL_BASE_MS = 5000;
+const RUN_STATUS_POLL_MAX_MS = 20000;
+const RUN_STATUS_MAX_CONSECUTIVE_ERRORS = 10;
+
+export function clearRunStatusPollStateForTesting(): void {
+  runsWithPendingStatusPoll.clear();
+  runStatusPollAttempts.clear();
+  runStatusConsecutiveErrors.clear();
+}
+
+function getNextRunStatusPollDelayMs(attempt: number): number {
+  const backoff = Math.min(
+    RUN_STATUS_POLL_MAX_MS,
+    RUN_STATUS_POLL_BASE_MS * Math.pow(2, attempt),
+  );
+  const jitter = 0.8 + Math.random() * 0.4;
+  return Math.round(backoff * jitter);
+}
 
 export function updateRunFallback({ run }: { run: types.Run }): void {
   if (runsWithPendingStatusPoll.has(run.guid)) {
     return;
   }
+  const attempt = runStatusPollAttempts.get(run.guid) ?? 0;
+  runStatusPollAttempts.set(run.guid, attempt + 1);
   runsWithPendingStatusPoll.add(run.guid);
   setTimeout(() => {
     api.Run.status({ run_alias: run.guid, username: run.username })
       .then(time.remoteTimeAdapter)
       .then((response) => {
         // Free the slot before updateRun(), which schedules the next poll if
-        // the run is still pending.
+        // the run is still pending or clears the backoff state if ready.
         runsWithPendingStatusPoll.delete(run.guid);
+        runStatusConsecutiveErrors.delete(run.guid);
         updateRun({ run: response });
       })
       .catch((error) => {
         runsWithPendingStatusPoll.delete(run.guid);
         ui.ignoreError(error);
+        // apiCall initializes httpStatusCode to 200, so network failures
+        // reject with statusCode < 400 (or undefined).
+        const statusCode = error?.httpStatusCode;
+        const isTransient =
+          !statusCode ||
+          statusCode < 400 ||
+          statusCode === 429 ||
+          statusCode >= 500;
+        const errors = (runStatusConsecutiveErrors.get(run.guid) ?? 0) + 1;
+        if (isTransient && errors <= RUN_STATUS_MAX_CONSECUTIVE_ERRORS) {
+          runStatusConsecutiveErrors.set(run.guid, errors);
+          updateRunFallback({ run });
+        } else {
+          runStatusPollAttempts.delete(run.guid);
+          runStatusConsecutiveErrors.delete(run.guid);
+        }
       });
-  }, 5000);
+  }, getNextRunStatusPollDelayMs(attempt));
 }
 
 export function trackRun({ run }: { run: types.Run }): void {
