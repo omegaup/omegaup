@@ -45,12 +45,20 @@ export interface SocketOptions {
   onProblemListChanged?: () => void;
 }
 
+const MAX_RETRIES = 10;
+// When the broadcaster goes down every client gets disconnected at once, so
+// the first fallback poll is spread over this window.
+const MAX_POLL_JITTER_MS = 30000;
+// A connection has to stay open this long before the retry budget is restored.
+const STABLE_CONNECTION_MS = 60_000;
+
 export class EventsSocket {
   private readonly uri: string;
   shouldRetry: boolean = false;
   private socket: WebSocket | null = null;
   private socketKeepalive: ReturnType<typeof setTimeout> | null = null;
-  retries: number = 10;
+  private stableConnectionTimeout: ReturnType<typeof setTimeout> | null = null;
+  retries: number = MAX_RETRIES;
 
   private readonly disableSockets: boolean;
   private readonly problemsetAlias: string;
@@ -64,6 +72,7 @@ export class EventsSocket {
   private clarificationInterval: ReturnType<typeof setTimeout> | null = null;
   private rankingInterval: ReturnType<typeof setTimeout> | null = null;
   private pollingActive: boolean = false;
+  private pollJitterTimeout: ReturnType<typeof setTimeout> | null = null;
   private clarificationsOffset: number;
   private readonly clarificationsRowcount: number;
   private readonly currentUsername: string;
@@ -308,9 +317,13 @@ export class EventsSocket {
       clearInterval(this.socketKeepalive);
       this.socketKeepalive = null;
     }
+    if (this.stableConnectionTimeout) {
+      clearTimeout(this.stableConnectionTimeout);
+      this.stableConnectionTimeout = null;
+    }
     // The socket is down: keep the scoreboard moving until it comes back
-    // (`onopen` clears these intervals) or we stop trying altogether.
-    this.setupPolls();
+    // (`onopen` cancels the polling) or we stop trying altogether.
+    this.schedulePolls();
     if (this.shouldRetry && this.retries > 0) {
       this.retries--;
       this.socketStatus = SocketStatus.Waiting;
@@ -333,9 +346,19 @@ export class EventsSocket {
         socket.onmessage = (message) => this.onmessage(message);
         socket.onopen = () => {
           this.shouldRetry = true;
+          // Restoring the budget right away would let a server that accepts
+          // and immediately drops connections keep us reconnecting forever.
+          this.stableConnectionTimeout = setTimeout(() => {
+            this.stableConnectionTimeout = null;
+            this.retries = MAX_RETRIES;
+          }, STABLE_CONNECTION_MS);
           this.socketStatus = SocketStatus.Connected;
           socketStore.commit('updateSocketStatus', this.socketStatus);
-          // Clear fallback polling intervals now that the socket has reconnected
+          // Clear fallback polling now that the socket has reconnected
+          if (this.pollJitterTimeout) {
+            clearTimeout(this.pollJitterTimeout);
+            this.pollJitterTimeout = null;
+          }
           if (this.clarificationInterval) {
             clearInterval(this.clarificationInterval);
             this.clarificationInterval = null;
@@ -382,9 +405,7 @@ export class EventsSocket {
       .catch((e) => {
         ui.reportEvent('events-socket', 'fallback');
         console.error(e);
-        setTimeout(() => {
-          this.setupPolls();
-        }, Math.random() * (this.intervalInMilliseconds / 2));
+        this.schedulePolls();
       });
   }
 
@@ -401,7 +422,24 @@ export class EventsSocket {
       .catch(ui.ignoreError);
   }
 
+  private schedulePolls(): void {
+    // A pending timer is kept rather than restarted, so that repeated close
+    // events cannot keep postponing the first poll.
+    if (this.pollingActive || this.pollJitterTimeout) {
+      return;
+    }
+    const jitterMs = Math.floor(Math.random() * MAX_POLL_JITTER_MS);
+    this.pollJitterTimeout = setTimeout(() => {
+      this.pollJitterTimeout = null;
+      this.setupPolls();
+    }, jitterMs);
+  }
+
   private setupPolls(): void {
+    if (this.pollJitterTimeout) {
+      clearTimeout(this.pollJitterTimeout);
+      this.pollJitterTimeout = null;
+    }
     // `onclose` reaches here on every failed reconnect, and the initial
     // `connect()` failure schedules it as well. Without this the intervals
     // below would be armed a second time and the old pair leaked.
@@ -420,7 +458,9 @@ export class EventsSocket {
       rowcount: this.clarificationsRowcount,
     });
 
-    if (!this.socket) {
+    // A reconnect attempt may already be in flight (CONNECTING); keep polling
+    // until it actually opens, at which point `onopen` clears the intervals.
+    if (this.socket?.readyState !== WebSocket.OPEN) {
       this.pollingActive = true;
       this.clarificationInterval = setInterval(() => {
         this.clarificationsOffset = 0; // Return pagination to start on refresh
