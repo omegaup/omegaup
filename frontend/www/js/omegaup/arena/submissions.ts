@@ -232,6 +232,8 @@ export function updateRun({ run }: { run: types.Run }): void {
     updateRunFallback({ run });
     return;
   }
+  runStatusPollAttempts.delete(run.guid);
+  runStatusConsecutiveErrors.delete(run.guid);
 }
 
 // Guids of the runs that have a status poll scheduled or in flight, so that
@@ -272,12 +274,9 @@ export function updateRunFallback({ run }: { run: types.Run }): void {
       .then(time.remoteTimeAdapter)
       .then((response) => {
         // Free the slot before updateRun(), which schedules the next poll if
-        // the run is still pending.
+        // the run is still pending or clears the backoff state if ready.
         runsWithPendingStatusPoll.delete(run.guid);
         runStatusConsecutiveErrors.delete(run.guid);
-        if (response.status === 'ready') {
-          runStatusPollAttempts.delete(run.guid);
-        }
         updateRun({ run: response });
       })
       .catch((error) => {

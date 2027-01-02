@@ -1,6 +1,11 @@
 import * as api from '../api';
 import { types } from '../api_types';
-import { showSubmission, SubmissionRequest, updateRun } from './submissions';
+import {
+  clearRunStatusPollStateForTesting,
+  showSubmission,
+  SubmissionRequest,
+  updateRun,
+} from './submissions';
 
 describe('submissions', () => {
   const mockCreateObjectURL = jest.fn();
@@ -121,6 +126,7 @@ describe('submissions', () => {
     });
 
     afterEach(() => {
+      clearRunStatusPollStateForTesting();
       randomSpy.mockRestore();
       statusSpy.mockRestore();
       jest.useRealTimers();
@@ -247,6 +253,34 @@ describe('submissions', () => {
       jest.advanceTimersByTime(60000);
       await flushPromises();
       expect(statusSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('Should reset backoff when a socket update marks the run ready', async () => {
+      const guid = 'dedup0000000000000000000000000007';
+      statusSpy
+        .mockResolvedValueOnce(makeRun(guid, 'compiling'))
+        .mockResolvedValue(makeRun(guid, 'ready'));
+
+      // First poll runs at 5s and schedules a second poll at 10s.
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(1);
+
+      // Socket settles the run before the second poll fires, clearing state.
+      updateRun({ run: makeRun(guid, 'ready') });
+      jest.advanceTimersByTime(10000);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+
+      // A later rejudge must start from the base 5s delay, not 20s.
+      updateRun({ run: makeRun(guid, 'new') });
+      jest.advanceTimersByTime(4999);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(2);
+      jest.advanceTimersByTime(1);
+      await flushPromises();
+      expect(statusSpy).toHaveBeenCalledTimes(3);
     });
   });
 });
