@@ -13,10 +13,10 @@ namespace OmegaUp\DAO;
  */
 class Runs extends \OmegaUp\DAO\Base\Runs {
     /**
-     * All the values of `Runs`.`status` except for "ready". Listing them,
-     * instead of using `status != "ready"`, lets MySQL start from the pending
-     * runs with the index on `status` when they are fewer than the submissions
-     * of the problemset.
+     * All the values of `Runs`.`status` (see `frontend/database/schema.sql`)
+     * except for "ready". Listing them, instead of using `status != "ready"`,
+     * lets MySQL start from the pending runs with the index on `status` when
+     * they are fewer than the submissions of the problemset.
      */
     private const PENDING_STATUSES_SQL = '"new", "waiting", "compiling", "running", "uploading"';
 
@@ -285,15 +285,17 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
             }
         }
 
-        $sqlCount = '
+        $where[] = 's.current_run_id IS NOT NULL';
+        $whereClause = implode(' AND ', $where);
+
+        $sqlCount = "
             SELECT
                 COUNT(*) AS total
             FROM
                 Submissions s
-        ';
-        if (!empty($where)) {
-            $sqlCount .= 'WHERE ' . implode(' AND ', $where) . ' ';
-        }
+            WHERE
+                {$whereClause}
+        ";
 
         /** @var int */
         $totalRows = \OmegaUp\MySQLConnection::getInstance()->GetOne(
@@ -313,17 +315,13 @@ class Runs extends \OmegaUp\DAO\Base\Runs {
         // Find the submissions of the page first, so the columns that need
         // subqueries are only computed for them, and not for every submission
         // that matches the filters.
-        $pageWhere = implode(
-            ' AND ',
-            [...$where, 's.current_run_id IS NOT NULL']
-        );
         $sqlPage = "
             SELECT
                 s.submission_id
             FROM
                 Submissions s
             WHERE
-                {$pageWhere}
+                {$whereClause}
             ORDER BY
                 s.submission_id DESC
             LIMIT ?, ?;
