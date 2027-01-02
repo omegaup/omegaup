@@ -125,6 +125,7 @@ class I18nLinter(linters.Linter):
             languages.add(lang)
             for lineno, line in enumerate(
                     contents_callback(filename).splitlines()):
+                row = ''
                 try:
                     row = line.decode('utf-8')
                     key, value = re.compile(r'\s+=\s+').split(row.strip(), 1)
@@ -135,11 +136,16 @@ class I18nLinter(linters.Linter):
                         raise Exception(f'Invalid line {row.strip()!r}')
                     strings[key][lang] = match.group(1).replace(r'\"', '"')
                 except Exception as exc:  # pylint: disable=broad-except
+                    error_line = (
+                        line.decode('utf-8', errors='replace').strip()
+                        if isinstance(exc, UnicodeDecodeError)
+                        else row.strip()
+                    )
                     diagnostics.append(
                         linters.Diagnostic(str(exc),
                                            filename=filename,
                                            lineno=lineno + 1,
-                                           line=row.strip()))
+                                           line=error_line))
         if diagnostics:
             raise linters.LinterException('Invalid i18n files',
                                           fixable=False,
