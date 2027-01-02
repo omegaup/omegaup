@@ -111,7 +111,8 @@ class Scoreboard {
         } else {
             $contestRuns = \OmegaUp\DAO\Runs::getProblemsetRuns(
                 $this->params->problemset_id,
-                $this->params->only_ac
+                $this->params->only_ac,
+                withScoreByGroup: false
             );
         }
 
@@ -222,7 +223,8 @@ class Scoreboard {
             );
 
         $contestRuns = \OmegaUp\DAO\Runs::getProblemsetRuns(
-            $this->params->problemset_id
+            $this->params->problemset_id,
+            withScoreByGroup: $this->params->score_mode === 'max_per_group'
         );
 
         $problemMapping = [];
@@ -337,7 +339,8 @@ class Scoreboard {
         );
 
         $contestRunsForEvents = \OmegaUp\DAO\Runs::getProblemsetRuns(
-            $params->problemset_id
+            $params->problemset_id,
+            withScoreByGroup: $params->score_mode === 'max_per_group'
         );
         if ($params->score_mode === 'max_per_group') {
             // The way to calculate the score is different in this mode
@@ -383,12 +386,15 @@ class Scoreboard {
             \OmegaUp\Cache::CONTESTANT_SCOREBOARD_EVENTS_PREFIX,
             strval($params->problemset_id)
         );
-        $contestantEventCache->set(\OmegaUp\Scoreboard::calculateEvents(
+        $contestantEvents = \OmegaUp\Scoreboard::calculateEvents(
             $params,
             $contestRunsForEvents,
             $rawContestIdentities,
             $problemMapping
-        ), $timeout);
+        );
+        $contestantEventCache->set($contestantEvents, $timeout);
+        // The admin events only differ when the caller asked for admin data.
+        $sameAdminEvents = !$params->admin;
 
         // Admin cache
         $params->admin = true; // Temporarily set for admin cache
@@ -423,12 +429,17 @@ class Scoreboard {
             \OmegaUp\Cache::ADMIN_SCOREBOARD_EVENTS_PREFIX,
             strval($params->problemset_id)
         );
-        $adminEventCache->set(\OmegaUp\Scoreboard::calculateEvents(
-            $params,
-            $contestRunsForEvents,
-            $rawContestIdentities,
-            $problemMapping
-        ), $timeout);
+        $adminEventCache->set(
+            $sameAdminEvents ?
+                $contestantEvents :
+                \OmegaUp\Scoreboard::calculateEvents(
+                    $params,
+                    $contestRunsForEvents,
+                    $rawContestIdentities,
+                    $problemMapping
+                ),
+            $timeout
+        );
 
         // Try to broadcast the updated scoreboards:
         $log = \Monolog\Registry::omegaup()->withName('Scoreboard');
