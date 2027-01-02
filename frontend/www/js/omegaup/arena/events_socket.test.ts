@@ -541,6 +541,41 @@ describe('EventsSocket', () => {
     randomSpy.mockRestore();
   });
 
+  it('should not trigger an early poll when the initial connect fails', async () => {
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const client = new EventsSocket({
+      ...options,
+      disableSockets: false,
+      intervalInMilliseconds: 10000,
+    });
+    const setupPollsSpy = jest.spyOn(client as any, 'setupPolls');
+
+    server?.close();
+    client.connect();
+    // Wait for the failed connection attempt to fire onclose and reject
+    // connectSocket(), triggering both onclose() and connect().catch().
+    jest.advanceTimersByTime(100);
+    await new Promise((resolve) =>
+      jest.requireActual('timers').setImmediate(resolve),
+    );
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+
+    // Even past intervalInMilliseconds / 2 (5s), the poll must wait for the
+    // jitter delay (15s) scheduled by schedulePolls().
+    jest.advanceTimersByTime(14899);
+    expect(setupPollsSpy).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(101);
+    expect(setupPollsSpy).toHaveBeenCalledTimes(1);
+
+    stopPolling(client);
+    consoleErrorSpy.mockRestore();
+    randomSpy.mockRestore();
+  });
+
   it('should cancel the delayed poll on reconnect', async () => {
     const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
     const client = new EventsSocket({ ...options, disableSockets: false });

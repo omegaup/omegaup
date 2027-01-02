@@ -405,9 +405,7 @@ export class EventsSocket {
       .catch((e) => {
         ui.reportEvent('events-socket', 'fallback');
         console.error(e);
-        setTimeout(() => {
-          this.setupPolls();
-        }, Math.random() * (this.intervalInMilliseconds / 2));
+        this.schedulePolls();
       });
   }
 
@@ -438,6 +436,10 @@ export class EventsSocket {
   }
 
   private setupPolls(): void {
+    if (this.pollJitterTimeout) {
+      clearTimeout(this.pollJitterTimeout);
+      this.pollJitterTimeout = null;
+    }
     // `onclose` reaches here on every failed reconnect, and the initial
     // `connect()` failure schedules it as well. Without this the intervals
     // below would be armed a second time and the old pair leaked.
