@@ -219,7 +219,11 @@ class ContestsCallback:
             certificates: List[Certificate],
             cert_notifications: Sequence[Tuple[Certificate, int]],
             contest_title: str) -> None:
-        '''Inserts the certificates, regenerating codes on collision.'''
+        '''Inserts the certificates and their notifications.
+
+        Verification codes are regenerated on collision, and the users that
+        already have a certificate for the contest are skipped.
+        '''
         notifications = self._build_notifications(
             cert_notifications, contest_title
         )
@@ -260,12 +264,35 @@ class ContestsCallback:
                 self.dbconn.rollback()
                 if err.errno != errorcode.ER_DUP_ENTRY:
                     raise
-                if err.msg.find('Certificates.contest_identity_key') > 0:
-                    logging.exception(
-                        'At least one certificate for this contest is '
-                        'duplicated'
+                if 'contest_identity_key' in err.msg:
+                    contest_id = certificates[0].contest_id
+                    certified = database.contest.get_certified_usernames(
+                        cur, contest_id)
+                    remaining = [
+                        cert for cert in certificates
+                        if cert.username not in certified
+                    ]
+                    if len(remaining) == len(certificates):
+                        # The conflict is not caused by a stored certificate,
+                        # so retrying would fail forever.
+                        raise
+                    logging.warning(
+                        'Contest %s: skipping %d certificate(s) that already '
+                        'exist, %d remaining',
+                        contest_id, len(certificates) - len(remaining),
+                        len(remaining))
+                    if not remaining:
+                        return
+                    certificates = remaining
+                    cert_notifications = [
+                        (cert, user_id)
+                        for cert, user_id in cert_notifications
+                        if cert.username not in certified
+                    ]
+                    notifications = self._build_notifications(
+                        cert_notifications, contest_title
                     )
-                    return
+                    continue
                 for cert in certificates:
                     cert.verification_code = generate_contest_code()
                 notifications = self._build_notifications(

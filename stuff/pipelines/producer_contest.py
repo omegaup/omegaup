@@ -9,7 +9,7 @@ import logging
 import os
 import sys
 
-from typing import List
+from typing import List, Optional, Sequence
 import mysql.connector
 import mysql.connector.cursor
 import omegaup.api
@@ -25,6 +25,25 @@ sys.path.insert(
         os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "."))
 import lib.db   # pylint: disable=wrong-import-position
 import lib.logs  # pylint: disable=wrong-import-position
+
+
+class FailedScoreboardsError(Exception):
+    '''Raised when a batch ends with scoreboards that were not retrieved.'''
+    def __init__(
+            self,
+            failed_ids: Sequence[int],
+            unconfirmed_ids: Sequence[int] = (),
+    ) -> None:
+        self.failed_ids: List[int] = list(failed_ids)
+        self.unconfirmed_ids: List[int] = list(unconfirmed_ids)
+        message = 'Could not get the scoreboard of %d contest(s): %s' % (
+            len(self.failed_ids),
+            ', '.join(str(item) for item in self.failed_ids))
+        if self.unconfirmed_ids:
+            message += '; the broker did not confirm %d message(s): %s' % (
+                len(self.unconfirmed_ids),
+                ', '.join(str(item) for item in self.unconfirmed_ids))
+        super().__init__(message)
 
 
 def send_contest_message_to_client(
@@ -45,11 +64,13 @@ def send_contest_message_to_client(
         channel=channel
     )
 
+    failed_scoreboards: List[int] = []
     contests = get_contests_from_db(
         cur=cur,
         date_lower_limit=date_lower_limit,
         date_upper_limit=date_upper_limit,
-        client=client
+        client=client,
+        failed_contests=failed_scoreboards,
     )
 
     failed_contests: List[int] = []
@@ -64,6 +85,8 @@ def send_contest_message_to_client(
                 contest.contest_id)
             failed_contests.append(contest.contest_id)
 
+    if failed_scoreboards:
+        raise FailedScoreboardsError(failed_scoreboards, failed_contests)
     if failed_contests:
         raise rabbitmq_producer.UnconfirmedPublicationsError(failed_contests)
 
@@ -73,7 +96,8 @@ def get_contests_from_db(
     cur: mysql.connector.cursor.MySQLCursorDict,
     date_lower_limit: datetime.datetime,
     date_upper_limit: datetime.datetime,
-    client: omegaup.api.Client
+    client: omegaup.api.Client,
+    failed_contests: Optional[List[int]] = None,
 ) -> List[database.contest.ContestCertificate]:
     ''''A intermediate function in order to mock the original one'''
     certificates = database.contest.get_all_certificates_for_contests(cur=cur)
@@ -84,6 +108,7 @@ def get_contests_from_db(
         date_upper_limit=date_upper_limit,
         certificates=certificates,
         client=client,
+        failed_contests=failed_contests,
     )
 
 

@@ -667,11 +667,100 @@ def test_contest_callback_all_identities_without_user_id() -> None:
     mock_dbconn.commit.assert_called()
 
 
-def test_contest_callback_duplicate_contest_identity_key_breaks() -> None:
-    '''A duplicate contest_identity_key logs and breaks without retry.'''
+def test_contest_callback_duplicate_skips_only_certified_users() -> None:
+    '''Users without a certificate still get it when another one has it.'''
     mock_dbconn = mock.MagicMock()
     mock_cur = mock.MagicMock()
     mock_dbconn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_cur.fetchall.return_value = [{'username': 'user_a'}]
+
+    payload = {
+        'certificate_cutoff': 3,
+        'alias': 'contest-alias',
+        'scoreboard_url': 'http://example.com/scoreboard',
+        'contest_id': 123,
+        'ranking': [
+            {'username': 'user_a', 'place': '1'},
+            {'username': 'user_b', 'place': '2'},
+        ],
+    }
+
+    mock_cur.executemany.side_effect = [
+        errors.IntegrityError(
+            msg="Duplicate entry for key 'Certificates.contest_identity_key'",
+            errno=errorcode.ER_DUP_ENTRY
+        ),
+        None,  # 2nd attempt: Certificates succeeds
+        None,  # 2nd attempt: Notifications succeeds
+    ]
+
+    with mock.patch(
+        'database.contest.get_users_ids',
+        return_value={'user_a': 1, 'user_b': 2}
+    ), mock.patch(
+        'database.contest.get_contest_title',
+        return_value='Test Contest'
+    ):
+        callback = contest_callback.ContestsCallback(dbconn=mock_dbconn)
+        callback(
+            channel=mock.MagicMock(),
+            _method=None,
+            _properties=None,
+            body=json.dumps(payload).encode('utf-8'),
+        )
+
+    mock_dbconn.rollback.assert_called_once()
+    assert mock_cur.executemany.call_count == 3
+
+    certificates = mock_cur.executemany.call_args_list[1][0][1]
+    assert [cert[4] for cert in certificates] == ['user_b']
+
+    notifications = mock_cur.executemany.call_args_list[2][0][1]
+    assert [user_id for user_id, _ in notifications] == [2]
+    assert f'#{certificates[0][2]}' in notifications[0][1]
+
+    # The contest is marked as generated after storing the certificates.
+    assert "'generated'" in mock_cur.execute.call_args[0][0]
+    assert mock_dbconn.commit.call_count == 2
+
+
+def test_contest_callback_unexplained_duplicate_is_not_retried() -> None:
+    '''A duplicate without a stored certificate fails instead of looping.'''
+    mock_dbconn = mock.MagicMock()
+    mock_cur = mock.MagicMock()
+    mock_dbconn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_cur.fetchall.return_value = []
+    mock_cur.executemany.side_effect = errors.IntegrityError(
+        msg="Duplicate entry for key 'contest_identity_key'",
+        errno=errorcode.ER_DUP_ENTRY
+    )
+
+    with mock.patch(
+        'database.contest.get_users_ids',
+        return_value={'user_1': 1}
+    ), mock.patch(
+        'database.contest.get_contest_title',
+        return_value='Test Contest'
+    ):
+        callback = contest_callback.ContestsCallback(dbconn=mock_dbconn)
+        with pytest.raises(rabbitmq_client.UnrecoverableMessageError):
+            callback(
+                channel=mock.MagicMock(),
+                _method=None,
+                _properties=None,
+                body=_valid_body(),
+            )
+
+    assert mock_cur.executemany.call_count == 1
+    assert mock_cur.execute.call_args[0][1] == ('fatal_error', 1)
+
+
+def test_contest_callback_all_certificates_already_exist() -> None:
+    '''Nothing is inserted again when every user has a certificate.'''
+    mock_dbconn = mock.MagicMock()
+    mock_cur = mock.MagicMock()
+    mock_dbconn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_cur.fetchall.return_value = [{'username': 'user_a'}]
 
     payload = {
         'certificate_cutoff': 3,
