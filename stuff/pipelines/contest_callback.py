@@ -264,7 +264,7 @@ class ContestsCallback:
                 self.dbconn.rollback()
                 if err.errno != errorcode.ER_DUP_ENTRY:
                     raise
-                if err.msg.find('Certificates.contest_identity_key') > 0:
+                if 'contest_identity_key' in err.msg:
                     contest_id = certificates[0].contest_id
                     certified = database.contest.get_certified_usernames(
                         cur, contest_id)

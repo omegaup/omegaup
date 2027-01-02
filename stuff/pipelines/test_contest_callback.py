@@ -731,7 +731,7 @@ def test_contest_callback_unexplained_duplicate_is_not_retried() -> None:
     mock_dbconn.cursor.return_value.__enter__.return_value = mock_cur
     mock_cur.fetchall.return_value = []
     mock_cur.executemany.side_effect = errors.IntegrityError(
-        msg="Duplicate entry for key 'Certificates.contest_identity_key'",
+        msg="Duplicate entry for key 'contest_identity_key'",
         errno=errorcode.ER_DUP_ENTRY
     )
 
